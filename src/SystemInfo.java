@@ -37,6 +37,8 @@ final class SystemInfo {
                 for (Mods.Installed m : mods.values()) list.add(m.id() + (m.version().isEmpty() ? "" : " " + m.version()));
                 out.append("Mods (").append(list.size()).append("): ").append(list.isEmpty() ? "none" : String.join(", ", list)).append('\n');
             }
+            String theme = safe(Themes::reportLine);
+            if (theme != null) out.append("Theme: ").append(theme).append('\n');
         }
         out.append("Language: ").append(I18n.lang());
         return out.toString();

@@ -464,7 +464,11 @@ final class Themes {
         return ids.isEmpty() ? null : ids.split(",")[0];
     }
 
-    /** Chooses a theme in Patchbay's settings and ticks Framework: Themes; id null unticks it. Patchbay must be closed. */
+    /**
+     * Chooses a theme in Patchbay's settings and ticks Framework: Themes; id null unticks it. Patchbay must be closed.
+     * A Framework: Themes set aside with Patchbay's "Disable Mod" is enabled again, as Patchbay's own Enable Mod
+     * does: Patchbay clears the tick of a disabled mod when it opens, so the theme would never load (issue #4).
+     */
     static void choose(String id) throws IOException {
         Properties enabled = load(Mods.enabledFile());
         enabled.setProperty("mod." + FRAMEWORK_ID, Boolean.toString(id != null));
@@ -472,8 +476,34 @@ final class Themes {
             Properties selection = load(selectionFile());
             selection.setProperty(SELECTION_KEY, id);
             store(selectionFile(), selection, "BML v3 requested component selections; never auto-substitute unavailable IDs.");
+            if (frameworkDisabled()) {
+                Properties settings = load(settingsFile());
+                List<String> rest = new ArrayList<>();
+                for (String part : settings.getProperty(DISABLED_KEY, "").split(","))
+                    if (!part.isBlank() && !part.strip().equals(FRAMEWORK_ID)) rest.add(part.strip());
+                settings.setProperty(DISABLED_KEY, String.join(",", rest));
+                store(settingsFile(), settings, "BML settings");
+            }
         }
         store(Mods.enabledFile(), enabled, "BML enabled mods");
+    }
+
+    /** Patchbay's settings, where its "Disable Mod" list is kept (mods.disabled, comma-separated IDs). */
+    private static Path settingsFile() { return Devices.patchbaySettings().resolve("bml.properties"); }
+    private static final String DISABLED_KEY = "mods.disabled";
+
+    /** Whether Framework: Themes is set aside with Patchbay's "Disable Mod". */
+    static boolean frameworkDisabled() {
+        for (String part : load(settingsFile()).getProperty(DISABLED_KEY, "").split(","))
+            if (part.strip().equals(FRAMEWORK_ID)) return true;
+        return false;
+    }
+
+    /** For reports: the chosen theme and the state of Framework: Themes in Patchbay's settings. */
+    static String reportLine() {
+        String ids = load(selectionFile()).getProperty(SELECTION_KEY, "").trim();
+        String tick = load(Mods.enabledFile()).getProperty("mod." + FRAMEWORK_ID, "not set");
+        return (ids.isEmpty() ? "none chosen" : ids) + " (Framework: Themes ticked: " + tick + (frameworkDisabled() ? ", disabled in Patchbay" : "") + ")";
     }
 
     // ---------- the section ----------

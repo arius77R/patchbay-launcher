@@ -2002,6 +2002,14 @@ public final class PatchbayLauncher {
                 && selected.contains("component.bte-theme-loader.group.themes.ids=live12"), "Patchbay's other settings kept");
             Themes.choose(null);
             check(Themes.activeId() == null && Files.readString(settings.resolve("enabled-mods.properties")).contains("mod.bte-theme-loader=false"), "themes turned off");
+            Files.writeString(settings.resolve("bml.properties"), "bitwig.executable=x\nmods.disabled=a-mod,bte-theme-loader,z-mod\n");
+            check(Themes.frameworkDisabled(), "Framework: Themes set aside in Patchbay is seen");
+            Themes.choose("live12");
+            String bml = Files.readString(settings.resolve("bml.properties"));
+            check(!Themes.frameworkDisabled() && bml.contains("mods.disabled=a-mod,z-mod") && bml.contains("bitwig.executable=x") && "live12".equals(Themes.activeId()),
+                "choosing a theme enables a disabled Framework: Themes, the other disabled mods and settings stay (issue #4)");
+            check(Themes.reportLine().startsWith("live12 (Framework: Themes ticked: true"), "the report names the chosen theme");
+            Themes.choose(null);
             Themes.remove(Themes.target(components, neon));
             check(!Files.exists(components.resolve("Neon Glow")) && Themes.rank(components, neon) == 2, "theme removed");
         }
