@@ -336,6 +336,7 @@ final class I18n {
         add("All authors", "Alle Autoren", "Tous les auteurs");
         add("GitHub limit", "GitHub-Limit", "Limite GitHub");
         add("GitHub answers.", "GitHub antwortet.", "GitHub répond.");
+        add("Working…", "Läuft…", "En cours…");
         add("Show only the switched-on ones.", "Nur die eingeschalteten zeigen.", "N'afficher que ceux qui sont activés.");
         add("Show only the switched-off ones.", "Nur die ausgeschalteten zeigen.", "N'afficher que ceux qui sont désactivés.");
         add("Shows only the switched-on ones. Click to take this filter off.", "Zeigt nur die eingeschalteten. Klicken, um diesen Filter aufzuheben.", "N'affiche que ceux qui sont activés. Cliquez pour retirer ce filtre.");

@@ -400,7 +400,8 @@ final class Devices {
         private final JButton folderButton = Theme.button(PatchbayLauncher.t("Pokaż folder", "Show folder"), "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Odśwież", "Refresh"), "secondary");
         private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
-        private final JProgressBar bar = new JProgressBar();
+        /** The progress meter under the list, after ON and OFF. */
+        private final Theme.Leds leds = new Theme.Leds();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
         /** Devices their author withdrew because of problems: "repo file" to the reason. */
@@ -456,14 +457,8 @@ final class Devices {
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
             sortBox.setPreferredSize(new Dimension(110, 32));
             JPanel tools = Theme.toolbar(8, buildBox, showBox, authorBox, sortBox, searchField); // after every part has its size
-            bar.setPreferredSize(new Dimension(10, 4));
-            bar.setVisible(false);
-            JPanel left = new JPanel(new BorderLayout(0, 6));
-            left.setOpaque(false);
-            left.add(status, BorderLayout.CENTER);
-            left.add(bar, BorderLayout.SOUTH);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), null, refreshButton, details,
-                left, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton), onOff.keys());
+                status, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton), Theme.row(8, onOff.keys(), leds));
             add(Theme.listPage(PatchbayLauncher.t("Urządzenia", "Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
@@ -640,8 +635,7 @@ final class Devices {
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
-            bar.setIndeterminate(b);
-            bar.setVisible(b);
+            if (b) leds.run(); else leds.stop();
             refreshButtons();
         }
 
@@ -854,8 +848,13 @@ final class Devices {
             setBusy(true, "");
             new Thread(() -> {
                 try {
-                    for (Item item : picks) {
-                        SwingUtilities.invokeLater(() -> status.setText(PatchbayLauncher.t("Pobieranie: ", "Downloading: ") + item.name()));
+                    for (int n = 1; n <= picks.size(); n++) {
+                        Item item = picks.get(n - 1);
+                        int at = n;
+                        SwingUtilities.invokeLater(() -> {
+                            status.setText(PatchbayLauncher.t("Pobieranie: ", "Downloading: ") + item.name());
+                            leds.count(at, picks.size());
+                        });
                         download(item, (i, target) -> PatchbayLauncher.download(rawUrl(i.repo(), i.path()), target, null));
                     }
                     register(foldersFor(shown));

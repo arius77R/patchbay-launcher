@@ -706,7 +706,8 @@ final class Mods {
         private final JButton updateAllButton = Theme.button(" ", "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Odśwież", "Refresh"), "secondary");
         private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
-        private final JProgressBar bar = new JProgressBar();
+        /** The progress meter under the list, after ON and OFF. */
+        private final Theme.Leds leds = new Theme.Leds();
         private final Consumer<Integer> updatesFound;
         /** Manifest details by mod ID, filled in the background after the list is shown. */
         private final Map<String, Info> infos = new java.util.concurrent.ConcurrentHashMap<>();
@@ -782,12 +783,6 @@ final class Mods {
 
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
-            bar.setPreferredSize(new Dimension(10, 4));
-            bar.setVisible(false);
-            JPanel left = new JPanel(new BorderLayout(0, 6));
-            left.setOpaque(false);
-            left.add(status, BorderLayout.CENTER);
-            left.add(bar, BorderLayout.SOUTH);
             refilterSoon.setRepeats(false);
             for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Zgodne", "Compatible"),
                     PatchbayLauncher.t("Zainstalowane", "Installed"), PatchbayLauncher.t("Aktualizacje", "Updates"),
@@ -832,7 +827,7 @@ final class Mods {
             });
             JPanel tools = Theme.toolbar(8, showBox, authorBox, sortBox, searchField);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
-                left, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton), onOff.keys());
+                status, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton), Theme.row(8, onOff.keys(), leds));
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
 
             installButton.addActionListener(e -> installRows(checkedRows().stream().filter(this::installable).toList()));
@@ -1315,8 +1310,7 @@ final class Mods {
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
-            bar.setIndeterminate(b);
-            bar.setVisible(b);
+            if (b) leds.run(); else leds.stop();
             refreshButtons();
         }
 
@@ -1397,11 +1391,18 @@ final class Mods {
             if (picks.isEmpty() || mods == null) return;
             if (!patchbayClosed()) return;
             setBusy(true, "");
+            java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
             new Thread(() -> {
                 try {
                     List<String> notes = installAll(picks, catalog, mods, PatchbayLauncher.data().resolve("downloads"),
                         (a, target) -> PatchbayLauncher.download(a.url(), target, null),
-                        s -> SwingUtilities.invokeLater(() -> status.setText(PatchbayLauncher.t("Instalowanie: ", "Installing: ") + s)));
+                        s -> {
+                            int n = started.incrementAndGet(); // the mods they need come on top of the picked ones
+                            SwingUtilities.invokeLater(() -> {
+                                status.setText(PatchbayLauncher.t("Instalowanie: ", "Installing: ") + s);
+                                leds.count(n, Math.max(n, picks.size()));
+                            });
+                        });
                     SwingUtilities.invokeLater(() -> {
                         checked.clear();
                         rebuild();

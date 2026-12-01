@@ -1251,6 +1251,89 @@ public final class Theme {
         return b;
     }
 
+    /**
+     * The progress meter in the row under a list, after ON and OFF: a line of small squares that light one by
+     * one in amber, like a meter on a rack. Running (no count known) they fill and start again; with a count
+     * they show how far it got and "3 / 8" beside them. Hidden while nothing runs.
+     */
+    static final class Leds extends JComponent {
+        private static final int SQUARES = 16, SIDE = 9, GAP = 3;
+        private int step, done, total;
+        private final javax.swing.Timer sweep = new javax.swing.Timer(90, e -> { step = (step + 1) % (SQUARES + 4); repaint(); });
+
+        Leds() {
+            setOpaque(false);
+            setFont(text(13f)); // as the keys beside it
+            setVisible(false);
+        }
+
+        /** Running, with no count: the squares fill and start again. */
+        void run() {
+            total = 0;
+            step = 0;
+            sweep.start();
+            light(true);
+        }
+
+        /** How far it got: done of total, with the count beside the squares. */
+        void count(int done, int total) {
+            sweep.stop();
+            this.done = done;
+            this.total = Math.max(1, total);
+            light(true);
+        }
+
+        void stop() {
+            sweep.stop();
+            light(false);
+        }
+
+        private void light(boolean on) {
+            if (isVisible() != on) { setVisible(on); revalidate(); }
+            String text = label();
+            setToolTipText(text == null ? PatchbayLauncher.t("Trwa…", "Working…") : text);
+            repaint();
+        }
+
+        private String label() { return total > 0 ? done + " / " + total : null; }
+
+        @Override public Dimension getPreferredSize() {
+            int w = SQUARES * (SIDE + GAP) - GAP;
+            String text = label();
+            if (text != null) w += 10 + getFontMetrics(engraved(getFont())).stringWidth(text);
+            return new Dimension(w, rack() ? 34 : 32);
+        }
+
+        @Override protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int lit = total > 0 ? Math.round(SQUARES * Math.min(1f, done / (float) total)) : Math.min(step, SQUARES);
+            int y = (getHeight() - SIDE) / 2;
+            for (int i = 0; i < SQUARES; i++) {
+                int x = i * (SIDE + GAP);
+                if (i < lit) {
+                    g2.setColor(ACCENT);
+                    g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
+                } else {
+                    g2.setColor(rack() ? new Color(0x26282B) : CONTROL);
+                    g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
+                    g2.setColor(rack() ? new Color(0x303236) : LINE);
+                    g2.drawRoundRect(x, y, SIDE - 1, SIDE - 1, 3, 3);
+                }
+            }
+            String text = label();
+            if (text != null) {
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                g2.setFont(engraved(getFont()));
+                g2.setColor(SOFT);
+                FontMetrics fm = g2.getFontMetrics();
+                g2.drawString(text, SQUARES * (SIDE + GAP) - GAP + 10, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+            }
+            g2.dispose();
+        }
+    }
+
     /** The colour of "switched on": a green lamp. */
     static Color lampOn() { return light ? new Color(0x2E9E4F) : new Color(0x7ED957); }
 
