@@ -97,6 +97,7 @@ GitHub autorise 60 requêtes par heure depuis une même adresse. Quand elles son
 - **Signaler un problème** (barre du bas) : ouvre un nouveau signalement sur GitHub avec les informations système déjà remplies. Ajoutez ce qui s'est passé et ce qui aurait dû se passer.
 - **Avertissement Bitwig :** avant « Lancer Patchbay », le lanceur vérifie que Patchbay prend en charge votre Bitwig. Sinon, il montre les versions prises en charge et demande : Annuler ou Démarrer quand même.
 - **Fenêtre :** la première fois, elle s'adapte à l'écran, ensuite elle s'ouvre là où elle était, à la même taille qu'à la fermeture.
+- **Voyant de connexion** (sous la liste dans Mods, Appareils, Thèmes et Sources) : **Online** (ambre), GitHub répond ; **Offline** (gris), pas d'internet, le lanceur montre les listes gardées ; **Limite GitHub** (rouge), GitHub retient les requêtes (60 par heure), l'info-bulle dit quand elles reviennent. Un clic vérifie la connexion tout de suite et n'use pas la limite.
 
 ## Quand quelque chose ne va pas
 

@@ -493,7 +493,7 @@ final class Sources {
             add(Theme.page(PatchbayLauncher.t("Źródła", "Sources"),
                 prose(Theme.label(PatchbayLauncher.t("Repozytoria GitHub, z których Launcher pobiera Patchbay, mody, urządzenia i motywy.",
                     "GitHub repositories the launcher gets Patchbay, mods, devices and themes from."), Theme.text(13f), Theme.MUTED)),
-                null, both, null, null), BorderLayout.CENTER);
+                null, both, Theme.row(0, Theme.connectionKey()), null), BorderLayout.CENTER);
             showView("active");
             buildOnline();
             missingChanged = () -> { rebuild(); countUnseen(); };

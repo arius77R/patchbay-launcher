@@ -337,6 +337,15 @@ final class I18n {
             "Patchbay Launcher est un projet non officiel créé et maintenu par Marius R. Il ne fait pas partie de Patchbay : signalez les problèmes du lanceur sur sa page GitHub, pas aux auteurs de Patchbay.");
         add("Click a mod in the list to see what it does and needs.", "Klicke auf einen Mod in der Liste, um zu sehen, was er macht und braucht.", "Cliquez sur un mod de la liste pour voir ce qu'il fait et ce qu'il nécessite.");
         add("All authors", "Alle Autoren", "Tous les auteurs");
+        add("GitHub limit", "GitHub-Limit", "Limite GitHub");
+        add("GitHub answers.", "GitHub antwortet.", "GitHub répond.");
+        add(" requests left this hour.", " Anfragen übrig in dieser Stunde.", " requêtes restantes cette heure-ci.");
+        add(" of ", " von ", " sur ");
+        add("GitHub can't be reached: the launcher shows the lists it kept.", "GitHub ist nicht erreichbar: Der Launcher zeigt die gemerkten Listen.", "GitHub est injoignable : le lanceur montre les listes gardées.");
+        add("GitHub holds requests back (hourly limit) until ", "GitHub hält Anfragen zurück (Stundenlimit) bis ", "GitHub retient les requêtes (limite horaire) jusqu'à ");
+        add(". Until then the launcher shows the lists it kept.", ". Bis dahin zeigt der Launcher die gemerkten Listen.", ". D'ici là, le lanceur montre les listes gardées.");
+        add("GitHub hasn't been asked yet.", "GitHub wurde noch nicht gefragt.", "GitHub n'a pas encore été interrogé.");
+        add(" Click to check now.", " Klicken, um jetzt zu prüfen.", " Cliquez pour vérifier maintenant.");
         add("Author", "Autor", "Auteur");
         add("Built for", "Gebaut für", "Compilé pour");
         add("Needs", "Benötigt", "Nécessite");

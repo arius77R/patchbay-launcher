@@ -200,7 +200,9 @@ public final class PatchbayLauncher {
         c.setRequestProperty("Accept", "application/vnd.github+json");
         if (Files.isRegularFile(body) && Files.isRegularFile(tag)) c.setRequestProperty("If-None-Match", Files.readString(tag).trim());
         try {
-            int status = c.getResponseCode();
+            int status;
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            Connection.answered(c, status);
             if (status == 304) return Files.readString(body);
             if (status == 403 || status == 429) throw new RateLimited();
             if (status == 404) throw new Gone(url);
@@ -220,7 +222,7 @@ public final class PatchbayLauncher {
         } finally { c.disconnect(); }
     }
 
-    private static HttpURLConnection open(String url) throws IOException {
+    static HttpURLConnection open(String url) throws IOException {
         if (!url.startsWith("https://")) throw new IOException("only https: " + url);
         HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
         c.setInstanceFollowRedirects(true);
@@ -236,7 +238,9 @@ public final class PatchbayLauncher {
         Path part = target.resolveSibling(target.getFileName() + ".part");
         HttpURLConnection c = open(url);
         try {
-            int status = c.getResponseCode();
+            int status;
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            Connection.answered(c, status);
             if (status != 200) throw new IOException(t("Pobieranie nie powiodło się: HTTP ", "Download failed: HTTP ") + status);
             long total = c.getContentLengthLong(), done = 0;
             try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(part)) {
@@ -2010,6 +2014,20 @@ public final class PatchbayLauncher {
                 "choosing a theme enables a disabled Framework: Themes, the other disabled mods and settings stay (issue #4)");
             check(Themes.reportLine().startsWith("live12 (Framework: Themes ticked: true"), "the report names the chosen theme");
             Themes.choose(null);
+            java.util.function.Function<Map<String, String>, HttpURLConnection> answer = headers -> new HttpURLConnection(null) {
+                @Override public String getHeaderField(String name) { return headers.get(name); }
+                @Override public void connect() { }
+                @Override public void disconnect() { }
+                @Override public boolean usingProxy() { return false; }
+            };
+            Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "57", "X-RateLimit-Limit", "60", "X-RateLimit-Reset", "1800000000")), 200);
+            check(Connection.state() == Connection.State.ONLINE && Connection.remaining() == 57 && Connection.limit() == 60, "an answer: online, requests left");
+            Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "0")), 403);
+            check(Connection.state() == Connection.State.LIMIT, "403 with nothing left: GitHub's limit");
+            Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "12")), 403);
+            check(Connection.state() == Connection.State.ONLINE, "a 403 with requests left is an answer, not the limit");
+            Connection.unreachable();
+            check(Connection.state() == Connection.State.OFFLINE, "no answer: offline");
             Theme.AuthorBox authors = new Theme.AuthorBox("selftestAuthor", () -> { });
             authors.refill(List.of("polarity", "", "Bo3k", "polarity", "cimmmusic"));
             check(authors.getItemCount() == 4 && "Bo3k".equals(authors.getItemAt(1)) && authors.accepts("anyone"), "authors listed once, sorted, all shown at first");

@@ -74,7 +74,7 @@ public final class Theme {
     /** Printed key and legend lettering: the font a step smaller and semibold, tracked out; drawn in capitals. */
     static Font engraved(Font f) {
         Font base = semibold != null ? semibold.deriveFont(Math.max(10f, f.getSize2D() - 1.5f)) : f.deriveFont(Font.BOLD, Math.max(10f, f.getSize2D() - 1.5f));
-        return base.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.1f));
+        return base.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.06f));
     }
 
     /** A colour for HTML in labels. */
@@ -935,7 +935,7 @@ public final class Theme {
         sp.setBorder(null);
         sp.setOpaque(false);
         sp.setDividerSize(16);
-        list.setMinimumSize(new Dimension(520, 100));
+        list.setMinimumSize(new Dimension(420, 100));
         details.setMinimumSize(new Dimension(280, 100));
         sp.setResizeWeight(1 - detailsShare());
         sp.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Podział między listą a szczegółami", "Divider between the list and the details"));
@@ -1054,6 +1054,27 @@ public final class Theme {
         return tabs;
     }
 
+    /**
+     * A row of tools over a list: like row, but when the list is narrow the last part (the search field)
+     * gives up width first, down to a short field, instead of running under the keys beside the row.
+     */
+    static JPanel toolbar(int gap, JComponent... parts) {
+        JPanel p = new JPanel();
+        p.setLayout(new BoxLayout(p, BoxLayout.X_AXIS));
+        p.setOpaque(false);
+        for (int i = 0; i < parts.length; i++) {
+            JComponent c = parts[i];
+            c.setAlignmentY(Component.CENTER_ALIGNMENT);
+            Dimension pref = c.getPreferredSize();
+            c.setMaximumSize(pref);
+            c.setMinimumSize(i == parts.length - 1 ? new Dimension(90, pref.height) : pref);
+            if (i > 0) p.add(Box.createHorizontalStrut(gap));
+            p.add(c);
+        }
+        p.add(Box.createHorizontalGlue());
+        return p;
+    }
+
     static JPanel row(int gap, Component... parts) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
@@ -1128,7 +1149,7 @@ public final class Theme {
             JComponent status, JComponent listActions, JComponent detailsActions) {
         JPanel overList = new JPanel(new BorderLayout(8, 0));
         overList.setOpaque(false);
-        overList.add(tools, BorderLayout.WEST);
+        overList.add(tools, BorderLayout.CENTER); // takes what Tick all leaves; a toolbar's search field gives way
         overList.add(atListEdge, BorderLayout.EAST);
         JPanel left = new JPanel(new BorderLayout(0, 10));
         left.setOpaque(false);
@@ -1142,7 +1163,13 @@ public final class Theme {
         int tall = Math.max(overList.getPreferredSize().height, overDetails.getPreferredSize().height);
         overList.setPreferredSize(new Dimension(overList.getPreferredSize().width, tall));
         overDetails.setPreferredSize(new Dimension(overDetails.getPreferredSize().width, tall));
-        JPanel right = new JPanel(new BorderLayout(0, 10));
+        JPanel underDetails = new JPanel(new BorderLayout());
+        // the details are never narrower than the keys under them (their words change: counts, language), so none is cut off
+        JPanel right = new JPanel(new BorderLayout(0, 10)) {
+            @Override public Dimension getMinimumSize() {
+                return new Dimension(Math.max(280, detailsActions == null ? 0 : detailsActions.getPreferredSize().width + 8), 100);
+            }
+        };
         right.setOpaque(false);
         right.add(overDetails, BorderLayout.NORTH);
         right.add(details, BorderLayout.CENTER);
@@ -1150,15 +1177,79 @@ public final class Theme {
         underList.setOpaque(false);
         if (status != null) underList.add(status, BorderLayout.CENTER);
         if (listActions != null) underList.add(listActions, BorderLayout.EAST);
-        JPanel underDetails = new JPanel(new BorderLayout());
         underDetails.setOpaque(false);
         if (detailsActions != null) underDetails.add(detailsActions, BorderLayout.EAST);
+        underList.add(connectionKey(), BorderLayout.WEST);
         int low = Math.max(underList.getPreferredSize().height, underDetails.getPreferredSize().height);
         underList.setPreferredSize(new Dimension(underList.getPreferredSize().width, low));
         underDetails.setPreferredSize(new Dimension(underDetails.getPreferredSize().width, low));
         left.add(underList, BorderLayout.SOUTH);
         right.add(underDetails, BorderLayout.SOUTH);
         return split(left, right);
+    }
+
+    /**
+     * The connection key on the lower bar, like Start: a lamp and a word. Lit "Online" while GitHub answers,
+     * grey "Offline" when it can't be reached (the kept lists are shown), red "GitHub limit" while GitHub holds
+     * requests back; the tooltip says how many requests are left or when they come back. A click asks again,
+     * with a request that doesn't count against the limit.
+     */
+    static JButton connectionKey() {
+        JButton b = button("", "secondary");
+        Runnable show = () -> {
+            Connection.State s = Connection.state();
+            Color lamp = switch (s) { case ONLINE -> ACCENT; case LIMIT -> FAULT; default -> rack() ? new Color(0x2A2B2D) : DIM; };
+            b.setIcon(new Lamp(lamp, s == Connection.State.ONLINE || s == Connection.State.LIMIT));
+            b.setText(switch (s) {
+                case ONLINE -> "Online";
+                case OFFLINE -> "Offline";
+                case LIMIT -> PatchbayLauncher.t("Limit GitHuba", "GitHub limit");
+                default -> "GitHub";
+            });
+            String left = Connection.remaining() >= 0 && Connection.limit() > 0
+                ? PatchbayLauncher.t(" Zostało ", " ") + Connection.remaining() + PatchbayLauncher.t(" z ", " of ") + Connection.limit()
+                    + PatchbayLauncher.t(" zapytań na tę godzinę.", " requests left this hour.") : "";
+            String back = Connection.reset() > 0 ? java.time.LocalTime.ofInstant(java.time.Instant.ofEpochSecond(Connection.reset()),
+                java.time.ZoneId.systemDefault()).withNano(0).withSecond(0).toString() : "?";
+            b.setToolTipText(switch (s) {
+                case ONLINE -> PatchbayLauncher.t("GitHub odpowiada.", "GitHub answers.") + left;
+                case OFFLINE -> PatchbayLauncher.t("Brak połączenia z GitHubem: Launcher pokazuje zapamiętane listy.",
+                    "GitHub can't be reached: the launcher shows the lists it kept.");
+                case LIMIT -> PatchbayLauncher.t("GitHub wstrzymał zapytania (limit na godzinę) do ", "GitHub holds requests back (hourly limit) until ") + back
+                    + PatchbayLauncher.t(". Do tego czasu Launcher pokazuje zapamiętane listy.", ". Until then the launcher shows the lists it kept.");
+                default -> PatchbayLauncher.t("Jeszcze nie pytano GitHuba.", "GitHub hasn't been asked yet.");
+            } + PatchbayLauncher.t(" Kliknij, żeby sprawdzić teraz.", " Click to check now."));
+            b.getAccessibleContext().setAccessibleName(b.getText());
+            b.revalidate();
+            b.repaint();
+        };
+        show.run();
+        Connection.onChange(() -> SwingUtilities.invokeLater(show));
+        b.addActionListener(e -> {
+            b.setEnabled(false);
+            new Thread(() -> {
+                Connection.check();
+                SwingUtilities.invokeLater(() -> b.setEnabled(true));
+            }, "connection-check").start();
+        });
+        return b;
+    }
+
+    /** A lamp as an icon: a small round light, with a glow when lit. */
+    private record Lamp(Color color, boolean lit) implements Icon {
+        @Override public int getIconWidth() { return 12; }
+        @Override public int getIconHeight() { return 12; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (lit) {
+                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 60));
+                g2.fillOval(x, y, 12, 12);
+            }
+            g2.setColor(color);
+            g2.fillOval(x + 2, y + 2, 8, 8);
+            g2.dispose();
+        }
     }
 
     /** A dialog's text, wrapped at a fixed width, so a long list of names doesn't stretch the window across the screen. */

@@ -449,7 +449,7 @@ final class Devices {
             showBox.setPreferredSize(new Dimension(130, 32));
             showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Pokaż", "Show"));
             showBox.setToolTipText(PatchbayLauncher.t("Pokaż", "Show"));
-            JPanel tools = Theme.row(8, buildBox, showBox, authorBox, sortBox, searchField);
+            JPanel tools = Theme.toolbar(8, buildBox, showBox, authorBox, sortBox, searchField);
             for (String o : new String[] { PatchbayLauncher.t("Stan", "Status"), PatchbayLauncher.t("Kategoria", "Category"), PatchbayLauncher.t("Nazwa", "Name") })
                 sortBox.addItem(o);
             try { sortBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesSort")))); } catch (RuntimeException none) { sortBox.setSelectedIndex(0); }
