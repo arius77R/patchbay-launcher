@@ -224,6 +224,13 @@ final class I18n {
         add("removed", "entfernt", "supprimé");
         add("Removed from repo", "Aus dem Repo entfernt", "Supprimés du dépôt");
         add("Not in sources", "Nicht in Quellen", "Hors sources");
+        add("Switched on", "Eingeschaltet", "Activés");
+        add("Switched off", "Ausgeschaltet", "Désactivés");
+        add("Downloaded", "Geladen", "Téléchargés");
+        add("New", "Neu", "Nouveaux");
+        add("Removed", "Entfernt", "Supprimés");
+        add("Show Patchbay's mods in the Mods tab", "Patchbay-Mods im Tab Mods anzeigen", "Afficher les mods de Patchbay dans l'onglet Mods");
+        add("frameworks that came with Patchbay; other mods need them", "Frameworks, die mit Patchbay kamen; andere Mods brauchen sie", "frameworks venus avec Patchbay ; d'autres mods en ont besoin");
         add("Clear the GitHub memory", "GitHub-Speicher leeren", "Vider la mémoire GitHub");
         add("Cleared", "Geleert", "Vidée");
         add("The launcher keeps the lists it got from GitHub to save requests. If it shows something its repository no longer has, clear this memory: everything is fetched again. Installed mods, devices and themes stay.",

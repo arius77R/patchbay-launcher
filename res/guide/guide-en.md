@@ -7,6 +7,7 @@ An unofficial project by Marius R, not affiliated with Bitwig GmbH or the author
 In the Patchbay tab you install, update and switch Patchbay versions. Your mods and themes move to the new version by themselves.
 
 - **Restore Patchbay's mods:** the button shows when a mod that came with Patchbay is missing, e.g. after a framework was uninstalled. The launcher gets the same version again and adds only the missing mods, switched on. Nothing is overwritten. Bitwig and the Patchbay window must be closed.
+- **Show Patchbay's mods in the Mods tab:** a switch under the version picker. Off by default, so the frameworks that came with Patchbay don't take up room in the Mods list. Switch it on when you want to see them.
 
 ## Mods
 
@@ -15,7 +16,7 @@ In Mods you choose, install, update, switch off and uninstall mods for Patchbay.
 - **Side panel:** All, Favourites and each category with its icon and number of mods. A click filters the list. « folds the panel to icons, » opens it again.
 - **Favourites:** click the star beside a mod. Favourites are in the settings backup.
 - **Category:** comes from the mod's name ("Category: Name"). A mod without a category from the list goes under Other.
-- **Show:** All, Compatible, Installed, Updates, Incompatible, Removed from repo and Not in sources. To get rid of all mods not in sources at once: Show → Not in sources, "Tick all", then "Uninstall".
+- **Show:** All, Compatible, Installed, Switched on, Switched off, Updates, Incompatible, Removed from repo and Not in sources. To get rid of all mods not in sources at once: Show → Not in sources, "Tick all", then "Uninstall".
 - **Install:** tick mods and click "Install ticked". "Tick all" ticks the mods to install or update. When the list has nothing to install (e.g. Show → Not in sources or Removed from repo), it ticks all installed ones, except mods from Patchbay. Ticks stay when you change the category, Show or Search, so you can pick mods from several categories and install them together.
 - **Switch off / Switch on:** the mod stays on disk, Patchbay doesn't load it. Tick one or more and use the button under the list.
 - **Uninstall:** removes the ticked mods from disk, after you confirm. The launcher warns when another switched-on mod needs it.
@@ -27,7 +28,7 @@ Switching off and uninstalling need Bitwig and the Patchbay window closed.
 
 | State | What it means | What to do |
 | --- | --- | --- |
-| from Patchbay | The mod came with Patchbay (frameworks: Actions and Menus, Browser, Themes, Nitro Devices and others). Other mods, devices and themes need it. | Keep it. It is updated with Patchbay. |
+| from Patchbay | The mod came with Patchbay (frameworks: Actions and Menus, Browser, Themes, Nitro Devices and others). Other mods, devices and themes need it. | Keep it. It is updated with Patchbay. Hidden by default: show it with the switch in the Patchbay tab. |
 | removed | The author removed the mod from the repository. It still works, but won't get updates. | Keep it or uninstall it. |
 | withdrawn | The author withdrew the mod because of problems. The reason is in the details. The launcher asks once whether to switch it off. | Best switch it off or uninstall it. |
 | not in sources | No source you have switched on offers it: it was added by hand, or its repository is gone. | Keep it or uninstall it. |
@@ -38,6 +39,7 @@ Switching off and uninstalling need Bitwig and the Patchbay window closed.
 Devices gets Bitwig device files (.bwdevice, .bwmodulator, Grid modules) and registers them with Patchbay.
 
 - **Build:** the launcher picks it for your Bitwig. You can change it in the box at the top left.
+- **Show:** All, Downloaded, Switched off, New and Removed. To switch all switched-off devices back on at once: Show → Switched off, "Tick all", then "Switch on".
 - **Side panel:** each type has its own icon (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). The star adds to Favourites.
 - **Download:** tick and click "Download ticked".
 - **Switch off / Switch on:** the file stays on disk with .off added, and Bitwig doesn't show it. The buttons are under the list and act on the ticked devices.

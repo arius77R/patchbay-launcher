@@ -382,6 +382,8 @@ final class Devices {
         };
         private final JTable table = new JTable(model);
         private final JComboBox<String> buildBox = new JComboBox<>();
+        /** Show: 0 all, 1 downloaded (on), 2 switched off, 3 new, 4 removed or withdrawn by the author. */
+        private final JComboBox<String> showBox = new JComboBox<>();
         /** Sort: 0 by status (updates, new, downloaded), 1 by type then name, 2 by name. */
         private final JComboBox<String> sortBox = new JComboBox<>();
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
@@ -437,7 +439,15 @@ final class Devices {
                 @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { if (loaded) rebuild(); }
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { }
             });
-            JPanel tools = Theme.row(8, buildBox, sortBox, searchField);
+            for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Pobrane", "Downloaded"),
+                    PatchbayLauncher.t("Wyłączone", "Switched off"), PatchbayLauncher.t("Nowe", "New"), PatchbayLauncher.t("Usunięte", "Removed") })
+                showBox.addItem(o);
+            try { showBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesShow")))); } catch (RuntimeException none) { showBox.setSelectedIndex(0); }
+            showBox.addActionListener(e -> { I18n.remember("devicesShow", String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
+            showBox.setPreferredSize(new Dimension(130, 32));
+            showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Pokaż", "Show"));
+            showBox.setToolTipText(PatchbayLauncher.t("Pokaż", "Show"));
+            JPanel tools = Theme.row(8, buildBox, showBox, sortBox, searchField);
             for (String o : new String[] { PatchbayLauncher.t("Stan", "Status"), PatchbayLauncher.t("Kategoria", "Category"), PatchbayLauncher.t("Nazwa", "Name") })
                 sortBox.addItem(o);
             try { sortBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesSort")))); } catch (RuntimeException none) { sortBox.setSelectedIndex(0); }
@@ -535,7 +545,7 @@ final class Devices {
             String part = side.selected();
             List<Item> shown = found.stream().filter(i -> part.equals(SidePanel.ALL)
                 || part.equals(SidePanel.FAVOURITES) && favourites.contains(key(i)) || part.equals(SidePanel.categoryKey(i.type()))).toList();
-            int sort = sortBox.getSelectedIndex();
+            int sort = sortBox.getSelectedIndex(), show = showBox.getSelectedIndex();
             new Thread(() -> {
                 Set<String> shownKeys = new HashSet<>();
                 for (Item i : shown) shownKeys.add(key(i));
@@ -546,7 +556,7 @@ final class Devices {
                     if (pulled && rank == 2) continue; // withdrawn by its author: not offered
                     Row row = new Row(i, pulled && rank == 0 ? 1 : rank);
                     every.add(row);
-                    if (shownKeys.contains(key(i))) fresh.add(row);
+                    if (shownKeys.contains(key(i)) && shows(row, show)) fresh.add(row);
                 }
                 fresh.sort(order(sort));
                 SwingUtilities.invokeLater(() -> {
@@ -746,6 +756,18 @@ final class Devices {
         /** Switches devices on or off; one already in that state is left as it is. */
         /** The reason its author withdrew the device, or null when it isn't withdrawn. */
         private String pulledReason(Item i) { return withdrawn.get(i.repo() + " " + i.fileName()); }
+
+        /** Whether the Show choice lets a row through: downloaded (switched on), switched off, new, or removed / withdrawn. */
+        private boolean shows(Row r, int show) {
+            boolean gone = isLeftover(r.item()) || pulledReason(r.item()) != null;
+            return switch (show) {
+                case 1 -> r.rank() == 0 || r.rank() == 1;
+                case 2 -> r.rank() == 3;
+                case 3 -> r.rank() == 2 && !gone;
+                case 4 -> gone;
+                default -> true;
+            };
+        }
 
         /**
          * Once per device: downloaded, switched-on devices their author withdrew are offered to be switched

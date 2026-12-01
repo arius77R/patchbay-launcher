@@ -937,6 +937,17 @@ public final class PatchbayLauncher {
         statusLabel.setVisible(false);
         statusLabel.addPropertyChangeListener("text", e -> statusLabel.setVisible(!statusLabel.getText().isBlank()));
         v.add(statusLabel);
+        // the mods that came with Patchbay (its frameworks) are kept out of the Mods list unless this is on
+        Theme.Switch showBundled = new Theme.Switch("true".equals(String.valueOf(I18n.setting("showPatchbayMods"))),
+            t("Pokazuj mody Patchbay w zakładce Mody", "Show Patchbay's mods in the Mods tab"), on -> {
+                I18n.remember("showPatchbayMods", String.valueOf(on));
+                modsPanel.patchbayChanged();
+            });
+        JPanel bundledRow = Theme.row(10, showBundled, Theme.label(t("Pokazuj mody Patchbay w zakładce Mody", "Show Patchbay's mods in the Mods tab"), Theme.text(13f), Theme.TEXT),
+            Theme.label(t("frameworki, które przyszły z Patchbay; inne mody ich potrzebują", "frameworks that came with Patchbay; other mods need them"), Theme.text(12f), Theme.MUTED));
+        bundledRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        v.add(Box.createVerticalStrut(12));
+        v.add(bundledRow);
         latestLabel.setFont(Theme.text(13f));
         col.add(section(latestLabel, patchbayCount, v));
 

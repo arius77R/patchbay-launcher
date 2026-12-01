@@ -7,6 +7,7 @@ To nieoficjalny projekt Mariusa R, niezwiązany z Bitwig GmbH ani z autorem Patc
 W zakładce Patchbay instalujesz, aktualizujesz i przełączasz wersje Patchbay. Twoje mody i motywy przechodzą do nowej wersji same.
 
 - **Przywróć mody Patchbay:** przycisk pojawia się, gdy brakuje któregoś modu, który przyszedł z Patchbay, np. po odinstalowaniu frameworka. Launcher pobiera tę samą wersję jeszcze raz i dokłada tylko brakujące mody, włączone. Niczego nie nadpisuje. Wymaga zamkniętego Bitwiga i okna Patchbay.
+- **Pokazuj mody Patchbay w zakładce Mody:** przełącznik pod wyborem wersji. Domyślnie wyłączony, więc frameworki, które przyszły z Patchbay, nie zajmują miejsca na liście Modów. Włącz go, gdy chcesz je zobaczyć.
 
 ## Mody
 
@@ -15,7 +16,7 @@ W zakładce Mody wybierasz, instalujesz, aktualizujesz, wyłączasz i odinstalow
 - **Panel boczny:** Wszystkie, Ulubione i każda kategoria z ikoną i liczbą modów. Kliknięcie filtruje listę. « zwija panel do samych ikon, » rozwija go z powrotem.
 - **Ulubione:** kliknij gwiazdkę przy modzie. Ulubione są w kopii zapasowej ustawień.
 - **Kategoria:** wynika z nazwy moda („Kategoria: Nazwa”). Mod bez kategorii z listy trafia do Other.
-- **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
+- **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Włączone, Wyłączone, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
 - **Instalacja:** zaznacz mody i kliknij „Zainstaluj zaznaczone”. „Zaznacz wszystkie” zaznacza mody do zainstalowania albo aktualizacji. Gdy na liście nie ma nic do zainstalowania (np. Pokaż → Spoza źródeł albo Usunięte z repo), zaznacza wszystkie zainstalowane, oprócz modów z Patchbay. Ptaszki zostają przy zmianie kategorii, Pokaż i Szukaj, więc możesz wybrać mody z kilku kategorii i zainstalować je razem.
 - **Wyłącz / Włącz:** mod zostaje na dysku, Patchbay go nie ładuje. Postaw ptaszek przy jednym lub kilku i użyj przycisku pod listą.
 - **Odinstaluj:** usuwa zaznaczone ptaszkiem mody z dysku, po potwierdzeniu. Launcher ostrzega, gdy inny włączony mod go potrzebuje.
@@ -27,7 +28,7 @@ Wyłączanie i odinstalowanie wymaga zamkniętego Bitwiga i okna Patchbay.
 
 | Stan | Co znaczy | Co zrobić |
 | --- | --- | --- |
-| z Patchbay | Mod przyszedł razem z Patchbay (frameworki: Actions and Menus, Browser, Themes, Nitro Devices i inne). Potrzebują go inne mody, urządzenia i motywy. | Zostaw. Aktualizuje się razem z Patchbay. |
+| z Patchbay | Mod przyszedł razem z Patchbay (frameworki: Actions and Menus, Browser, Themes, Nitro Devices i inne). Potrzebują go inne mody, urządzenia i motywy. | Zostaw. Aktualizuje się razem z Patchbay. Domyślnie ukryty: pokażesz go przełącznikiem w zakładce Patchbay. |
 | usunięty | Autor usunął mod z repozytorium. Działa dalej, ale nie dostanie aktualizacji. | Zostaw albo odinstaluj. |
 | wycofany | Autor wycofał mod z powodu problemów. Powód jest w szczegółach. Launcher raz zapyta, czy go wyłączyć. | Najlepiej wyłącz albo odinstaluj. |
 | spoza źródeł | Żadne włączone źródło go nie oferuje: dodano go ręcznie albo jego repozytorium usunięto. | Zostaw albo odinstaluj. |
@@ -38,6 +39,7 @@ Wyłączanie i odinstalowanie wymaga zamkniętego Bitwiga i okna Patchbay.
 Zakładka Urządzenia pobiera pliki urządzeń Bitwiga (.bwdevice, .bwmodulator, moduły Grid) i rejestruje je w Patchbay.
 
 - **Wersja plików:** Launcher wybiera ją sam do Twojego Bitwiga. Możesz ją zmienić w polu po lewej u góry.
+- **Pokaż:** Wszystkie, Pobrane, Wyłączone, Nowe i Usunięte. Żeby włączyć wszystkie wyłączone naraz: Pokaż → Wyłączone, „Zaznacz wszystkie”, potem „Włącz”.
 - **Panel boczny:** każdy typ ma swoją ikonę (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Gwiazdka dodaje do Ulubionych.
 - **Pobierz:** zaznacz i kliknij „Pobierz zaznaczone”.
 - **Wyłącz / Włącz:** plik zostaje na dysku z dopiskiem .off, a Bitwig go nie pokazuje. Przyciski są pod listą i działają na urządzeniach z ptaszkiem.

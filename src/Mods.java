@@ -622,10 +622,24 @@ final class Mods {
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
         /** "Update available" above the list; a click shows only the mods with updates. */
         private final Theme.UpdateBar updateBar = new Theme.UpdateBar(() -> {
-            if (showBox.getSelectedIndex() != SHOW_UPDATES) beforeUpdates = showBox.getSelectedIndex();
-            showBox.setSelectedIndex(SHOW_UPDATES);
+            if (showChoice() != SHOW_UPDATES) beforeUpdates = showChoice();
+            showChoice(SHOW_UPDATES);
         });
-        private static final int SHOW_UPDATES = 3, SHOW_GONE = 5, SHOW_OUTSIDE = 6;
+        /** Show choices by a fixed code, kept in the settings, so a choice added to the list doesn't change a remembered one. */
+        private static final int SHOW_ALL = 0, SHOW_COMPATIBLE = 1, SHOW_INSTALLED = 2, SHOW_UPDATES = 3, SHOW_INCOMPATIBLE = 4,
+            SHOW_GONE = 5, SHOW_OUTSIDE = 6, SHOW_ON = 7, SHOW_OFF = 8;
+        /** The codes in the order the list shows them. */
+        private static final int[] SHOW_ORDER = { SHOW_ALL, SHOW_COMPATIBLE, SHOW_INSTALLED, SHOW_ON, SHOW_OFF, SHOW_UPDATES,
+            SHOW_INCOMPATIBLE, SHOW_GONE, SHOW_OUTSIDE };
+
+        private int showChoice() {
+            int i = showBox.getSelectedIndex();
+            return i < 0 ? SHOW_ALL : SHOW_ORDER[i];
+        }
+
+        private void showChoice(int code) {
+            for (int i = 0; i < SHOW_ORDER.length; i++) if (SHOW_ORDER[i] == code) showBox.setSelectedIndex(i);
+        }
         /** The Show choice to go back to when Updates has nothing left; All unless the update bar was clicked from another. */
         private int beforeUpdates;
         /** The Bitwig version when it can't be read from the system: chosen from the versions Patchbay has maps for. */
@@ -767,12 +781,14 @@ final class Mods {
             left.add(bar, BorderLayout.SOUTH);
             refilterSoon.setRepeats(false);
             for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Zgodne", "Compatible"),
-                    PatchbayLauncher.t("Zainstalowane", "Installed"), PatchbayLauncher.t("Aktualizacje", "Updates"),
+                    PatchbayLauncher.t("Zainstalowane", "Installed"), PatchbayLauncher.t("Włączone", "Switched on"),
+                    PatchbayLauncher.t("Wyłączone", "Switched off"), PatchbayLauncher.t("Aktualizacje", "Updates"),
                     PatchbayLauncher.t("Niezgodne", "Incompatible"), PatchbayLauncher.t("Usunięte z repo", "Removed from repo"),
                     PatchbayLauncher.t("Spoza źródeł", "Not in sources") })
                 showBox.addItem(o);
-            try { showBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("modsShow")))); } catch (RuntimeException none) { showBox.setSelectedIndex(1); } // first time: only the mods that can run
-            showBox.addActionListener(e -> { if (!filling) { I18n.remember("modsShow", String.valueOf(showBox.getSelectedIndex())); refilter(); } });
+            try { showChoice(Integer.parseInt(String.valueOf(I18n.setting("modsShow")))); } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); } // first time: only the mods that can run
+            if (showBox.getSelectedIndex() < 0) showChoice(SHOW_COMPATIBLE);
+            showBox.addActionListener(e -> { if (!filling) { I18n.remember("modsShow", String.valueOf(showChoice())); refilter(); } });
             showBox.setPreferredSize(new Dimension(140, 32));
             for (String o : new String[] { PatchbayLauncher.t("Stan", "Status"), PatchbayLauncher.t("Kategoria", "Category"), PatchbayLauncher.t("Najnowsze", "Newest") })
                 sortBox.addItem(o);
@@ -1184,16 +1200,20 @@ final class Mods {
         /** The rows the Show filter lets through, mods that can run first, then updates, installed, new; and the counts. */
         private void refilter() {
             String keep = table.getSelectedRow() >= 0 && table.getSelectedRow() < rows.size() ? rows.get(table.getSelectedRow()).id() : null;
-            int show = showBox.getSelectedIndex();
+            int show = showChoice();
+            boolean bundledShown = "true".equals(String.valueOf(I18n.setting("showPatchbayMods")));
             rows.clear();
             List<Row> shown = new ArrayList<>();
             for (Row r : all) {
+                if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
-                    case 1 -> !off;
-                    case 2 -> r.rank() != 2;
-                    case 3 -> r.rank() == 0;
-                    case 4 -> off;
+                    case SHOW_COMPATIBLE -> !off;
+                    case SHOW_INSTALLED -> r.rank() != 2;
+                    case SHOW_ON -> r.installed() != null && switchedOn.contains(r.id());
+                    case SHOW_OFF -> r.installed() != null && !switchedOn.contains(r.id());
+                    case SHOW_UPDATES -> r.rank() == 0;
+                    case SHOW_INCOMPATIBLE -> off;
                     case SHOW_GONE -> gone(r);
                     case SHOW_OUTSIDE -> r.available() == null && !partOfPatchbay(r);
                     default -> true;
@@ -1237,7 +1257,7 @@ final class Mods {
                 ? nameOf(waiting.get(0)) + "  " + waiting.get(0).installed() + " → " + waiting.get(0).available().version()
                 : String.join(", ", waiting.stream().map(this::nameOf).toList()));
             updatesFound.accept(updates);
-            if (updates == 0 && !busy && !catalog.isEmpty() && showBox.getSelectedIndex() == SHOW_UPDATES) showBox.setSelectedIndex(beforeUpdates);
+            if (updates == 0 && !busy && !catalog.isEmpty() && showChoice() == SHOW_UPDATES) showChoice(beforeUpdates);
             if (updates > 0 && !notified) {
                 notified = true;
                 PatchbayLauncher.notifyUser(PatchbayLauncher.t("Aktualizacje modów: ", "Mod updates: ") + updates);

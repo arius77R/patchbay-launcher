@@ -7,6 +7,7 @@ Ein inoffizielles Projekt von Marius R, nicht verbunden mit Bitwig GmbH oder dem
 Im Tab Patchbay installierst, aktualisierst und wechselst du Patchbay-Versionen. Deine Mods und Themes ziehen von selbst in die neue Version um.
 
 - **Patchbay-Mods wiederherstellen:** Die Schaltfläche erscheint, wenn ein Mod fehlt, der mit Patchbay kam, z. B. nachdem ein Framework deinstalliert wurde. Der Launcher lädt dieselbe Version erneut und ergänzt nur die fehlenden Mods, eingeschaltet. Nichts wird überschrieben. Bitwig und das Patchbay-Fenster müssen geschlossen sein.
+- **Patchbay-Mods im Tab Mods anzeigen:** ein Schalter unter der Versionsauswahl. Standardmäßig aus, damit die Frameworks, die mit Patchbay kamen, die Mods-Liste nicht füllen. Schalte ihn ein, wenn du sie sehen willst.
 
 ## Mods
 
@@ -15,7 +16,7 @@ Unter Mods wählst du Mods für Patchbay aus, installierst, aktualisierst, schal
 - **Seitenleiste:** Alle, Favoriten und jede Kategorie mit Symbol und Anzahl der Mods. Ein Klick filtert die Liste. « klappt die Leiste auf Symbole zusammen, » klappt sie wieder auf.
 - **Favoriten:** Klicke auf den Stern neben einem Mod. Favoriten sind in der Sicherung der Einstellungen enthalten.
 - **Kategorie:** ergibt sich aus dem Namen des Mods („Kategorie: Name“). Ein Mod ohne Kategorie aus der Liste landet unter Other.
-- **Anzeigen:** Alle, Kompatibel, Installiert, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
+- **Anzeigen:** Alle, Kompatibel, Installiert, Eingeschaltet, Ausgeschaltet, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
 - **Installieren:** Mods auswählen und „Ausgewählte installieren“ klicken. „Alle auswählen“ wählt die Mods zum Installieren oder Aktualisieren. Wenn die Liste nichts zum Installieren hat (z. B. Anzeigen → Nicht in Quellen oder Aus dem Repo entfernt), wählt es alle installierten, außer Mods aus Patchbay. Häkchen bleiben beim Wechsel von Kategorie, Anzeigen oder Suchen, so kannst du Mods aus mehreren Kategorien wählen und zusammen installieren.
 - **Ausschalten / Einschalten:** Der Mod bleibt auf dem Datenträger, Patchbay lädt ihn nicht. Markiere einen oder mehrere mit Häkchen und nutze die Schaltfläche unter der Liste.
 - **Deinstallieren:** entfernt die Mods mit Häkchen nach Bestätigung vom Datenträger. Der Launcher warnt, wenn ein anderer eingeschalteter Mod sie braucht.
@@ -27,7 +28,7 @@ Zum Ausschalten und Deinstallieren müssen Bitwig und das Patchbay-Fenster gesch
 
 | Zustand | Bedeutung | Was tun |
 | --- | --- | --- |
-| aus Patchbay | Der Mod kam mit Patchbay (Frameworks: Actions and Menus, Browser, Themes, Nitro Devices und andere). Andere Mods, Geräte und Themes brauchen ihn. | Behalten. Er wird mit Patchbay aktualisiert. |
+| aus Patchbay | Der Mod kam mit Patchbay (Frameworks: Actions and Menus, Browser, Themes, Nitro Devices und andere). Andere Mods, Geräte und Themes brauchen ihn. | Behalten. Er wird mit Patchbay aktualisiert. Standardmäßig ausgeblendet: mit dem Schalter im Tab Patchbay anzeigen. |
 | entfernt | Der Autor hat den Mod aus dem Repository entfernt. Er funktioniert weiter, bekommt aber keine Aktualisierungen. | Behalten oder deinstallieren. |
 | zurückgezogen | Der Autor hat den Mod wegen Problemen zurückgezogen. Der Grund steht in den Details. Der Launcher fragt einmal, ob er ausgeschaltet werden soll. | Am besten ausschalten oder deinstallieren. |
 | nicht in Quellen | Keine eingeschaltete Quelle bietet ihn an: Er wurde von Hand hinzugefügt, oder sein Repository gibt es nicht mehr. | Behalten oder deinstallieren. |
@@ -38,6 +39,7 @@ Zum Ausschalten und Deinstallieren müssen Bitwig und das Patchbay-Fenster gesch
 Unter Geräte lädst du Bitwig-Gerätedateien (.bwdevice, .bwmodulator, Grid-Module) und registrierst sie bei Patchbay.
 
 - **Dateiversion:** Der Launcher wählt ihn passend zu deinem Bitwig. Du kannst ihn im Feld oben links ändern.
+- **Anzeigen:** Alle, Geladen, Ausgeschaltet, Neu und Entfernt. Um alle ausgeschalteten Geräte auf einmal wieder einzuschalten: Anzeigen → Ausgeschaltet, „Alle auswählen“, dann „Einschalten“.
 - **Seitenleiste:** Jeder Typ hat sein eigenes Symbol (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Der Stern fügt zu den Favoriten hinzu.
 - **Laden:** auswählen und „Ausgewählte laden“ klicken.
 - **Ausschalten / Einschalten:** Die Datei bleibt mit der Endung .off auf dem Datenträger, und Bitwig zeigt sie nicht an. Die Schaltflächen sind unter der Liste und wirken auf die Geräte mit Häkchen.
