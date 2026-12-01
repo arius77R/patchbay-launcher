@@ -1429,6 +1429,58 @@ public final class Theme {
     }
 
     /**
+     * Author: a drop-down of the GitHub accounts the listed items come from (a source's owner), first "All
+     * authors"; the choice is kept under a settings key and comes back when that author is listed again.
+     */
+    static final class AuthorBox extends JComboBox<String> {
+        private final String key;
+        private boolean filling;
+
+        AuthorBox(String settingsKey, Runnable changed) {
+            key = settingsKey;
+            addItem(PatchbayLauncher.t("Wszyscy autorzy", "All authors"));
+            setPreferredSize(new Dimension(150, 32));
+            getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Autor", "Author"));
+            setToolTipText(PatchbayLauncher.t("Autor", "Author"));
+            addActionListener(e -> {
+                if (filling) return;
+                I18n.remember(key, getSelectedIndex() <= 0 ? "" : (String) getSelectedItem());
+                changed.run();
+            });
+        }
+
+        /** The listed authors, sorted ignoring case; the remembered one is chosen when it is among them. */
+        void refill(java.util.Collection<String> owners) {
+            java.util.TreeSet<String> sorted = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            for (String o : owners) if (o != null && !o.isEmpty()) sorted.add(o);
+            java.util.List<String> names = new java.util.ArrayList<>(sorted);
+            java.util.List<String> now = new java.util.ArrayList<>();
+            for (int i = 1; i < getItemCount(); i++) now.add(getItemAt(i));
+            if (now.equals(names)) return;
+            filling = true;
+            while (getItemCount() > 1) removeItemAt(1);
+            for (String n : names) addItem(n);
+            String saved = I18n.setting(key);
+            setSelectedIndex(saved != null && names.contains(saved) ? names.indexOf(saved) + 1 : 0);
+            filling = false;
+        }
+
+        /** Whether an item of this owner is shown: always with "All authors", else only the chosen one's. */
+        boolean accepts(String owner) {
+            if (getSelectedIndex() > 0) return getSelectedItem().equals(owner);
+            String saved = I18n.setting(key); // before the list is filled, the remembered choice already holds
+            return saved == null || saved.isEmpty() || getItemCount() > 1 || saved.equals(owner);
+        }
+    }
+
+    /** The owner part of "owner/name", or "" for none. */
+    static String owner(String repo) {
+        if (repo == null) return "";
+        int slash = repo.indexOf('/');
+        return slash < 0 ? repo : repo.substring(0, slash);
+    }
+
+    /**
      * The rack's faceplate behind the whole window: black brushed metal, a vertical grain of hairlines, lit from
      * above. Plain page panels are made see-through over it (see seeThrough); cards, lists and fields stay solid.
      */

@@ -619,6 +619,8 @@ final class Mods {
         private final JComboBox<String> showBox = new JComboBox<>();
         /** Sort: 0 by status (updates, installed, new), 1 by category then name, 2 newest version first. */
         private final JComboBox<String> sortBox = new JComboBox<>();
+        /** Author: the account a mod's source belongs to (issue #6). */
+        private final Theme.AuthorBox authorBox = new Theme.AuthorBox("modsAuthor", this::refilter);
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
         /** "Update available" above the list; a click shows only the mods with updates. */
         private final Theme.UpdateBar updateBar = new Theme.UpdateBar(() -> {
@@ -724,6 +726,9 @@ final class Mods {
             return listed != null ? listed : row.name();
         }
 
+        /** The account the mod's source belongs to; "" for a mod no source offers. */
+        private static String ownerOf(Row row) { return row.available() == null ? "" : Theme.owner(row.available().repo()); }
+
         /** The author from the mod's manifest, or "" until it has been read. */
         private String authorOf(Row row) {
             Info info = infos.get(row.id());
@@ -814,7 +819,7 @@ final class Mods {
                 @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
             });
-            JPanel tools = Theme.row(8, showBox, sortBox, searchField);
+            JPanel tools = Theme.row(8, showBox, authorBox, sortBox, searchField);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
                 left, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton));
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
@@ -1204,8 +1209,10 @@ final class Mods {
             boolean bundledShown = "true".equals(String.valueOf(I18n.setting("showPatchbayMods")));
             rows.clear();
             List<Row> shown = new ArrayList<>();
+            authorBox.refill(all.stream().map(Panel::ownerOf).toList());
             for (Row r : all) {
                 if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
+                if (!authorBox.accepts(ownerOf(r))) continue;
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
                     case SHOW_COMPATIBLE -> !off;

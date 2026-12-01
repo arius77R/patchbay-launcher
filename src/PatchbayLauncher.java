@@ -2010,6 +2010,15 @@ public final class PatchbayLauncher {
                 "choosing a theme enables a disabled Framework: Themes, the other disabled mods and settings stay (issue #4)");
             check(Themes.reportLine().startsWith("live12 (Framework: Themes ticked: true"), "the report names the chosen theme");
             Themes.choose(null);
+            Theme.AuthorBox authors = new Theme.AuthorBox("selftestAuthor", () -> { });
+            authors.refill(List.of("polarity", "", "Bo3k", "polarity", "cimmmusic"));
+            check(authors.getItemCount() == 4 && "Bo3k".equals(authors.getItemAt(1)) && authors.accepts("anyone"), "authors listed once, sorted, all shown at first");
+            authors.setSelectedItem("polarity");
+            check(authors.accepts("polarity") && !authors.accepts("cimmmusic") && !authors.accepts("") && "polarity".equals(I18n.setting("selftestAuthor")), "one author chosen and remembered");
+            authors.refill(List.of("cimmmusic"));
+            check(authors.getSelectedIndex() == 0 && authors.accepts("cimmmusic"), "an author no longer listed falls back to all");
+            I18n.remember("selftestAuthor", "");
+            check("polarity".equals(Theme.owner("polarity/bitwig-devices")) && Theme.owner(null).isEmpty(), "the owner of a repository");
             Themes.remove(Themes.target(components, neon));
             check(!Files.exists(components.resolve("Neon Glow")) && Themes.rank(components, neon) == 2, "theme removed");
         }
