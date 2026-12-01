@@ -16,7 +16,8 @@ W zakładce Mody wybierasz, instalujesz, aktualizujesz, wyłączasz i odinstalow
 - **Panel boczny:** Wszystkie, Ulubione i każda kategoria z ikoną i liczbą modów. Kliknięcie filtruje listę. « zwija panel do samych ikon, » rozwija go z powrotem.
 - **Ulubione:** kliknij gwiazdkę przy modzie. Ulubione są w kopii zapasowej ustawień.
 - **Kategoria:** wynika z nazwy moda („Kategoria: Nazwa”). Mod bez kategorii z listy trafia do Other.
-- **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Włączone, Wyłączone, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
+- **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
+- **ON i OFF** (klawisze z lampką na dolnym pasku, obok lampki połączenia): ON pokazuje tylko włączone mody, OFF tylko wyłączone, oba razem wszystkie zainstalowane, żaden wszystko. Działają razem z „Pokaż”, „Autor” i szukaniem, a launcher pamięta wybór. Włączony mod ma na liście zieloną lampkę.
 - **Autor:** pokazuje tylko mody jednego autora, czyli konta na GitHubie, z którego pochodzi ich źródło. Launcher pamięta wybór.
 - **Instalacja:** zaznacz mody i kliknij „Zainstaluj zaznaczone”. „Zaznacz wszystkie” zaznacza mody do zainstalowania albo aktualizacji. Gdy na liście nie ma nic do zainstalowania (np. Pokaż → Spoza źródeł albo Usunięte z repo), zaznacza wszystkie zainstalowane, oprócz modów z Patchbay. Ptaszki zostają przy zmianie kategorii, Pokaż i Szukaj, więc możesz wybrać mody z kilku kategorii i zainstalować je razem.
 - **Wyłącz / Włącz:** mod zostaje na dysku, Patchbay go nie ładuje. Postaw ptaszek przy jednym lub kilku i użyj przycisku pod listą.
@@ -40,7 +41,8 @@ Wyłączanie i odinstalowanie wymaga zamkniętego Bitwiga i okna Patchbay.
 Zakładka Urządzenia pobiera pliki urządzeń Bitwiga (.bwdevice, .bwmodulator, moduły Grid) i rejestruje je w Patchbay.
 
 - **Wersja plików:** Launcher wybiera ją sam do Twojego Bitwiga. Możesz ją zmienić w polu po lewej u góry.
-- **Pokaż:** Wszystkie, Pobrane, Wyłączone, Nowe i Usunięte. Żeby włączyć wszystkie wyłączone naraz: Pokaż → Wyłączone, „Zaznacz wszystkie”, potem „Włącz”.
+- **Pokaż:** Wszystkie, Nowe i Usunięte.
+- **ON i OFF:** jak w Modach. ON pokazuje tylko pobrane (włączone) urządzenia, OFF tylko wyłączone. Żeby włączyć wszystkie wyłączone naraz: OFF, „Zaznacz wszystkie”, potem „Włącz”.
 - **Autor:** pokazuje tylko urządzenia jednego autora (konto na GitHubie ich źródła). Launcher pamięta wybór.
 - **Panel boczny:** każdy typ ma swoją ikonę (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Gwiazdka dodaje do Ulubionych.
 - **Pobierz:** zaznacz i kliknij „Pobierz zaznaczone”.

@@ -388,6 +388,8 @@ final class Devices {
         private final JComboBox<String> sortBox = new JComboBox<>();
         /** Author: the account a device's source belongs to (issue #6). */
         private final Theme.AuthorBox authorBox = new Theme.AuthorBox("devicesAuthor", () -> { if (this.loaded) rebuild(); });
+        /** ON / OFF under the list: only the downloaded (switched-on) or the switched-off devices. */
+        private final Theme.OnOff onOff = new Theme.OnOff("devicesOnOff", () -> { if (this.loaded) rebuild(); });
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
@@ -441,11 +443,10 @@ final class Devices {
                 @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { if (loaded) rebuild(); }
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { }
             });
-            for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Pobrane", "Downloaded"),
-                    PatchbayLauncher.t("Wyłączone", "Switched off"), PatchbayLauncher.t("Nowe", "New"), PatchbayLauncher.t("Usunięte", "Removed") })
+            for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Nowe", "New"), PatchbayLauncher.t("Usunięte", "Removed") })
                 showBox.addItem(o);
-            try { showBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesShow")))); } catch (RuntimeException none) { showBox.setSelectedIndex(0); }
-            showBox.addActionListener(e -> { I18n.remember("devicesShow", String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
+            showBox.setSelectedIndex(savedShow());
+            showBox.addActionListener(e -> { I18n.remember("devicesShown", String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
             showBox.setPreferredSize(new Dimension(130, 32));
             showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Pokaż", "Show"));
             showBox.setToolTipText(PatchbayLauncher.t("Pokaż", "Show"));
@@ -462,7 +463,7 @@ final class Devices {
             left.add(status, BorderLayout.CENTER);
             left.add(bar, BorderLayout.SOUTH);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), null, refreshButton, details,
-                left, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton));
+                left, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton), onOff.keys());
             add(Theme.listPage(PatchbayLauncher.t("Urządzenia", "Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
@@ -560,7 +561,7 @@ final class Devices {
                     if (pulled && rank == 2) continue; // withdrawn by its author: not offered
                     Row row = new Row(i, pulled && rank == 0 ? 1 : rank);
                     every.add(row);
-                    if (shownKeys.contains(key(i)) && shows(row, show)) fresh.add(row);
+                    if (shownKeys.contains(key(i)) && shows(row, show) && onOff.accepts(row.rank() != 2, row.rank() == 0 || row.rank() == 1)) fresh.add(row);
                 }
                 fresh.sort(order(sort));
                 SwingUtilities.invokeLater(() -> {
@@ -761,16 +762,28 @@ final class Devices {
         /** The reason its author withdrew the device, or null when it isn't withdrawn. */
         private String pulledReason(Item i) { return withdrawn.get(i.repo() + " " + i.fileName()); }
 
-        /** Whether the Show choice lets a row through: downloaded (switched on), switched off, new, or removed / withdrawn. */
+        /** Whether the Show choice lets a row through: all, new, or removed / withdrawn. */
         private boolean shows(Row r, int show) {
             boolean gone = isLeftover(r.item()) || pulledReason(r.item()) != null;
             return switch (show) {
-                case 1 -> r.rank() == 0 || r.rank() == 1;
-                case 2 -> r.rank() == 3;
-                case 3 -> r.rank() == 2 && !gone;
-                case 4 -> gone;
+                case 1 -> r.rank() == 2 && !gone;
+                case 2 -> gone;
                 default -> true;
             };
+        }
+
+        /**
+         * The Show choice kept; the old one ("devicesShow": All, Downloaded, Switched off, New, Removed) moves over
+         * once, Downloaded and Switched off becoming the ON and OFF keys.
+         */
+        private int savedShow() {
+            try { return Math.max(0, Math.min(2, Integer.parseInt(String.valueOf(I18n.setting("devicesShown"))))); } catch (RuntimeException none) { }
+            int old;
+            try { old = Integer.parseInt(String.valueOf(I18n.setting("devicesShow"))); } catch (RuntimeException none) { return 0; }
+            if (old == 1 || old == 2) onOff.set(old == 1, old == 2);
+            int now = old == 3 ? 1 : old == 4 ? 2 : 0;
+            I18n.remember("devicesShown", String.valueOf(now));
+            return now;
         }
 
         /**

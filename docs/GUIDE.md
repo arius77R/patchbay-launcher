@@ -20,7 +20,8 @@ In Mods you choose, install, update, switch off and uninstall mods for Patchbay.
 - **Side panel:** All, Favourites and each category with its icon and number of mods. A click filters the list. « folds the panel to icons, » opens it again.
 - **Favourites:** click the star beside a mod. Favourites are in the settings backup.
 - **Category:** comes from the mod's name ("Category: Name"). A mod without a category from the list goes under Other.
-- **Show:** All, Compatible, Installed, Switched on, Switched off, Updates, Incompatible, Removed from repo and Not in sources. To get rid of all mods not in sources at once: Show → Not in sources, "Tick all", then "Uninstall".
+- **Show:** All, Compatible, Installed, Updates, Incompatible, Removed from repo and Not in sources. To get rid of all mods not in sources at once: Show → Not in sources, "Tick all", then "Uninstall".
+- **ON and OFF** (keys with a lamp on the bottom bar, next to the connection lamp): ON shows only the switched-on mods, OFF only the switched-off ones, both together every installed mod, neither shows everything. They work together with Show, Author and search, and the launcher remembers your choice. A switched-on mod has a green lamp in the list.
 - **Author:** shows only one author's mods, that is, the GitHub account their source belongs to. The launcher remembers the choice.
 - **Install:** tick mods and click "Install ticked". "Tick all" ticks the mods to install or update. When the list has nothing to install (e.g. Show → Not in sources or Removed from repo), it ticks all installed ones, except mods from Patchbay. Ticks stay when you change the category, Show or Search, so you can pick mods from several categories and install them together.
 - **Switch off / Switch on:** the mod stays on disk, Patchbay doesn't load it. Tick one or more and use the button under the list.
@@ -44,7 +45,8 @@ Switching off and uninstalling need Bitwig and the Patchbay window closed.
 Devices gets Bitwig device files (.bwdevice, .bwmodulator, Grid modules) and registers them with Patchbay.
 
 - **Build:** the launcher picks it for your Bitwig. You can change it in the box at the top left.
-- **Show:** All, Downloaded, Switched off, New and Removed. To switch all switched-off devices back on at once: Show → Switched off, "Tick all", then "Switch on".
+- **Show:** All, New and Removed.
+- **ON and OFF:** as in Mods. ON shows only the downloaded (switched-on) devices, OFF only the switched-off ones. To switch all switched-off devices back on at once: OFF, "Tick all", then "Switch on".
 - **Author:** shows only one author's devices (the GitHub account of their source). The launcher remembers the choice.
 - **Side panel:** each type has its own icon (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). The star adds to Favourites.
 - **Download:** tick and click "Download ticked".

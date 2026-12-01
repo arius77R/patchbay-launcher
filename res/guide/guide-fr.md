@@ -16,7 +16,8 @@ Dans Mods, vous choisissez, installez, mettez à jour, désactivez et désinstal
 - **Panneau latéral :** Tous, Favoris et chaque catégorie avec son icône et son nombre de mods. Un clic filtre la liste. « replie le panneau en icônes, » le rouvre.
 - **Favoris :** cliquez sur l'étoile à côté d'un mod. Les favoris font partie de la sauvegarde des réglages.
 - **Catégorie :** elle vient du nom du mod (« Catégorie : Nom »). Un mod sans catégorie de la liste va dans Other.
-- **Afficher :** Tous, Compatibles, Installés, Activés, Désactivés, Mises à jour, Incompatibles, Supprimés du dépôt et Hors sources. Pour retirer d'un coup tous les mods hors sources : Afficher → Hors sources, « Tout cocher », puis « Désinstaller ».
+- **Afficher :** Tous, Compatibles, Installés, Mises à jour, Incompatibles, Supprimés du dépôt et Hors sources. Pour retirer d'un coup tous les mods hors sources : Afficher → Hors sources, « Tout cocher », puis « Désinstaller ».
+- **ON et OFF** (touches à voyant dans la barre du bas, à côté du voyant de connexion) : ON n'affiche que les mods activés, OFF que les désactivés, les deux ensemble tous les mods installés, aucune tout. Elles fonctionnent avec Afficher, Auteur et la recherche, et le launcher garde votre choix. Un mod activé a un voyant vert dans la liste.
 - **Auteur :** n'affiche que les mods d'un auteur, c'est-à-dire du compte GitHub auquel appartient leur source. Le lanceur retient votre choix.
 - **Installer :** cochez des mods et cliquez sur « Installer la sélection ». « Tout cocher » coche les mods à installer ou à mettre à jour. Quand la liste n'a rien à installer (par ex. Afficher → Hors sources ou Supprimés du dépôt), il coche tous les mods installés, sauf ceux de Patchbay. Les coches restent quand vous changez de catégorie, d'affichage ou de recherche : vous pouvez choisir des mods de plusieurs catégories et les installer ensemble.
 - **Désactiver / Activer :** le mod reste sur le disque, Patchbay ne le charge pas. Cochez-en un ou plusieurs et utilisez le bouton sous la liste.
@@ -40,7 +41,8 @@ Pour désactiver et désinstaller, Bitwig et la fenêtre de Patchbay doivent êt
 Appareils récupère les fichiers d'appareils Bitwig (.bwdevice, .bwmodulator, modules Grid) et les enregistre auprès de Patchbay.
 
 - **Version des fichiers :** le lanceur la choisit pour votre Bitwig. Vous pouvez la changer dans le champ en haut à gauche.
-- **Afficher :** Tous, Téléchargés, Désactivés, Nouveaux et Supprimés. Pour réactiver d'un coup tous les appareils désactivés : Afficher → Désactivés, « Tout cocher », puis « Activer ».
+- **Afficher :** Tous, Nouveaux et Supprimés.
+- **ON et OFF :** comme dans Mods. ON n'affiche que les appareils téléchargés (activés), OFF que les désactivés. Pour réactiver d'un coup tous les appareils désactivés : OFF, « Tout cocher », puis « Activer ».
 - **Auteur :** n'affiche que les appareils d'un auteur (le compte GitHub de leur source). Le lanceur retient votre choix.
 - **Panneau latéral :** chaque type a son icône (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). L'étoile ajoute aux Favoris.
 - **Télécharger :** cochez et cliquez sur « Télécharger la sélection ».

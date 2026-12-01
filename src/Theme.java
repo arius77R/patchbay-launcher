@@ -1142,11 +1142,12 @@ public final class Theme {
     /**
      * The list beside its details with a row of controls over each and a row under each, so the controls follow
      * the divider: over the list, tools at its left and atListEdge (Tick all) at its right edge; over the details,
-     * atEdge (Refresh) at the window's edge. Under the list, the status at its left and listActions ending at the
-     * list's right edge; under the details, detailsActions ending at the window's edge.
+     * atEdge (Refresh) at the window's edge. Under the list, the connection key and listKeys (ON / OFF) at its left,
+     * the status beside them and listActions ending at the list's right edge; under the details, detailsActions
+     * ending at the window's edge.
      */
     static JSplitPane split(JComponent tools, JComponent atListEdge, JComponent list, JComponent besideRefresh, JComponent atEdge, JComponent details,
-            JComponent status, JComponent listActions, JComponent detailsActions) {
+            JComponent status, JComponent listActions, JComponent detailsActions, JComponent listKeys) {
         JPanel overList = new JPanel(new BorderLayout(8, 0));
         overList.setOpaque(false);
         overList.add(tools, BorderLayout.CENTER); // takes what Tick all leaves; a toolbar's search field gives way
@@ -1179,7 +1180,7 @@ public final class Theme {
         if (listActions != null) underList.add(listActions, BorderLayout.EAST);
         underDetails.setOpaque(false);
         if (detailsActions != null) underDetails.add(detailsActions, BorderLayout.EAST);
-        underList.add(connectionKey(), BorderLayout.WEST);
+        underList.add(listKeys == null ? connectionKey() : row(8, connectionKey(), listKeys), BorderLayout.WEST);
         int low = Math.max(underList.getPreferredSize().height, underDetails.getPreferredSize().height);
         underList.setPreferredSize(new Dimension(underList.getPreferredSize().width, low));
         underDetails.setPreferredSize(new Dimension(underDetails.getPreferredSize().width, low));
@@ -1233,6 +1234,65 @@ public final class Theme {
             }, "connection-check").start();
         });
         return b;
+    }
+
+    /** The colour of "switched on": a green lamp. */
+    static Color lampOn() { return light ? new Color(0x2E9E4F) : new Color(0x7ED957); }
+
+    /**
+     * ON and OFF under a list: two keys with a lamp that narrow the list to the switched-on or the switched-off
+     * items. A pressed key's lamp is lit amber, otherwise dark. One pressed shows only those; both show every
+     * installed one; none shows all. Kept under a settings key ("on", "off", "both" or empty).
+     */
+    static final class OnOff {
+        private final String key;
+        private final Runnable changed;
+        private final JButton onKey = button("On", "secondary"), offKey = button("Off", "secondary");
+        private boolean on, off;
+
+        OnOff(String settingsKey, Runnable changed) {
+            key = settingsKey;
+            this.changed = changed;
+            String saved = I18n.setting(key);
+            on = "on".equals(saved) || "both".equals(saved);
+            off = "off".equals(saved) || "both".equals(saved);
+            onKey.setFocusable(false); // no ring after a click: the lamp alone shows the state
+            offKey.setFocusable(false);
+            onKey.addActionListener(e -> set(!on, off));
+            offKey.addActionListener(e -> set(on, !off));
+            show();
+        }
+
+        /** Sets both, keeps them and lists again. */
+        void set(boolean on, boolean off) {
+            this.on = on;
+            this.off = off;
+            I18n.remember(key, on && off ? "both" : on ? "on" : off ? "off" : "");
+            show();
+            changed.run();
+        }
+
+        /** Whether an item passes: everything with neither pressed, else only installed ones of a pressed kind. */
+        boolean accepts(boolean installed, boolean switchedOn) {
+            if (!on && !off) return true;
+            return installed && (switchedOn ? on : off);
+        }
+
+        JComponent keys() { return row(8, onKey, offKey); }
+
+        private void show() {
+            Color dark = rack() ? new Color(0x2A2B2D) : DIM; // pressed: the lamp lit amber; not pressed: dark, no frame
+            onKey.setIcon(new Lamp(on ? ACCENT : dark, on));
+            offKey.setIcon(new Lamp(off ? ACCENT : dark, off));
+            onKey.setToolTipText(PatchbayLauncher.t(on ? "Pokazuje tylko włączone. Kliknij, żeby zdjąć ten filtr." : "Pokaż tylko włączone.",
+                on ? "Shows only the switched-on ones. Click to take this filter off." : "Show only the switched-on ones."));
+            offKey.setToolTipText(PatchbayLauncher.t(off ? "Pokazuje tylko wyłączone. Kliknij, żeby zdjąć ten filtr." : "Pokaż tylko wyłączone.",
+                off ? "Shows only the switched-off ones. Click to take this filter off." : "Show only the switched-off ones."));
+            onKey.getAccessibleContext().setAccessibleDescription(onKey.getToolTipText());
+            offKey.getAccessibleContext().setAccessibleDescription(offKey.getToolTipText());
+            onKey.repaint();
+            offKey.repaint();
+        }
     }
 
     /** A lamp as an icon: a small round light, with a glow when lit. */
@@ -1491,16 +1551,17 @@ public final class Theme {
     }
 
     /**
-     * On the rack, the states a lamp can show: lit (switched on or installed, an update), dark (switched off) and an empty ring
+     * On the rack, the states a lamp can show: lit green (switched on or installed) or amber (an update), dark (switched off) and an empty ring
      * (installed, no source offers it). False for the others, which keep their marks.
      */
     private static boolean paintLamp(Graphics2D g2, String kind, int x, int cy) {
         int d = 9, lx = x + 1, ly = cy - d / 2;
         switch (kind) {
             case "active", "update", "installed" -> {
-                g2.setColor(new Color(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), 55));
+                Color lit = kind.equals("update") ? ACCENT : lampOn(); // switched on: green; an update: amber
+                g2.setColor(new Color(lit.getRed(), lit.getGreen(), lit.getBlue(), 55));
                 g2.fillOval(lx - 3, ly - 3, d + 6, d + 6);
-                g2.setColor(ACCENT);
+                g2.setColor(lit);
                 g2.fillOval(lx, ly, d, d);
             }
             case "off" -> {

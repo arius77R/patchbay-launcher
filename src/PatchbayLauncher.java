@@ -2037,6 +2037,16 @@ public final class PatchbayLauncher {
             check(authors.getSelectedIndex() == 0 && authors.accepts("cimmmusic"), "an author no longer listed falls back to all");
             I18n.remember("selftestAuthor", "");
             check("polarity".equals(Theme.owner("polarity/bitwig-devices")) && Theme.owner(null).isEmpty(), "the owner of a repository");
+            I18n.remember("selftestOnOff", "off");
+            Theme.OnOff onOff = new Theme.OnOff("selftestOnOff", () -> { });
+            check(onOff.accepts(true, false) && !onOff.accepts(true, true) && !onOff.accepts(false, false), "OFF kept: only the switched-off installed ones");
+            onOff.set(true, true);
+            check(onOff.accepts(true, true) && onOff.accepts(true, false) && !onOff.accepts(false, false) && "both".equals(I18n.setting("selftestOnOff")), "ON and OFF: every installed one");
+            onOff.set(true, false);
+            check(onOff.accepts(true, true) && !onOff.accepts(true, false), "ON: only the switched-on ones");
+            onOff.set(false, false);
+            check(onOff.accepts(false, false) && onOff.accepts(true, false), "neither: everything");
+            I18n.remember("selftestOnOff", "");
             Themes.remove(Themes.target(components, neon));
             check(!Files.exists(components.resolve("Neon Glow")) && Themes.rank(components, neon) == 2, "theme removed");
         }

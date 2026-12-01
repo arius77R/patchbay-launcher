@@ -16,7 +16,8 @@ Unter Mods wählst du Mods für Patchbay aus, installierst, aktualisierst, schal
 - **Seitenleiste:** Alle, Favoriten und jede Kategorie mit Symbol und Anzahl der Mods. Ein Klick filtert die Liste. « klappt die Leiste auf Symbole zusammen, » klappt sie wieder auf.
 - **Favoriten:** Klicke auf den Stern neben einem Mod. Favoriten sind in der Sicherung der Einstellungen enthalten.
 - **Kategorie:** ergibt sich aus dem Namen des Mods („Kategorie: Name“). Ein Mod ohne Kategorie aus der Liste landet unter Other.
-- **Anzeigen:** Alle, Kompatibel, Installiert, Eingeschaltet, Ausgeschaltet, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
+- **Anzeigen:** Alle, Kompatibel, Installiert, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
+- **ON und OFF** (Tasten mit Lampe in der unteren Leiste, neben der Verbindungslampe): ON zeigt nur die eingeschalteten Mods, OFF nur die ausgeschalteten, beide zusammen alle installierten, keine von beiden alles. Sie wirken zusammen mit Anzeigen, Autor und der Suche, und der Launcher merkt sich die Wahl. Ein eingeschalteter Mod hat in der Liste eine grüne Lampe.
 - **Autor:** zeigt nur die Mods eines Autors, also des GitHub-Kontos, zu dem ihre Quelle gehört. Der Launcher merkt sich die Wahl.
 - **Installieren:** Mods auswählen und „Ausgewählte installieren“ klicken. „Alle auswählen“ wählt die Mods zum Installieren oder Aktualisieren. Wenn die Liste nichts zum Installieren hat (z. B. Anzeigen → Nicht in Quellen oder Aus dem Repo entfernt), wählt es alle installierten, außer Mods aus Patchbay. Häkchen bleiben beim Wechsel von Kategorie, Anzeigen oder Suchen, so kannst du Mods aus mehreren Kategorien wählen und zusammen installieren.
 - **Ausschalten / Einschalten:** Der Mod bleibt auf dem Datenträger, Patchbay lädt ihn nicht. Markiere einen oder mehrere mit Häkchen und nutze die Schaltfläche unter der Liste.
@@ -40,7 +41,8 @@ Zum Ausschalten und Deinstallieren müssen Bitwig und das Patchbay-Fenster gesch
 Unter Geräte lädst du Bitwig-Gerätedateien (.bwdevice, .bwmodulator, Grid-Module) und registrierst sie bei Patchbay.
 
 - **Dateiversion:** Der Launcher wählt ihn passend zu deinem Bitwig. Du kannst ihn im Feld oben links ändern.
-- **Anzeigen:** Alle, Geladen, Ausgeschaltet, Neu und Entfernt. Um alle ausgeschalteten Geräte auf einmal wieder einzuschalten: Anzeigen → Ausgeschaltet, „Alle auswählen“, dann „Einschalten“.
+- **Anzeigen:** Alle, Neu und Entfernt.
+- **ON und OFF:** wie bei den Mods. ON zeigt nur die geladenen (eingeschalteten) Geräte, OFF nur die ausgeschalteten. Um alle ausgeschalteten Geräte auf einmal wieder einzuschalten: OFF, „Alle auswählen“, dann „Einschalten“.
 - **Autor:** zeigt nur die Geräte eines Autors (das GitHub-Konto ihrer Quelle). Der Launcher merkt sich die Wahl.
 - **Seitenleiste:** Jeder Typ hat sein eigenes Symbol (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Der Stern fügt zu den Favoriten hinzu.
 - **Laden:** auswählen und „Ausgewählte laden“ klicken.

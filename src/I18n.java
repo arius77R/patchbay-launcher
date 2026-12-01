@@ -224,9 +224,6 @@ final class I18n {
         add("removed", "entfernt", "supprimé");
         add("Removed from repo", "Aus dem Repo entfernt", "Supprimés du dépôt");
         add("Not in sources", "Nicht in Quellen", "Hors sources");
-        add("Switched on", "Eingeschaltet", "Activés");
-        add("Switched off", "Ausgeschaltet", "Désactivés");
-        add("Downloaded", "Geladen", "Téléchargés");
         add("New", "Neu", "Nouveaux");
         add("Removed", "Entfernt", "Supprimés");
         add("Show Patchbay's mods in the Mods tab", "Patchbay-Mods im Tab Mods anzeigen", "Afficher les mods de Patchbay dans l'onglet Mods");
@@ -339,6 +336,10 @@ final class I18n {
         add("All authors", "Alle Autoren", "Tous les auteurs");
         add("GitHub limit", "GitHub-Limit", "Limite GitHub");
         add("GitHub answers.", "GitHub antwortet.", "GitHub répond.");
+        add("Show only the switched-on ones.", "Nur die eingeschalteten zeigen.", "N'afficher que ceux qui sont activés.");
+        add("Show only the switched-off ones.", "Nur die ausgeschalteten zeigen.", "N'afficher que ceux qui sont désactivés.");
+        add("Shows only the switched-on ones. Click to take this filter off.", "Zeigt nur die eingeschalteten. Klicken, um diesen Filter aufzuheben.", "N'affiche que ceux qui sont activés. Cliquez pour retirer ce filtre.");
+        add("Shows only the switched-off ones. Click to take this filter off.", "Zeigt nur die ausgeschalteten. Klicken, um diesen Filter aufzuheben.", "N'affiche que ceux qui sont désactivés. Cliquez pour retirer ce filtre.");
         add(" requests left this hour.", " Anfragen übrig in dieser Stunde.", " requêtes restantes cette heure-ci.");
         add(" of ", " von ", " sur ");
         add("GitHub can't be reached: the launcher shows the lists it kept.", "GitHub ist nicht erreichbar: Der Launcher zeigt die gemerkten Listen.", "GitHub est injoignable : le lanceur montre les listes gardées.");

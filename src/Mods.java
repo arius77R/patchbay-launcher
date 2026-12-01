@@ -621,6 +621,8 @@ final class Mods {
         private final JComboBox<String> sortBox = new JComboBox<>();
         /** Author: the account a mod's source belongs to (issue #6). */
         private final Theme.AuthorBox authorBox = new Theme.AuthorBox("modsAuthor", this::refilter);
+        /** ON / OFF under the list: only the switched-on or the switched-off mods. */
+        private final Theme.OnOff onOff = new Theme.OnOff("modsOnOff", this::refilter);
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
         /** "Update available" above the list; a click shows only the mods with updates. */
         private final Theme.UpdateBar updateBar = new Theme.UpdateBar(() -> {
@@ -629,9 +631,11 @@ final class Mods {
         });
         /** Show choices by a fixed code, kept in the settings, so a choice added to the list doesn't change a remembered one. */
         private static final int SHOW_ALL = 0, SHOW_COMPATIBLE = 1, SHOW_INSTALLED = 2, SHOW_UPDATES = 3, SHOW_INCOMPATIBLE = 4,
-            SHOW_GONE = 5, SHOW_OUTSIDE = 6, SHOW_ON = 7, SHOW_OFF = 8;
+            SHOW_GONE = 5, SHOW_OUTSIDE = 6;
+        /** Codes 7 and 8 were Show → Switched on / Switched off; now the ON and OFF keys. */
+        private static final int SHOWN_ON_BEFORE = 7, SHOWN_OFF_BEFORE = 8;
         /** The codes in the order the list shows them. */
-        private static final int[] SHOW_ORDER = { SHOW_ALL, SHOW_COMPATIBLE, SHOW_INSTALLED, SHOW_ON, SHOW_OFF, SHOW_UPDATES,
+        private static final int[] SHOW_ORDER = { SHOW_ALL, SHOW_COMPATIBLE, SHOW_INSTALLED, SHOW_UPDATES,
             SHOW_INCOMPATIBLE, SHOW_GONE, SHOW_OUTSIDE };
 
         private int showChoice() {
@@ -786,12 +790,19 @@ final class Mods {
             left.add(bar, BorderLayout.SOUTH);
             refilterSoon.setRepeats(false);
             for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Zgodne", "Compatible"),
-                    PatchbayLauncher.t("Zainstalowane", "Installed"), PatchbayLauncher.t("Włączone", "Switched on"),
-                    PatchbayLauncher.t("Wyłączone", "Switched off"), PatchbayLauncher.t("Aktualizacje", "Updates"),
+                    PatchbayLauncher.t("Zainstalowane", "Installed"), PatchbayLauncher.t("Aktualizacje", "Updates"),
                     PatchbayLauncher.t("Niezgodne", "Incompatible"), PatchbayLauncher.t("Usunięte z repo", "Removed from repo"),
                     PatchbayLauncher.t("Spoza źródeł", "Not in sources") })
                 showBox.addItem(o);
-            try { showChoice(Integer.parseInt(String.valueOf(I18n.setting("modsShow")))); } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); } // first time: only the mods that can run
+            try {
+                int saved = Integer.parseInt(String.valueOf(I18n.setting("modsShow")));
+                if (saved == SHOWN_ON_BEFORE || saved == SHOWN_OFF_BEFORE) { // the old Show → Switched on / off becomes All with ON / OFF
+                    onOff.set(saved == SHOWN_ON_BEFORE, saved == SHOWN_OFF_BEFORE);
+                    saved = SHOW_ALL;
+                    I18n.remember("modsShow", String.valueOf(SHOW_ALL));
+                }
+                showChoice(saved);
+            } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); } // first time: only the mods that can run
             if (showBox.getSelectedIndex() < 0) showChoice(SHOW_COMPATIBLE);
             showBox.addActionListener(e -> { if (!filling) { I18n.remember("modsShow", String.valueOf(showChoice())); refilter(); } });
             showBox.setPreferredSize(new Dimension(140, 32));
@@ -821,7 +832,7 @@ final class Mods {
             });
             JPanel tools = Theme.toolbar(8, showBox, authorBox, sortBox, searchField);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
-                left, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton));
+                left, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton), onOff.keys());
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
 
             installButton.addActionListener(e -> installRows(checkedRows().stream().filter(this::installable).toList()));
@@ -1212,13 +1223,11 @@ final class Mods {
             authorBox.refill(all.stream().map(Panel::ownerOf).toList());
             for (Row r : all) {
                 if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
-                if (!authorBox.accepts(ownerOf(r))) continue;
+                if (!authorBox.accepts(ownerOf(r)) || !onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
                     case SHOW_COMPATIBLE -> !off;
                     case SHOW_INSTALLED -> r.rank() != 2;
-                    case SHOW_ON -> r.installed() != null && switchedOn.contains(r.id());
-                    case SHOW_OFF -> r.installed() != null && !switchedOn.contains(r.id());
                     case SHOW_UPDATES -> r.rank() == 0;
                     case SHOW_INCOMPATIBLE -> off;
                     case SHOW_GONE -> gone(r);
