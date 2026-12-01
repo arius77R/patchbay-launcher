@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.8
+
+- **New look in dark mode:** the launcher looks like a rack unit — a brushed black faceplate, aluminium ears with screws, keys with capital lettering and status lamps. Category colours stay. Light mode is unchanged.
+- **ON and OFF keys** under the list in Mods and Devices: ON shows only the switched-on ones, OFF only the switched-off ones, both together every installed one, neither shows everything. They work together with Show, Author and Search, and the launcher remembers your choice. A switched-on mod has a green lamp in the list.
+- **Author filter** in Mods and Devices: a list of authors (the GitHub account of the source), remembered. Thanks to Zacchino for the idea (#6).
+- **GitHub connection lamp** on the bottom bar: Online, Offline or GitHub limit with the time requests come back. A click checks right away (without using up the limit). While GitHub holds requests back, the launcher shows the lists it kept.
+- **A progress meter of small squares** in the row of keys: it runs while lists load, and counts how far it got when you install several mods or devices (for example 3 / 8).
+- **Mods that came with Patchbay** (its frameworks) no longer take up room in Mods. Show them with a switch in the Patchbay tab.
+- **Devices:** a Show list (All, New, Removed).
+- **Themes:** choosing a theme switches Framework: Themes back on if it was set aside with Patchbay's "Disable Mod" — otherwise Patchbay cleared the theme's tick on start. System information names the chosen theme. Thanks to Zacchino for the report (#4).
+- **If Windows Security blocks the launcher:** a new section in the README and a note in the guide (restore from quarantine, exclusions, Ransomware protection). Thanks to itjhowe and Zacchino (#5, #7).
+- **Fix:** in a narrow window the lists over the table (Status, Search) are no longer squeezed.
+
 ## 0.9.7
 
 - **Fixed: the launcher couldn't update itself on Windows.** It closed, reopened and was still the old version: Windows wouldn't rename the launcher's folder while the update script was working inside it. The script now works from the folder above, tries again for a few seconds if something holds the folder, and if the update still fails the launcher says why on its next start and links the release page. Thanks to Alban1806 for the report (#2).
