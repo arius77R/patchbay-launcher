@@ -2026,6 +2026,12 @@ public final class PatchbayLauncher {
             check(Connection.state() == Connection.State.LIMIT, "403 with nothing left: GitHub's limit");
             Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "12")), 403);
             check(Connection.state() == Connection.State.ONLINE, "a 403 with requests left is an answer, not the limit");
+            Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "0", "X-RateLimit-Reset", "4000000000")), 200);
+            check(Connection.state() == Connection.State.LIMIT, "an answer with nothing left (rate_limit): GitHub's limit");
+            Connection.answered(answer.apply(Map.of()), 200);
+            check(Connection.state() == Connection.State.LIMIT, "a raw file arriving doesn't end the limit before its reset");
+            Connection.answered(answer.apply(Map.of("X-RateLimit-Remaining", "60", "X-RateLimit-Reset", "4000000000")), 200);
+            check(Connection.state() == Connection.State.ONLINE, "requests counted again: online");
             Connection.unreachable();
             check(Connection.state() == Connection.State.OFFLINE, "no answer: offline");
             Theme.AuthorBox authors = new Theme.AuthorBox("selftestAuthor", () -> { });

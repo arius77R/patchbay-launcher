@@ -26,15 +26,18 @@ final class Connection {
     static void onChange(Runnable r) { LISTENERS.add(r); }
 
     /**
-     * GitHub answered with this status. 429, or 403 with no requests left, is its hourly limit; any other
-     * answer, an error included, means it can be reached.
+     * GitHub answered with this status. 429, or no requests left, is its hourly limit; any other answer, an
+     * error included, means it can be reached. The limit holds until its reset time: an answer that doesn't
+     * count requests (raw files, which aren't limited) doesn't end it, or the lamp would flicker between the two.
      */
     static void answered(HttpURLConnection c, int status) {
         long left = header(c, "X-RateLimit-Remaining"), of = header(c, "X-RateLimit-Limit"), at = header(c, "X-RateLimit-Reset");
         if (left >= 0) remaining = left;
         if (of >= 0) limit = of;
         if (at >= 0) reset = at;
-        set(status == 429 || status == 403 && left == 0 ? State.LIMIT : State.ONLINE);
+        boolean limited = status == 429 || left == 0;
+        boolean stillLimited = state == State.LIMIT && left < 0 && reset * 1000 > System.currentTimeMillis();
+        set(limited || stillLimited ? State.LIMIT : State.ONLINE);
     }
 
     /** No answer at all: no network, no name lookup, a timeout. */

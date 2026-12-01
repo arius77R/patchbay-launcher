@@ -1211,17 +1211,25 @@ public final class Theme {
      * with a request that doesn't count against the limit.
      */
     static JButton connectionKey() {
-        JButton b = button("", "secondary");
+        String[] words = { "Online", "Offline", PatchbayLauncher.t("Limit GitHuba", "GitHub limit"), "GitHub" };
+        JButton b = new JButton("") {
+            /** As wide as its longest word, so the keys beside it stay put when the state changes. */
+            @Override public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                FontMetrics fm = getFontMetrics(rack() ? engraved(getFont()) : getFont());
+                String now = rack() ? getText().toUpperCase(Locale.ROOT) : getText();
+                int widest = 0;
+                for (String w : words) widest = Math.max(widest, fm.stringWidth(rack() ? w.toUpperCase(Locale.ROOT) : w));
+                return new Dimension(d.width + widest - fm.stringWidth(now), d.height);
+            }
+        };
+        b.putClientProperty("kind", "secondary");
+        b.updateUI();
         Runnable show = () -> {
             Connection.State s = Connection.state();
             Color lamp = switch (s) { case ONLINE -> ACCENT; case LIMIT -> FAULT; default -> rack() ? new Color(0x2A2B2D) : DIM; };
             b.setIcon(new Lamp(lamp, s == Connection.State.ONLINE || s == Connection.State.LIMIT));
-            b.setText(switch (s) {
-                case ONLINE -> "Online";
-                case OFFLINE -> "Offline";
-                case LIMIT -> PatchbayLauncher.t("Limit GitHuba", "GitHub limit");
-                default -> "GitHub";
-            });
+            b.setText(words[switch (s) { case ONLINE -> 0; case OFFLINE -> 1; case LIMIT -> 2; default -> 3; }]);
             String left = Connection.remaining() >= 0 && Connection.limit() > 0
                 ? PatchbayLauncher.t(" Zostało ", " ") + Connection.remaining() + PatchbayLauncher.t(" z ", " of ") + Connection.limit()
                     + PatchbayLauncher.t(" zapytań na tę godzinę.", " requests left this hour.") : "";
