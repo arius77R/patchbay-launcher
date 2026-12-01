@@ -17,7 +17,7 @@ W zakładce Mody wybierasz, instalujesz, aktualizujesz, wyłączasz i odinstalow
 - **Ulubione:** kliknij gwiazdkę przy modzie. Ulubione są w kopii zapasowej ustawień.
 - **Kategoria:** wynika z nazwy moda („Kategoria: Nazwa”). Mod bez kategorii z listy trafia do Other.
 - **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
-- **ON i OFF** (klawisze z lampką na dolnym pasku, obok lampki połączenia): ON pokazuje tylko włączone mody, OFF tylko wyłączone, oba razem wszystkie zainstalowane, żaden wszystko. Działają razem z „Pokaż”, „Autor” i szukaniem, a launcher pamięta wybór. Włączony mod ma na liście zieloną lampkę.
+- **ON i OFF** (klawisze z lampką na dolnym pasku, obok lampki połączenia): ON pokazuje tylko włączone mody, OFF tylko wyłączone, oba razem wszystkie zainstalowane, żaden wszystko. Działają razem z „Pokaż”, „Autor” i szukaniem, a Launcher pamięta wybór. Wciśnięty klawisz zapala swoją lampkę na pomarańczowo. Włączony mod ma na liście zieloną lampkę.
 - **Autor:** pokazuje tylko mody jednego autora, czyli konta na GitHubie, z którego pochodzi ich źródło. Launcher pamięta wybór.
 - **Instalacja:** zaznacz mody i kliknij „Zainstaluj zaznaczone”. „Zaznacz wszystkie” zaznacza mody do zainstalowania albo aktualizacji. Gdy na liście nie ma nic do zainstalowania (np. Pokaż → Spoza źródeł albo Usunięte z repo), zaznacza wszystkie zainstalowane, oprócz modów z Patchbay. Ptaszki zostają przy zmianie kategorii, Pokaż i Szukaj, więc możesz wybrać mody z kilku kategorii i zainstalować je razem.
 - **Wyłącz / Włącz:** mod zostaje na dysku, Patchbay go nie ładuje. Postaw ptaszek przy jednym lub kilku i użyj przycisku pod listą.
@@ -100,6 +100,7 @@ GitHub pozwala na 60 zapytań na godzinę z jednego adresu. Gdy limit się skoń
 - **Ostrzeżenie o Bitwigu:** przed „Uruchom Patchbay” Launcher sprawdza, czy Patchbay obsługuje Twój Bitwig. Jeśli nie, pokazuje obsługiwane wersje i pyta: Anuluj albo Uruchom mimo to.
 - **Okno:** przy pierwszym uruchomieniu dopasowuje się do ekranu, potem otwiera się tam i tak duże, jak było przy zamknięciu.
 - **Lampka połączenia** (pod listą w Modach, Urządzeniach, Motywach i Źródłach): **Online** (bursztyn) – GitHub odpowiada; **Offline** (szara) – brak internetu, Launcher pokazuje zapamiętane listy; **Limit GitHuba** (czerwona) – GitHub wstrzymał zapytania (60 na godzinę), podpowiedź mówi, o której wróci. Kliknięcie sprawdza połączenie od razu i nie zużywa limitu.
+- **Kwadraciki** (za ON i OFF): przy ładowaniu listy zapalają się po kolei na pomarańczowo; przy instalowaniu kilku modów albo urządzeń pokazują postęp, a obok liczbę (np. 3 / 8).
 
 ## Gdy coś się nie zgadza
 

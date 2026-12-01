@@ -17,7 +17,7 @@ Dans Mods, vous choisissez, installez, mettez à jour, désactivez et désinstal
 - **Favoris :** cliquez sur l'étoile à côté d'un mod. Les favoris font partie de la sauvegarde des réglages.
 - **Catégorie :** elle vient du nom du mod (« Catégorie : Nom »). Un mod sans catégorie de la liste va dans Other.
 - **Afficher :** Tous, Compatibles, Installés, Mises à jour, Incompatibles, Supprimés du dépôt et Hors sources. Pour retirer d'un coup tous les mods hors sources : Afficher → Hors sources, « Tout cocher », puis « Désinstaller ».
-- **ON et OFF** (touches à voyant dans la barre du bas, à côté du voyant de connexion) : ON n'affiche que les mods activés, OFF que les désactivés, les deux ensemble tous les mods installés, aucune tout. Elles fonctionnent avec Afficher, Auteur et la recherche, et le launcher garde votre choix. Un mod activé a un voyant vert dans la liste.
+- **ON et OFF** (touches à voyant dans la barre du bas, à côté du voyant de connexion) : ON n'affiche que les mods activés, OFF que les désactivés, les deux ensemble tous les mods installés, aucune tout. Elles fonctionnent avec Afficher, Auteur et la recherche, et le lanceur garde votre choix. Une touche enfoncée allume son voyant en ambre. Un mod activé a un voyant vert dans la liste.
 - **Auteur :** n'affiche que les mods d'un auteur, c'est-à-dire du compte GitHub auquel appartient leur source. Le lanceur retient votre choix.
 - **Installer :** cochez des mods et cliquez sur « Installer la sélection ». « Tout cocher » coche les mods à installer ou à mettre à jour. Quand la liste n'a rien à installer (par ex. Afficher → Hors sources ou Supprimés du dépôt), il coche tous les mods installés, sauf ceux de Patchbay. Les coches restent quand vous changez de catégorie, d'affichage ou de recherche : vous pouvez choisir des mods de plusieurs catégories et les installer ensemble.
 - **Désactiver / Activer :** le mod reste sur le disque, Patchbay ne le charge pas. Cochez-en un ou plusieurs et utilisez le bouton sous la liste.
@@ -100,6 +100,7 @@ GitHub autorise 60 requêtes par heure depuis une même adresse. Quand elles son
 - **Avertissement Bitwig :** avant « Lancer Patchbay », le lanceur vérifie que Patchbay prend en charge votre Bitwig. Sinon, il montre les versions prises en charge et demande : Annuler ou Démarrer quand même.
 - **Fenêtre :** la première fois, elle s'adapte à l'écran, ensuite elle s'ouvre là où elle était, à la même taille qu'à la fermeture.
 - **Voyant de connexion** (sous la liste dans Mods, Appareils, Thèmes et Sources) : **Online** (ambre), GitHub répond ; **Offline** (gris), pas d'internet, le lanceur montre les listes gardées ; **Limite GitHub** (rouge), GitHub retient les requêtes (60 par heure), l'info-bulle dit quand elles reviennent. Un clic vérifie la connexion tout de suite et n'use pas la limite.
+- **Petits carrés** (après ON et OFF) : pendant le chargement d'une liste, ils s'allument un à un en ambre ; quand vous installez plusieurs mods ou appareils, ils montrent l'avancement, avec le compte à côté (par ex. 3 / 8).
 
 ## Quand quelque chose ne va pas
 

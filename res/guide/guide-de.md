@@ -17,7 +17,7 @@ Unter Mods wählst du Mods für Patchbay aus, installierst, aktualisierst, schal
 - **Favoriten:** Klicke auf den Stern neben einem Mod. Favoriten sind in der Sicherung der Einstellungen enthalten.
 - **Kategorie:** ergibt sich aus dem Namen des Mods („Kategorie: Name“). Ein Mod ohne Kategorie aus der Liste landet unter Other.
 - **Anzeigen:** Alle, Kompatibel, Installiert, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
-- **ON und OFF** (Tasten mit Lampe in der unteren Leiste, neben der Verbindungslampe): ON zeigt nur die eingeschalteten Mods, OFF nur die ausgeschalteten, beide zusammen alle installierten, keine von beiden alles. Sie wirken zusammen mit Anzeigen, Autor und der Suche, und der Launcher merkt sich die Wahl. Ein eingeschalteter Mod hat in der Liste eine grüne Lampe.
+- **ON und OFF** (Tasten mit Lampe in der unteren Leiste, neben der Verbindungslampe): ON zeigt nur die eingeschalteten Mods, OFF nur die ausgeschalteten, beide zusammen alle installierten, keine von beiden alles. Sie wirken zusammen mit Anzeigen, Autor und der Suche, und der Launcher merkt sich die Wahl. Eine gedrückte Taste lässt ihre Lampe bernsteinfarben leuchten. Ein eingeschalteter Mod hat in der Liste eine grüne Lampe.
 - **Autor:** zeigt nur die Mods eines Autors, also des GitHub-Kontos, zu dem ihre Quelle gehört. Der Launcher merkt sich die Wahl.
 - **Installieren:** Mods auswählen und „Ausgewählte installieren“ klicken. „Alle auswählen“ wählt die Mods zum Installieren oder Aktualisieren. Wenn die Liste nichts zum Installieren hat (z. B. Anzeigen → Nicht in Quellen oder Aus dem Repo entfernt), wählt es alle installierten, außer Mods aus Patchbay. Häkchen bleiben beim Wechsel von Kategorie, Anzeigen oder Suchen, so kannst du Mods aus mehreren Kategorien wählen und zusammen installieren.
 - **Ausschalten / Einschalten:** Der Mod bleibt auf dem Datenträger, Patchbay lädt ihn nicht. Markiere einen oder mehrere mit Häkchen und nutze die Schaltfläche unter der Liste.
@@ -100,6 +100,7 @@ GitHub erlaubt 60 Anfragen pro Stunde von einer Adresse. Sind sie aufgebraucht, 
 - **Bitwig-Warnung:** Vor „Patchbay starten“ prüft der Launcher, ob Patchbay dein Bitwig unterstützt. Wenn nicht, zeigt er die unterstützten Versionen und fragt: Abbrechen oder Trotzdem starten.
 - **Fenster:** Beim ersten Mal passt es sich dem Bildschirm an, danach öffnet es sich dort und so groß, wie es beim Schließen war.
 - **Verbindungslampe** (unter der Liste bei Mods, Geräten, Themes und Quellen): **Online** (Bernstein), GitHub antwortet; **Offline** (grau), kein Internet, der Launcher zeigt die gemerkten Listen; **GitHub-Limit** (rot), GitHub hält Anfragen zurück (60 pro Stunde), der Tooltip sagt, wann es weitergeht. Ein Klick prüft die Verbindung sofort und verbraucht kein Limit.
+- **Kleine Quadrate** (nach ON und OFF): Während eine Liste lädt, leuchten sie nacheinander bernsteinfarben auf; wenn Sie mehrere Mods oder Geräte installieren, zeigen sie den Fortschritt, mit der Zahl daneben (z. B. 3 / 8).
 
 ## Wenn etwas nicht stimmt
 
