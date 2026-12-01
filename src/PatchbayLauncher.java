@@ -138,7 +138,10 @@ public final class PatchbayLauncher {
 
     static List<Release> fetchReleases() throws IOException {
         Sources.Source src = Sources.patchbay();
-        List<Release> list = parseReleases(httpText(api()), Sources.glob(src.filter()));
+        String offline = System.getProperty("launcher.fixtures"); // offline test: <owner>_<repo>.json in this folder
+        Path kept = offline == null ? null : Path.of(offline, src.repo().replace('/', '_') + ".json");
+        String json = kept != null && Files.isRegularFile(kept) ? Files.readString(kept) : httpText(api());
+        List<Release> list = parseReleases(json, Sources.glob(src.filter()));
         if (list.isEmpty()) throw new IOException(t("Na liście wydań nie ma pliku dla macOS.", "No macOS download in the release list."));
         return list;
     }

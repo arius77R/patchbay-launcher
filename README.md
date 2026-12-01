@@ -16,7 +16,7 @@ Get the latest version from [Releases](../../releases):
 
 | System | File | First start |
 |---|---|---|
-| macOS (tested on macOS 26 Tahoe, Intel) | `Patchbay-Launcher-<version>-macos.dmg` | Drag the app to Applications. If macOS blocks it, open **System Settings → Privacy & Security** and click **Open Anyway**. |
+| macOS (tested on macOS 27.2 on Apple M6 and macOS 26 Tahoe on Intel) | `Patchbay-Launcher-<version>-macos.dmg` | Drag the app to Applications. If macOS blocks it, open **System Settings → Privacy & Security** and click **Open Anyway**. |
 | Windows 10 / 11, 64-bit (tested on Windows 10) | `Patchbay-Launcher-<version>-windows.zip` | Unzip, open the `Patchbay Launcher` folder and start `Patchbay Launcher.exe`. If SmartScreen appears, click **More info → Run anyway**. |
 | Linux x64 (**beta, testers wanted**) | `Patchbay-Launcher-<version>-linux.tar.gz` | `tar -xzf` it, then run `Patchbay-Launcher/patchbay-launcher`. The launcher offers to add itself to the applications menu. Needs Bitwig from bitwig.com (`/opt/bitwig-studio`); with Bitwig from Flathub, install a Java 21 runtime (not "headless"). |
 
@@ -37,11 +37,13 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 ## What it does
 
 - **Patchbay:** lists Patchbay releases, downloads and unpacks the one for your system, carries your mods and themes over to the new version, keeps the previous version, and starts Patchbay. It notifies you when a new version is out. **Restore Patchbay's mods** puts back the frameworks that came with Patchbay if one was uninstalled.
-- **Mods:** a catalogue from the mod repositories with checkboxes, "Select all", "Update all" and details. It checks each mod against your Bitwig the way Patchbay does (with the map packs in the installed Patchbay), shows which mods won't run on your Bitwig and why, and lets you show only the ones that work. Mods are installed the same way as Patchbay's own **Add Mod…**, with a SHA-256 check and their required mods.
-- **Devices:** `.bwdevice`, `.bwmodulator` and `.bwmodule` files, picked for your Bitwig version, checked against GitHub and added to Patchbay's Device Folders.
+- **Mods:** a catalogue from the mod repositories with checkboxes, "Tick all", "Update all" and details. Filter by Show, Author and Search; the **ON** and **OFF** keys under the list show only the switched-on or only the switched-off mods. It checks each mod against your Bitwig the way Patchbay does (with the map packs in the installed Patchbay), shows which mods won't run on your Bitwig and why, and lets you show only the ones that work. Mods are installed the same way as Patchbay's own **Add Mod…**, with a SHA-256 check and their required mods.
+- **Devices:** `.bwdevice`, `.bwmodulator` and `.bwmodule` files, picked for your Bitwig version, checked against GitHub and added to Patchbay's Device Folders. The same Show, Author, Search, ON and OFF as in Mods.
 - **Themes:** `.bte` colour themes for Patchbay's **Framework: Themes**, with a preview, installed into the active Patchbay's `components/` folder. "Use this theme" picks it in Patchbay's settings (Patchbay must be closed); restart Bitwig from Patchbay to see it.
 - **Sources:** built-in and your own GitHub repositories for Patchbay, mods, devices and themes; switch them on and off, add, edit, remove. **Source list** finds repositories by topic (`patchbay-mod`, `patchbay-devices`, `patchbay-themes`), **Recommended** shows the list in [arius77R/bitwig-mods-list](https://github.com/arius77R/bitwig-mods-list).
 - **Updates itself:** shows when a new Patchbay Launcher release is out and installs it with one click (from 0.9.3 on).
+- **Connection lamp and progress:** a lamp on the bottom bar shows whether GitHub answers, is offline or holds requests back (with the time they come back); a row of small squares shows loading and how far an install got.
+- **Look:** a dark look like a rack unit and a light one (sun and moon on the bottom bar).
 - **Languages:** English, Polski, Deutsch, Français. Other system languages use English.
 - **Guide:** a Guide button on the bottom bar opens the guide in the app, offline. Read it here too: [Guide](docs/GUIDE.md).
 
@@ -53,7 +55,7 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 
 Built-in sources: [shaboogen-dev/Patchbay](https://github.com/shaboogen-dev/Patchbay), [shaboogen-dev/Mods](https://github.com/shaboogen-dev/Mods), [polarity/bitwig-mods](https://github.com/polarity/bitwig-mods), [polarity/bitwig-devices](https://github.com/polarity/bitwig-devices), [csabacsaba/bw6themes](https://github.com/csabacsaba/bw6themes). The theme source is borrowed for now, mainly to test the Themes section (MIT licence; its author hasn't been asked yet, so thanks to csabacsaba), and may change.
 
-GitHub allows 60 requests an hour without signing in; the launcher caches what it can.
+GitHub allows 60 requests an hour without signing in; the launcher caches what it can, and the connection lamp says when the limit is reached.
 
 ## For mod authors
 
