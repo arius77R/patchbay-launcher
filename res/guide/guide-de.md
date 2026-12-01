@@ -17,6 +17,7 @@ Unter Mods wählst du Mods für Patchbay aus, installierst, aktualisierst, schal
 - **Favoriten:** Klicke auf den Stern neben einem Mod. Favoriten sind in der Sicherung der Einstellungen enthalten.
 - **Kategorie:** ergibt sich aus dem Namen des Mods („Kategorie: Name“). Ein Mod ohne Kategorie aus der Liste landet unter Other.
 - **Anzeigen:** Alle, Kompatibel, Installiert, Eingeschaltet, Ausgeschaltet, Updates, Inkompatibel, Aus dem Repo entfernt und Nicht in Quellen. Um alle Mods, die nicht in Quellen sind, auf einmal loszuwerden: Anzeigen → Nicht in Quellen, „Alle auswählen“, dann „Deinstallieren“.
+- **Autor:** zeigt nur die Mods eines Autors, also des GitHub-Kontos, zu dem ihre Quelle gehört. Der Launcher merkt sich die Wahl.
 - **Installieren:** Mods auswählen und „Ausgewählte installieren“ klicken. „Alle auswählen“ wählt die Mods zum Installieren oder Aktualisieren. Wenn die Liste nichts zum Installieren hat (z. B. Anzeigen → Nicht in Quellen oder Aus dem Repo entfernt), wählt es alle installierten, außer Mods aus Patchbay. Häkchen bleiben beim Wechsel von Kategorie, Anzeigen oder Suchen, so kannst du Mods aus mehreren Kategorien wählen und zusammen installieren.
 - **Ausschalten / Einschalten:** Der Mod bleibt auf dem Datenträger, Patchbay lädt ihn nicht. Markiere einen oder mehrere mit Häkchen und nutze die Schaltfläche unter der Liste.
 - **Deinstallieren:** entfernt die Mods mit Häkchen nach Bestätigung vom Datenträger. Der Launcher warnt, wenn ein anderer eingeschalteter Mod sie braucht.
@@ -40,6 +41,7 @@ Unter Geräte lädst du Bitwig-Gerätedateien (.bwdevice, .bwmodulator, Grid-Mod
 
 - **Dateiversion:** Der Launcher wählt ihn passend zu deinem Bitwig. Du kannst ihn im Feld oben links ändern.
 - **Anzeigen:** Alle, Geladen, Ausgeschaltet, Neu und Entfernt. Um alle ausgeschalteten Geräte auf einmal wieder einzuschalten: Anzeigen → Ausgeschaltet, „Alle auswählen“, dann „Einschalten“.
+- **Autor:** zeigt nur die Geräte eines Autors (das GitHub-Konto ihrer Quelle). Der Launcher merkt sich die Wahl.
 - **Seitenleiste:** Jeder Typ hat sein eigenes Symbol (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Der Stern fügt zu den Favoriten hinzu.
 - **Laden:** auswählen und „Ausgewählte laden“ klicken.
 - **Ausschalten / Einschalten:** Die Datei bleibt mit der Endung .off auf dem Datenträger, und Bitwig zeigt sie nicht an. Die Schaltflächen sind unter der Liste und wirken auf die Geräte mit Häkchen.
@@ -102,6 +104,8 @@ GitHub erlaubt 60 Anfragen pro Stunde von einer Adresse. Sind sie aufgebraucht, 
 2. **Patchbay-Mods wiederherstellen** (Tab Patchbay), wenn Mods, Geräte oder Themes nach einer Deinstallation nicht mehr funktionieren.
 3. **GitHub-Speicher leeren** (Einstellungen). Der letzte Ausweg, wenn der Launcher nach „Neu laden“ immer noch einen Mod, ein Gerät oder ein Theme zeigt, das es im Repository nicht mehr gibt, eine neue Version nicht sieht, die schon auf GitHub ist, oder Fehler beim Laden der Listen zeigt. Er löscht die gemerkten Listen und lädt alles neu. Installierte Mods, Geräte, Themes und Einstellungen bleiben. Das verbraucht einen Teil des GitHub-Limits (60 Anfragen pro Stunde), also nicht oft nutzen. Dateien, die nicht in Quellen sind, entfernt es nicht; dafür gibt es „Deinstallieren“.
 4. **Problem melden,** wenn nichts davon geholfen hat.
+
+- **Windows-Sicherheit blockiert den Launcher oder Patchbay:** ein Fehlalarm (beide sind nicht signiert). Windows-Sicherheit → Viren- & Bedrohungsschutz → Schutzverlauf → Aktionen → Wiederherstellen. Damit es nicht wieder passiert, füge eine Ausnahme für den Ordner `Patchbay Launcher` und `%LOCALAPPDATA%\PatchbayLauncher` hinzu. Details im README auf GitHub.
 
 ## Für Autoren von Mods, Geräten und Themes
 

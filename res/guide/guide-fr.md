@@ -17,6 +17,7 @@ Dans Mods, vous choisissez, installez, mettez à jour, désactivez et désinstal
 - **Favoris :** cliquez sur l'étoile à côté d'un mod. Les favoris font partie de la sauvegarde des réglages.
 - **Catégorie :** elle vient du nom du mod (« Catégorie : Nom »). Un mod sans catégorie de la liste va dans Other.
 - **Afficher :** Tous, Compatibles, Installés, Activés, Désactivés, Mises à jour, Incompatibles, Supprimés du dépôt et Hors sources. Pour retirer d'un coup tous les mods hors sources : Afficher → Hors sources, « Tout cocher », puis « Désinstaller ».
+- **Auteur :** n'affiche que les mods d'un auteur, c'est-à-dire du compte GitHub auquel appartient leur source. Le lanceur retient votre choix.
 - **Installer :** cochez des mods et cliquez sur « Installer la sélection ». « Tout cocher » coche les mods à installer ou à mettre à jour. Quand la liste n'a rien à installer (par ex. Afficher → Hors sources ou Supprimés du dépôt), il coche tous les mods installés, sauf ceux de Patchbay. Les coches restent quand vous changez de catégorie, d'affichage ou de recherche : vous pouvez choisir des mods de plusieurs catégories et les installer ensemble.
 - **Désactiver / Activer :** le mod reste sur le disque, Patchbay ne le charge pas. Cochez-en un ou plusieurs et utilisez le bouton sous la liste.
 - **Désinstaller :** supprime les mods cochés du disque, après confirmation. Le lanceur prévient quand un autre mod activé en a besoin.
@@ -40,6 +41,7 @@ Appareils récupère les fichiers d'appareils Bitwig (.bwdevice, .bwmodulator, m
 
 - **Version des fichiers :** le lanceur la choisit pour votre Bitwig. Vous pouvez la changer dans le champ en haut à gauche.
 - **Afficher :** Tous, Téléchargés, Désactivés, Nouveaux et Supprimés. Pour réactiver d'un coup tous les appareils désactivés : Afficher → Désactivés, « Tout cocher », puis « Activer ».
+- **Auteur :** n'affiche que les appareils d'un auteur (le compte GitHub de leur source). Le lanceur retient votre choix.
 - **Panneau latéral :** chaque type a son icône (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). L'étoile ajoute aux Favoris.
 - **Télécharger :** cochez et cliquez sur « Télécharger la sélection ».
 - **Désactiver / Activer :** le fichier reste sur le disque avec .off ajouté, et Bitwig ne l'affiche pas. Les boutons sont sous la liste et agissent sur les appareils cochés.
@@ -102,6 +104,8 @@ GitHub autorise 60 requêtes par heure depuis une même adresse. Quand elles son
 2. **Restaurer les mods de Patchbay** (onglet Patchbay), quand des mods, appareils ou thèmes ne marchent plus après une désinstallation.
 3. **Vider la mémoire GitHub** (Réglages). En dernier recours, quand après « Actualiser » le lanceur continue à afficher un mod, un appareil ou un thème que le dépôt n'a plus, ne voit pas une nouvelle version déjà sur GitHub, ou affiche des erreurs en chargeant les listes. Il efface les listes gardées et télécharge tout à nouveau. Les mods, appareils, thèmes et réglages installés restent. Il consomme une partie de la limite de GitHub (60 requêtes par heure), donc ne l'utilisez pas souvent. Il ne supprime pas les fichiers hors sources ; c'est le rôle de « Désinstaller ».
 4. **Signaler un problème,** si rien de tout cela n'a aidé.
+
+- **La Sécurité Windows bloque le lanceur ou Patchbay :** c'est une fausse alerte (aucun des deux n'est signé). Sécurité Windows → Protection contre les virus et menaces → Historique de protection → Actions → Restaurer. Pour que cela ne se reproduise pas, ajoutez une exclusion pour le dossier `Patchbay Launcher` et `%LOCALAPPDATA%\PatchbayLauncher`. Détails dans le README sur GitHub.
 
 ## Pour les auteurs de mods, d'appareils et de thèmes
 

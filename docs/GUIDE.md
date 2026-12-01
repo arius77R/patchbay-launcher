@@ -21,6 +21,7 @@ In Mods you choose, install, update, switch off and uninstall mods for Patchbay.
 - **Favourites:** click the star beside a mod. Favourites are in the settings backup.
 - **Category:** comes from the mod's name ("Category: Name"). A mod without a category from the list goes under Other.
 - **Show:** All, Compatible, Installed, Switched on, Switched off, Updates, Incompatible, Removed from repo and Not in sources. To get rid of all mods not in sources at once: Show → Not in sources, "Tick all", then "Uninstall".
+- **Author:** shows only one author's mods, that is, the GitHub account their source belongs to. The launcher remembers the choice.
 - **Install:** tick mods and click "Install ticked". "Tick all" ticks the mods to install or update. When the list has nothing to install (e.g. Show → Not in sources or Removed from repo), it ticks all installed ones, except mods from Patchbay. Ticks stay when you change the category, Show or Search, so you can pick mods from several categories and install them together.
 - **Switch off / Switch on:** the mod stays on disk, Patchbay doesn't load it. Tick one or more and use the button under the list.
 - **Uninstall:** removes the ticked mods from disk, after you confirm. The launcher warns when another switched-on mod needs it.
@@ -44,6 +45,7 @@ Devices gets Bitwig device files (.bwdevice, .bwmodulator, Grid modules) and reg
 
 - **Build:** the launcher picks it for your Bitwig. You can change it in the box at the top left.
 - **Show:** All, Downloaded, Switched off, New and Removed. To switch all switched-off devices back on at once: Show → Switched off, "Tick all", then "Switch on".
+- **Author:** shows only one author's devices (the GitHub account of their source). The launcher remembers the choice.
 - **Side panel:** each type has its own icon (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). The star adds to Favourites.
 - **Download:** tick and click "Download ticked".
 - **Switch off / Switch on:** the file stays on disk with .off added, and Bitwig doesn't show it. The buttons are under the list and act on the ticked devices.
@@ -106,6 +108,8 @@ GitHub allows 60 requests an hour from one address. When they run out, the launc
 2. **Restore Patchbay's mods** (Patchbay tab), when mods, devices or themes stopped working after something was uninstalled.
 3. **Clear the GitHub memory** (Settings). A last resort, when after "Refresh" the launcher still shows a mod, device or theme its repository no longer has, doesn't see a new version that is already on GitHub, or shows errors while getting lists. It deletes the kept lists and fetches everything again. Installed mods, devices, themes and settings stay. It uses part of GitHub's limit (60 requests an hour), so don't use it often. It doesn't remove files not in sources; "Uninstall" does that.
 4. **Report a problem,** if none of this helped.
+
+- **Windows Security blocks the launcher or Patchbay:** it's a false positive (neither is signed). Windows Security → Virus & threat protection → Protection history → Actions → Restore. To keep it from happening again, add an exclusion for the `Patchbay Launcher` folder and `%LOCALAPPDATA%\PatchbayLauncher`. Details in the README on GitHub.
 
 ## For authors of mods, devices and themes
 

@@ -17,6 +17,7 @@ W zakładce Mody wybierasz, instalujesz, aktualizujesz, wyłączasz i odinstalow
 - **Ulubione:** kliknij gwiazdkę przy modzie. Ulubione są w kopii zapasowej ustawień.
 - **Kategoria:** wynika z nazwy moda („Kategoria: Nazwa”). Mod bez kategorii z listy trafia do Other.
 - **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Włączone, Wyłączone, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
+- **Autor:** pokazuje tylko mody jednego autora, czyli konta na GitHubie, z którego pochodzi ich źródło. Launcher pamięta wybór.
 - **Instalacja:** zaznacz mody i kliknij „Zainstaluj zaznaczone”. „Zaznacz wszystkie” zaznacza mody do zainstalowania albo aktualizacji. Gdy na liście nie ma nic do zainstalowania (np. Pokaż → Spoza źródeł albo Usunięte z repo), zaznacza wszystkie zainstalowane, oprócz modów z Patchbay. Ptaszki zostają przy zmianie kategorii, Pokaż i Szukaj, więc możesz wybrać mody z kilku kategorii i zainstalować je razem.
 - **Wyłącz / Włącz:** mod zostaje na dysku, Patchbay go nie ładuje. Postaw ptaszek przy jednym lub kilku i użyj przycisku pod listą.
 - **Odinstaluj:** usuwa zaznaczone ptaszkiem mody z dysku, po potwierdzeniu. Launcher ostrzega, gdy inny włączony mod go potrzebuje.
@@ -40,6 +41,7 @@ Zakładka Urządzenia pobiera pliki urządzeń Bitwiga (.bwdevice, .bwmodulator,
 
 - **Wersja plików:** Launcher wybiera ją sam do Twojego Bitwiga. Możesz ją zmienić w polu po lewej u góry.
 - **Pokaż:** Wszystkie, Pobrane, Wyłączone, Nowe i Usunięte. Żeby włączyć wszystkie wyłączone naraz: Pokaż → Wyłączone, „Zaznacz wszystkie”, potem „Włącz”.
+- **Autor:** pokazuje tylko urządzenia jednego autora (konto na GitHubie ich źródła). Launcher pamięta wybór.
 - **Panel boczny:** każdy typ ma swoją ikonę (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Gwiazdka dodaje do Ulubionych.
 - **Pobierz:** zaznacz i kliknij „Pobierz zaznaczone”.
 - **Wyłącz / Włącz:** plik zostaje na dysku z dopiskiem .off, a Bitwig go nie pokazuje. Przyciski są pod listą i działają na urządzeniach z ptaszkiem.
@@ -102,6 +104,8 @@ GitHub pozwala na 60 zapytań na godzinę z jednego adresu. Gdy limit się skoń
 2. **Przywróć mody Patchbay** (zakładka Patchbay), gdy mody, urządzenia albo motywy przestały działać po odinstalowaniu czegoś.
 3. **Wyczyść pamięć GitHub** (Ustawienia). To ostateczność, gdy po „Odśwież” Launcher dalej pokazuje mod, urządzenie albo motyw, którego w repozytorium już nie ma, nie widzi nowej wersji, która jest już na GitHubie, albo pokazuje błędy przy pobieraniu list. Usuwa zapamiętane listy i pobiera wszystko od nowa. Zainstalowane mody, urządzenia, motywy i ustawienia zostają. Zużywa część limitu GitHuba (60 zapytań na godzinę), więc nie używaj jej często. Nie usuwa plików spoza źródeł, do tego służy „Odinstaluj”.
 4. **Zgłoś problem,** jeśli nic z tego nie pomogło.
+
+- **Zabezpieczenia Windows blokują Launcher albo Patchbay:** to fałszywy alarm (programy nie są podpisane). Zabezpieczenia Windows → Ochrona przed wirusami i zagrożeniami → Historia ochrony → Akcje → Przywróć. Żeby się nie powtarzało, dodaj wykluczenie dla folderu `Patchbay Launcher` i `%LOCALAPPDATA%\PatchbayLauncher`. Szczegóły w README na GitHubie.
 
 ## Dla autorów modów, urządzeń i motywów
 

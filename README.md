@@ -22,6 +22,16 @@ Get the latest version from [Releases](../../releases):
 
 The app is not signed (no Apple Developer ID, no Windows code-signing certificate), which is why the system asks once.
 
+### If Windows Security blocks it
+
+Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither is signed, and both start Java and change program files when they update. If it quarantines or blocks them:
+
+1. **Get it back:** Windows Security → **Virus & threat protection → Protection history**, open the entry and choose **Actions → Restore** (or **Allow on device**).
+2. **Keep it from happening again:** Virus & threat protection → **Manage settings → Exclusions → Add or remove exclusions → Add an exclusion → Folder**, and add the `Patchbay Launcher` folder and `%LOCALAPPDATA%\PatchbayLauncher` (where the launcher keeps Patchbay).
+3. **If Ransomware protection is on** (Controlled folder access) and blocks saving: Virus & threat protection → **Ransomware protection → Allow an app through Controlled folder access**, and add `Patchbay Launcher.exe` and Bitwig's `javaw.exe`.
+4. **Smart App Control** (Windows 11) can also block an unsigned app. Turning it off (App & browser control → Smart App Control) is a last resort: on a Windows 11 without recent updates it can only be turned back on by reinstalling Windows.
+5. **Report the false positive** to Microsoft at [microsoft.com/wdsi/filesubmission](https://www.microsoft.com/en-us/wdsi/filesubmission), so the next update stops flagging it.
+
 **Requirement:** Bitwig Studio must be installed. The launcher runs on the Java that comes with Bitwig, so nothing else is needed.
 
 ## What it does
