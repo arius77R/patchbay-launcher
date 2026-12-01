@@ -1105,11 +1105,22 @@ public final class PatchbayLauncher {
         content.add(Guide.page(), "guide");
         content.add(launcherPage, "launcher");
         fillLauncherPage();
-        JPanel root = new JPanel(new BorderLayout());
+        JPanel root = Theme.rack() ? new Theme.Faceplate(new BorderLayout()) : new JPanel(new BorderLayout());
         root.setBackground(Theme.WELL);
-        root.add(topBar(), BorderLayout.NORTH);
-        root.add(bottomBar(), BorderLayout.SOUTH);
+        JComponent top = topBar(), bottom = bottomBar();
+        root.add(top, BorderLayout.NORTH);
+        root.add(bottom, BorderLayout.SOUTH);
         root.add(content, BorderLayout.CENTER);
+        if (Theme.rack()) { // the window as a rack unit: an ear down each side
+            JPanel unit = new JPanel(new BorderLayout());
+            unit.add(new Theme.Ear(true), BorderLayout.WEST);
+            unit.add(root, BorderLayout.CENTER);
+            unit.add(new Theme.Ear(false), BorderLayout.EAST);
+            root = unit;
+            top.setOpaque(false); // the top and bottom bars on the faceplate too
+            bottom.setOpaque(false);
+            Theme.seeThrough(root);
+        }
         frame.setContentPane(root);
         java.net.URL iconUrl = PatchbayLauncher.class.getResource("/icon-128.png");
         if (iconUrl != null) frame.setIconImage(new ImageIcon(iconUrl).getImage());
