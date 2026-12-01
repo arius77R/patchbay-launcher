@@ -480,8 +480,16 @@ public final class Theme {
             g2.setColor(comboBox.isEnabled() ? TEXT : DIM);
             FontMetrics fm = g2.getFontMetrics();
             int x = bounds.x, y = bounds.y + (bounds.height + fm.getAscent() - fm.getDescent()) / 2;
-            g2.drawString(v.toString(), x, y);
+            g2.drawString(fit(v.toString(), fm, bounds.width + 12), x, y); // the arrow sits in the middle of its square: 12 px before it stay free
             g2.dispose();
+        }
+
+        /** The text, ending in "…" when it is wider than the room, so a narrow list never runs under its arrow. */
+        private static String fit(String text, FontMetrics fm, int room) {
+            if (fm.stringWidth(text) <= room) return text;
+            int end = text.length();
+            while (end > 1 && fm.stringWidth(text.substring(0, end).stripTrailing() + "…") > room) end--;
+            return text.substring(0, end).stripTrailing() + "…";
         }
 
         /** The open list shows its values in the middle of each line. */
@@ -1055,8 +1063,9 @@ public final class Theme {
     }
 
     /**
-     * A row of tools over a list: like row, but when the list is narrow the last part (the search field)
-     * gives up width first, down to a short field, instead of running under the keys beside the row.
+     * A row of tools over a list: like row, but when the list is narrow the last part (the search field) gives
+     * up width down to 60 px and the parts between the first and the last up to 10 px each. The list beside it is never narrower than this row at its smallest (see split).
+     * Call it once the parts have their sizes.
      */
     static JPanel toolbar(int gap, JComponent... parts) {
         JPanel p = new JPanel();
@@ -1067,7 +1076,8 @@ public final class Theme {
             c.setAlignmentY(Component.CENTER_ALIGNMENT);
             Dimension pref = c.getPreferredSize();
             c.setMaximumSize(pref);
-            c.setMinimumSize(i == parts.length - 1 ? new Dimension(90, pref.height) : pref);
+            int least = i == parts.length - 1 ? 60 : i == 0 ? pref.width : pref.width - 10; // search down to 60, the lists between a little
+            c.setMinimumSize(new Dimension(Math.min(pref.width, least), pref.height));
             if (i > 0) p.add(Box.createHorizontalStrut(gap));
             p.add(c);
         }
@@ -1152,7 +1162,12 @@ public final class Theme {
         overList.setOpaque(false);
         overList.add(tools, BorderLayout.CENTER); // takes what Tick all leaves; a toolbar's search field gives way
         overList.add(atListEdge, BorderLayout.EAST);
-        JPanel left = new JPanel(new BorderLayout(0, 10));
+        JPanel left = new JPanel(new BorderLayout(0, 10)) {
+            /** Never narrower than the tools over it at their smallest, with Tick all: the details give way instead. */
+            @Override public Dimension getMinimumSize() {
+                return new Dimension(Math.max(420, tools.getMinimumSize().width + 8 + atListEdge.getPreferredSize().width), 100);
+            }
+        };
         left.setOpaque(false);
         left.add(overList, BorderLayout.NORTH);
         left.add(list, BorderLayout.CENTER);

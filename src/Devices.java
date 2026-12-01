@@ -431,7 +431,7 @@ final class Devices {
 
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
-            buildBox.setPreferredSize(new Dimension(160, 32));
+            buildBox.setPreferredSize(new Dimension(140, 32));
             buildBox.setFont(Theme.mono(13f));
             buildBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Wersja plików", "Build"));
             buildBox.setToolTipText(PatchbayLauncher.t("Wersja plików", "Build"));
@@ -447,15 +447,15 @@ final class Devices {
                 showBox.addItem(o);
             showBox.setSelectedIndex(savedShow());
             showBox.addActionListener(e -> { I18n.remember("devicesShown", String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
-            showBox.setPreferredSize(new Dimension(130, 32));
+            showBox.setPreferredSize(new Dimension(110, 32));
             showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Pokaż", "Show"));
             showBox.setToolTipText(PatchbayLauncher.t("Pokaż", "Show"));
-            JPanel tools = Theme.toolbar(8, buildBox, showBox, authorBox, sortBox, searchField);
             for (String o : new String[] { PatchbayLauncher.t("Stan", "Status"), PatchbayLauncher.t("Kategoria", "Category"), PatchbayLauncher.t("Nazwa", "Name") })
                 sortBox.addItem(o);
             try { sortBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesSort")))); } catch (RuntimeException none) { sortBox.setSelectedIndex(0); }
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
-            sortBox.setPreferredSize(new Dimension(140, 32));
+            sortBox.setPreferredSize(new Dimension(110, 32));
+            JPanel tools = Theme.toolbar(8, buildBox, showBox, authorBox, sortBox, searchField); // after every part has its size
             bar.setPreferredSize(new Dimension(10, 4));
             bar.setVisible(false);
             JPanel left = new JPanel(new BorderLayout(0, 6));
