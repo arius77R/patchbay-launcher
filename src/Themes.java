@@ -586,7 +586,7 @@ final class Themes {
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
             JComponent body = Theme.split(Theme.row(8, addFileButton), checkAllButton, Theme.framed(table), null, refreshButton, details,
-                status, removeButton, Theme.row(8, folderButton, installButton), Theme.row(8, Theme.connectionKey(), leds));
+                status, removeButton, Theme.row(8, folderButton, installButton), Theme.connectionKey(), leds);
             add(Theme.listPage(PatchbayLauncher.t("Motywy", "Themes"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             checkAllButton.addActionListener(e -> checkAll());

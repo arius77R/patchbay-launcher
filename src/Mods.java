@@ -865,7 +865,7 @@ final class Mods {
             JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField), true);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton),
-                SidePanel.over(side, Theme.connectionKey(), Theme.row(8, onOff.keys(), leds), false));
+                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), leds);
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
 
             installButton.addActionListener(e -> installRows(checkedRows().stream().filter(this::installable).toList()));

@@ -1089,12 +1089,13 @@ public final class Theme {
     /**
      * The list beside its details with a row of controls over each and a row under each, so the controls follow
      * the divider: over the list, tools at its left and atListEdge (Tick all) at its right edge; over the details,
-     * atEdge (Refresh) at the window's edge. Under the list, underLeft (the connection key, ON / OFF) at its left,
+     * atEdge (Refresh) at the window's edge. Under the list, underLeft (the connection key, ON / OFF) at its left with the
+     * progress meter under it (its place kept while nothing runs, so the row doesn't jump),
      * the status beside them and listActions ending at the list's right edge; under the details, detailsActions
      * ending at the window's edge.
      */
     static JSplitPane split(JComponent tools, JComponent atListEdge, JComponent list, JComponent besideRefresh, JComponent atEdge, JComponent details,
-            JComponent status, JComponent listActions, JComponent detailsActions, JComponent underLeft) {
+            JComponent status, JComponent listActions, JComponent detailsActions, JComponent underLeft, Leds progress) {
         JPanel overList = new JPanel(new BorderLayout(8, 0));
         overList.setOpaque(false);
         overList.add(tools, BorderLayout.CENTER); // takes what Tick all leaves; a toolbar's search field gives way
@@ -1128,17 +1129,47 @@ public final class Theme {
         right.add(details, BorderLayout.CENTER);
         JPanel underList = new JPanel(new BorderLayout(12, 0));
         underList.setOpaque(false);
-        if (status != null) underList.add(status, BorderLayout.CENTER);
-        if (listActions != null) underList.add(listActions, BorderLayout.EAST);
+        if (status != null) underList.add(atTop(status, underLeft), BorderLayout.CENTER);
+        if (listActions != null) underList.add(atTop(listActions, underLeft), BorderLayout.EAST);
         underDetails.setOpaque(false);
-        if (detailsActions != null) underDetails.add(detailsActions, BorderLayout.EAST);
-        underList.add(underLeft, BorderLayout.WEST);
+        if (detailsActions != null) underDetails.add(atTop(detailsActions, underLeft), BorderLayout.EAST);
+        underList.add(under(underLeft, progress), BorderLayout.WEST);
         int low = Math.max(underList.getPreferredSize().height, underDetails.getPreferredSize().height);
         underList.setPreferredSize(new Dimension(underList.getPreferredSize().width, low));
         underDetails.setPreferredSize(new Dimension(underDetails.getPreferredSize().width, low));
         left.add(underList, BorderLayout.SOUTH);
         right.add(underDetails, BorderLayout.SOUTH);
         return split(left, right);
+    }
+
+    /** A part of the row under a list or its details, in line with the keys at the left (the meter under them makes the row taller). */
+    private static JComponent atTop(JComponent part, JComponent keys) {
+        JPanel line = new JPanel(new GridBagLayout()) {
+            @Override public Dimension getPreferredSize() { return new Dimension(super.getPreferredSize().width, keys.getPreferredSize().height); }
+        };
+        line.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.HORIZONTAL;
+        c.weightx = 1;
+        line.add(part, c);
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.add(line, BorderLayout.NORTH);
+        return p;
+    }
+
+    /** The progress meter under the keys at the left; its place stays while it is hidden, so nothing moves when it shows. */
+    private static JComponent under(JComponent keys, Leds progress) {
+        JPanel holder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
+            @Override public Dimension getPreferredSize() { return new Dimension(progress.widest(), progress.strip()); }
+        };
+        holder.setOpaque(false);
+        holder.add(progress);
+        JPanel column = new JPanel(new BorderLayout(0, 6));
+        column.setOpaque(false);
+        column.add(keys, BorderLayout.NORTH);
+        column.add(holder, BorderLayout.SOUTH);
+        return column;
     }
 
     /**
@@ -1197,7 +1228,7 @@ public final class Theme {
     }
 
     /**
-     * The progress meter in the row under a list, after ON and OFF: a line of small squares that light one by
+     * The progress meter under the connection key and ON / OFF, under a list: a line of small squares that light one by
      * one in amber, like a meter on a rack. Running (no count known) they fill and start again; with a count
      * they show how far it got and "3 / 8" beside them. Hidden while nothing runs.
      */
@@ -1234,7 +1265,8 @@ public final class Theme {
         }
 
         private void light(boolean on) {
-            if (isVisible() != on) { setVisible(on); revalidate(); }
+            if (isVisible() != on) setVisible(on);
+            revalidate(); // the count beside the squares widens it
             String text = label();
             setToolTipText(text == null ? PatchbayLauncher.t("Trwa…", "Working…") : text);
             repaint();
@@ -1246,8 +1278,14 @@ public final class Theme {
             int w = SQUARES * (SIDE + GAP) - GAP;
             String text = label();
             if (text != null) w += 10 + getFontMetrics(getFont()).stringWidth(text);
-            return new Dimension(w, 32);
+            return new Dimension(w, strip());
         }
+
+        /** As tall as a line of its count, so it fits under the keys. */
+        int strip() { return Math.max(SIDE + 2, getFontMetrics(getFont()).getHeight()); }
+
+        /** As wide as it gets: the squares and the widest count. */
+        int widest() { return SQUARES * (SIDE + GAP) - GAP + 10 + getFontMetrics(getFont()).stringWidth("888 / 888"); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
