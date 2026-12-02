@@ -1343,8 +1343,8 @@ public final class Theme {
     }
 
     /**
-     * The author's links (links.json) under the details' facts: a small LINKS heading and a key for each,
-     * with a link icon; null when there are none.
+     * The author's links (links.json) at the end of the details: a small LINKS heading and, for each, its
+     * label with a link icon, without a frame; the label lights up amber under the pointer. null when there are none.
      */
     static JComponent links(java.util.List<Sources.Link> links) {
         if (links == null || links.isEmpty()) return null;
@@ -1373,10 +1373,19 @@ public final class Theme {
         keys.setBorder(new javax.swing.border.EmptyBorder(-8, -8, 0, 0));
         keys.setOpaque(false);
         for (Sources.Link l : links) {
-            JButton b = button(l.label(), "secondary");
-            b.setIcon(new LinkIcon());
+            JLabel b = new JLabel(rack() ? l.label().toUpperCase(Locale.ROOT) : l.label(), new LinkIcon(), SwingConstants.LEFT); // a link, not a key: no frame
+            b.setFont(rack() ? engraved(text(12f)) : text(13f));
+            b.setForeground(SOFT);
+            b.setIconTextGap(6);
+            b.setBorder(new javax.swing.border.EmptyBorder(4, 2, 4, 10));
             b.setToolTipText(l.url());
-            b.addActionListener(e -> Platform.open(l.url()));
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.addMouseListener(new java.awt.event.MouseAdapter() { // the label lights up under the pointer
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setForeground(ACCENT); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { b.setForeground(SOFT); }
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) { Platform.open(l.url()); }
+            });
+            b.getAccessibleContext().setAccessibleName(l.label());
             keys.add(b);
         }
         keys.setAlignmentX(Component.LEFT_ALIGNMENT);
