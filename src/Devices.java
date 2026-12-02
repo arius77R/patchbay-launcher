@@ -538,10 +538,10 @@ final class Devices {
             try { sortBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesSort")))); } catch (RuntimeException none) { sortBox.setSelectedIndex(0); }
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
             sortBox.setPreferredSize(new Dimension(110, 32));
-            JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField)); // after every part has its size
+            JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), buildBox, refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton),
-                SidePanel.over(side, Theme.connectionKey(), Theme.row(8, onOff.keys(), leds)));
+                SidePanel.over(side, Theme.connectionKey(), Theme.row(8, onOff.keys(), leds), false));
             add(Theme.listPage(PatchbayLauncher.t("Urządzenia", "Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
