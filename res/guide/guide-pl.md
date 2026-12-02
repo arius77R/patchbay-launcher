@@ -100,7 +100,7 @@ GitHub pozwala na 60 zapytań na godzinę z jednego adresu. Gdy limit się skoń
 - **Ostrzeżenie o Bitwigu:** przed „Uruchom Patchbay” Launcher sprawdza, czy Patchbay obsługuje Twój Bitwig. Jeśli nie, pokazuje obsługiwane wersje i pyta: Anuluj albo Uruchom mimo to.
 - **Okno:** przy pierwszym uruchomieniu dopasowuje się do ekranu, potem otwiera się tam i tak duże, jak było przy zamknięciu.
 - **Lampka połączenia** (pod listą w Modach, Urządzeniach, Motywach i Źródłach): **Online** (bursztyn) – GitHub odpowiada; **Offline** (szara) – brak internetu, Launcher pokazuje zapamiętane listy; **Limit GitHuba** (czerwona) – GitHub wstrzymał zapytania (60 na godzinę), podpowiedź mówi, o której wróci. Kliknięcie sprawdza połączenie od razu i nie zużywa limitu.
-- **Kwadraciki** (za ON i OFF): przy ładowaniu listy zapalają się po kolei na pomarańczowo; przy instalowaniu kilku modów albo urządzeń pokazują postęp, a obok liczbę (np. 3 / 8).
+- **Cienka linia** (pod lampką połączenia oraz ON i OFF): przy ładowaniu listy przesuwa się po niej pomarańczowy odcinek; przy instalowaniu kilku modów albo urządzeń wypełnia się, a obok jest liczba (np. 3 / 8).
 
 ## Gdy coś się nie zgadza
 

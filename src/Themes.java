@@ -559,8 +559,8 @@ final class Themes {
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Odśwież", "Refresh"), "secondary");
         private final JButton addFileButton = Theme.button(PatchbayLauncher.t("Dodaj plik…", "Add a file…"), "secondary");
         private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
-        /** The progress meter under the list, after ON and OFF. */
-        private final Theme.Leds leds = new Theme.Leds();
+        /** The progress bar under the keys under the list. */
+        private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
         private boolean busy, loaded;
@@ -586,7 +586,7 @@ final class Themes {
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
             JComponent body = Theme.split(Theme.row(8, addFileButton), checkAllButton, Theme.framed(table), null, refreshButton, details,
-                status, removeButton, Theme.row(8, folderButton, installButton), Theme.connectionKey(), leds);
+                status, removeButton, Theme.row(8, folderButton, installButton), Theme.connectionKey(), progress);
             add(Theme.listPage(PatchbayLauncher.t("Motywy", "Themes"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             checkAllButton.addActionListener(e -> checkAll());
@@ -703,7 +703,7 @@ final class Themes {
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
-            if (b) leds.run(); else leds.stop();
+            if (b) progress.run(); else progress.stop();
             refreshButtons();
         }
 

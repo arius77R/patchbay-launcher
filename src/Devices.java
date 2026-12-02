@@ -482,8 +482,8 @@ final class Devices {
         private final JButton folderButton = Theme.button(PatchbayLauncher.t("Pokaż folder", "Show folder"), "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Odśwież", "Refresh"), "secondary");
         private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
-        /** The progress meter under the list, after ON and OFF. */
-        private final Theme.Leds leds = new Theme.Leds();
+        /** The progress bar under the keys under the list. */
+        private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
         /** Devices their author withdrew because of problems: "repo file" to the reason. */
@@ -541,7 +541,7 @@ final class Devices {
             JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), buildBox, refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton),
-                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), leds);
+                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
             add(Theme.listPage(PatchbayLauncher.t("Urządzenia", "Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
@@ -760,7 +760,7 @@ final class Devices {
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
-            if (b) leds.run(); else leds.stop();
+            if (b) progress.run(); else progress.stop();
             refreshButtons();
         }
 
@@ -983,7 +983,7 @@ final class Devices {
                         int at = n;
                         SwingUtilities.invokeLater(() -> {
                             status.setText(PatchbayLauncher.t("Pobieranie: ", "Downloading: ") + item.name());
-                            leds.count(at, picks.size());
+                            progress.count(at, picks.size());
                         });
                         download(item, (i, target) -> PatchbayLauncher.download(rawUrl(i.repo(), i.path()), target, null));
                     }

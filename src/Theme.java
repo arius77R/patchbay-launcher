@@ -1090,12 +1090,12 @@ public final class Theme {
      * The list beside its details with a row of controls over each and a row under each, so the controls follow
      * the divider: over the list, tools at its left and atListEdge (Tick all) at its right edge; over the details,
      * atEdge (Refresh) at the window's edge. Under the list, underLeft (the connection key, ON / OFF) at its left with the
-     * progress meter under it (its place kept while nothing runs, so the row doesn't jump),
+     * progress bar under it (its place kept while nothing runs, so the row doesn't jump),
      * the status beside them and listActions ending at the list's right edge; under the details, detailsActions
      * ending at the window's edge.
      */
     static JSplitPane split(JComponent tools, JComponent atListEdge, JComponent list, JComponent besideRefresh, JComponent atEdge, JComponent details,
-            JComponent status, JComponent listActions, JComponent detailsActions, JComponent underLeft, Leds progress) {
+            JComponent status, JComponent listActions, JComponent detailsActions, JComponent underLeft, Progress progress) {
         JPanel overList = new JPanel(new BorderLayout(8, 0));
         overList.setOpaque(false);
         overList.add(tools, BorderLayout.CENTER); // takes what Tick all leaves; a toolbar's search field gives way
@@ -1142,7 +1142,7 @@ public final class Theme {
         return split(left, right);
     }
 
-    /** A part of the row under a list or its details, in line with the keys at the left (the meter under them makes the row taller). */
+    /** A part of the row under a list or its details, in line with the keys at the left (the progress bar under them makes the row taller). */
     private static JComponent atTop(JComponent part, JComponent keys) {
         JPanel line = new JPanel(new GridBagLayout()) {
             @Override public Dimension getPreferredSize() { return new Dimension(super.getPreferredSize().width, keys.getPreferredSize().height); }
@@ -1158,8 +1158,8 @@ public final class Theme {
         return p;
     }
 
-    /** The progress meter under the keys at the left; its place stays while it is hidden, so nothing moves when it shows. */
-    private static JComponent under(JComponent keys, Leds progress) {
+    /** The progress bar under the keys at the left; its place stays while it is hidden, so nothing moves when it shows. */
+    private static JComponent under(JComponent keys, Progress progress) {
         JPanel holder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
             @Override public Dimension getPreferredSize() { return new Dimension(progress.widest(), progress.strip()); }
         };
@@ -1228,45 +1228,45 @@ public final class Theme {
     }
 
     /**
-     * The progress meter under the connection key and ON / OFF, under a list: a line of small squares that light one by
-     * one in amber, like a meter on a rack. Running (no count known) they fill and start again; with a count
-     * they show how far it got and "3 / 8" beside them. Hidden while nothing runs.
+     * The progress bar under the connection key and ON / OFF, under a list: a thin line in the accent colour.
+     * Running (no count known) a short piece sweeps along it; with a count it fills as far as it got, with
+     * "3 / 8" beside it. Hidden while nothing runs.
      */
-    static final class Leds extends JComponent {
-        private static final int SQUARES = 16, SIDE = 9, GAP = 3;
+    static final class Progress extends JComponent {
+        private static final int LENGTH = 186, THICK = 3, PIECE = 48;
         private int step, done, total;
-        private final javax.swing.Timer sweep = new javax.swing.Timer(90, e -> { step = (step + 1) % (SQUARES + 4); repaint(); });
+        private final javax.swing.Timer sweep = new javax.swing.Timer(30, e -> { step = (step + 6) % (LENGTH + PIECE); repaint(); });
 
-        Leds() {
+        Progress() {
             setOpaque(false);
-            setFont(text(13f)); // as the keys beside it
+            setFont(text(12f));
             setVisible(false);
         }
 
-        /** Running, with no count: the squares fill and start again. */
+        /** Running, with no count: a short piece sweeps along the line. */
         void run() {
             total = 0;
             step = 0;
             sweep.start();
-            light(true);
+            lit(true);
         }
 
-        /** How far it got: done of total, with the count beside the squares. */
+        /** How far it got: done of total, with the count beside the line. */
         void count(int done, int total) {
             sweep.stop();
             this.done = done;
             this.total = Math.max(1, total);
-            light(true);
+            lit(true);
         }
 
         void stop() {
             sweep.stop();
-            light(false);
+            lit(false);
         }
 
-        private void light(boolean on) {
+        private void lit(boolean on) {
             if (isVisible() != on) setVisible(on);
-            revalidate(); // the count beside the squares widens it
+            revalidate(); // the count beside the line widens it
             String text = label();
             setToolTipText(text == null ? PatchbayLauncher.t("Trwa…", "Working…") : text);
             repaint();
@@ -1275,43 +1275,36 @@ public final class Theme {
         private String label() { return total > 0 ? done + " / " + total : null; }
 
         @Override public Dimension getPreferredSize() {
-            int w = SQUARES * (SIDE + GAP) - GAP;
             String text = label();
-            if (text != null) w += 10 + getFontMetrics(getFont()).stringWidth(text);
-            return new Dimension(w, strip());
+            return new Dimension(LENGTH + (text == null ? 0 : 10 + getFontMetrics(getFont()).stringWidth(text)), strip());
         }
 
         /** As tall as a line of its count, so it fits under the keys. */
-        int strip() { return Math.max(SIDE + 2, getFontMetrics(getFont()).getHeight()); }
+        int strip() { return getFontMetrics(getFont()).getHeight(); }
 
-        /** As wide as it gets: the squares and the widest count. */
-        int widest() { return SQUARES * (SIDE + GAP) - GAP + 10 + getFontMetrics(getFont()).stringWidth("888 / 888"); }
+        /** As wide as it gets: the line and the widest count. */
+        int widest() { return LENGTH + 10 + getFontMetrics(getFont()).stringWidth("888 / 888"); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int lit = total > 0 ? Math.round(SQUARES * Math.min(1f, done / (float) total)) : Math.min(step, SQUARES);
-            int y = (getHeight() - SIDE) / 2;
-            for (int i = 0; i < SQUARES; i++) {
-                int x = i * (SIDE + GAP);
-                if (i < lit) {
-                    g2.setColor(ACCENT);
-                    g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
-                } else {
-                    g2.setColor(CONTROL);
-                    g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
-                    g2.setColor(LINE);
-                    g2.drawRoundRect(x, y, SIDE - 1, SIDE - 1, 3, 3);
-                }
+            int y = (getHeight() - THICK) / 2;
+            g2.setColor(LINE);
+            g2.fillRoundRect(0, y, LENGTH, THICK, THICK, THICK);
+            g2.setColor(ACCENT);
+            if (total > 0) {
+                g2.fillRoundRect(0, y, Math.round(LENGTH * Math.min(1f, done / (float) total)), THICK, THICK, THICK);
+            } else {
+                int from = Math.max(0, step - PIECE), to = Math.min(LENGTH, step);
+                if (to > from) g2.fillRoundRect(from, y, to - from, THICK, THICK, THICK);
             }
             String text = label();
             if (text != null) {
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
                 g2.setFont(getFont());
                 g2.setColor(SOFT);
                 FontMetrics fm = g2.getFontMetrics();
-                g2.drawString(text, SQUARES * (SIDE + GAP) - GAP + 10, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
+                g2.drawString(text, LENGTH + 10, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
             }
             g2.dispose();
         }

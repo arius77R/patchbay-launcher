@@ -100,7 +100,7 @@ GitHub erlaubt 60 Anfragen pro Stunde von einer Adresse. Sind sie aufgebraucht, 
 - **Bitwig-Warnung:** Vor „Patchbay starten“ prüft der Launcher, ob Patchbay dein Bitwig unterstützt. Wenn nicht, zeigt er die unterstützten Versionen und fragt: Abbrechen oder Trotzdem starten.
 - **Fenster:** Beim ersten Mal passt es sich dem Bildschirm an, danach öffnet es sich dort und so groß, wie es beim Schließen war.
 - **Verbindungslampe** (unter der Liste bei Mods, Geräten, Themes und Quellen): **Online** (Bernstein), GitHub antwortet; **Offline** (grau), kein Internet, der Launcher zeigt die gemerkten Listen; **GitHub-Limit** (rot), GitHub hält Anfragen zurück (60 pro Stunde), der Tooltip sagt, wann es weitergeht. Ein Klick prüft die Verbindung sofort und verbraucht kein Limit.
-- **Kleine Quadrate** (nach ON und OFF): Während eine Liste lädt, leuchten sie nacheinander bernsteinfarben auf; wenn Sie mehrere Mods oder Geräte installieren, zeigen sie den Fortschritt, mit der Zahl daneben (z. B. 3 / 8).
+- **Dünne Linie** (unter der Verbindungslampe und ON / OFF): Während eine Liste lädt, läuft ein orangefarbenes Stück darüber; wenn Sie mehrere Mods oder Geräte installieren, füllt sie sich, mit der Zahl daneben (z. B. 3 / 8).
 
 ## Wenn etwas nicht stimmt
 

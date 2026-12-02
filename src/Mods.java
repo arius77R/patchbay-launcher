@@ -737,8 +737,8 @@ final class Mods {
         private final JButton updateAllButton = Theme.button(" ", "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Odśwież", "Refresh"), "secondary");
         private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
-        /** The progress meter under the list, after ON and OFF. */
-        private final Theme.Leds leds = new Theme.Leds();
+        /** The progress bar under the keys under the list. */
+        private final Theme.Progress progress = new Theme.Progress();
         private final Consumer<Integer> updatesFound;
         /** Manifest details by mod ID, filled in the background after the list is shown. */
         private final Map<String, Info> infos = new java.util.concurrent.ConcurrentHashMap<>();
@@ -865,7 +865,7 @@ final class Mods {
             JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField), true);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton),
-                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), leds);
+                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
 
             installButton.addActionListener(e -> installRows(checkedRows().stream().filter(this::installable).toList()));
@@ -1428,7 +1428,7 @@ final class Mods {
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
-            if (b) leds.run(); else leds.stop();
+            if (b) progress.run(); else progress.stop();
             refreshButtons();
         }
 
@@ -1518,7 +1518,7 @@ final class Mods {
                             int n = started.incrementAndGet(); // the mods they need come on top of the picked ones
                             SwingUtilities.invokeLater(() -> {
                                 status.setText(PatchbayLauncher.t("Instalowanie: ", "Installing: ") + s);
-                                leds.count(n, Math.max(n, picks.size()));
+                                progress.count(n, Math.max(n, picks.size()));
                             });
                         });
                     SwingUtilities.invokeLater(() -> {

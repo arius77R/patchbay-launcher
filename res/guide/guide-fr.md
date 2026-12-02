@@ -100,7 +100,7 @@ GitHub autorise 60 requêtes par heure depuis une même adresse. Quand elles son
 - **Avertissement Bitwig :** avant « Lancer Patchbay », le lanceur vérifie que Patchbay prend en charge votre Bitwig. Sinon, il montre les versions prises en charge et demande : Annuler ou Démarrer quand même.
 - **Fenêtre :** la première fois, elle s'adapte à l'écran, ensuite elle s'ouvre là où elle était, à la même taille qu'à la fermeture.
 - **Voyant de connexion** (sous la liste dans Mods, Appareils, Thèmes et Sources) : **Online** (ambre), GitHub répond ; **Offline** (gris), pas d'internet, le lanceur montre les listes gardées ; **Limite GitHub** (rouge), GitHub retient les requêtes (60 par heure), l'info-bulle dit quand elles reviennent. Un clic vérifie la connexion tout de suite et n'use pas la limite.
-- **Petits carrés** (après ON et OFF) : pendant le chargement d'une liste, ils s'allument un à un en ambre ; quand vous installez plusieurs mods ou appareils, ils montrent l'avancement, avec le compte à côté (par ex. 3 / 8).
+- **Fine ligne** (sous le voyant de connexion et ON / OFF) : pendant le chargement d'une liste, un segment orange la parcourt ; quand vous installez plusieurs mods ou appareils, elle se remplit, avec le compte à côté (par ex. 3 / 8).
 
 ## Quand quelque chose ne va pas
 
