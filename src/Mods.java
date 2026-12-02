@@ -982,6 +982,33 @@ final class Mods {
             return l;
         }
 
+        /** Mods' pictures read so far, by "repo id". */
+        private final Map<String, java.awt.image.BufferedImage> pictures = new java.util.concurrent.ConcurrentHashMap<>();
+
+        /** A mod's picture from its folder in the repository (raw files don't count against GitHub's limit); null without one. */
+        private static java.awt.image.BufferedImage modPicture(String repo, String id, String path) {
+            try {
+                java.awt.image.BufferedImage img;
+                String offline = System.getProperty("launcher.fixtures");
+                if (offline != null) {
+                    Path f = Path.of(offline, "modpictures", id, path);
+                    if (!Files.isRegularFile(f)) return null;
+                    img = javax.imageio.ImageIO.read(f.toFile());
+                } else {
+                    Path temp = Files.createTempFile("patchbay-mod-picture", ".img");
+                    try {
+                        PatchbayLauncher.download(Devices.rawUrl(repo, id + "/" + path), temp, null);
+                        img = javax.imageio.ImageIO.read(temp.toFile());
+                    } finally {
+                        Files.deleteIfExists(temp);
+                    }
+                }
+                return img == null ? null : Theme.shrink(img, 640);
+            } catch (IOException | RuntimeException none) {
+                return null; // no picture (404) or not an image
+            }
+        }
+
         /** The side card: what the selected mod is, who wrote it, what it needs. */
         private void showSelected() {
             details.removeAll();
@@ -998,6 +1025,17 @@ final class Mods {
             Info info = infos.get(row.id());
             String name = withoutCategory(nameOf(row));
             String part = Categories.of(nameOf(row));
+            if (row.available() != null) { // the mod's picture at the top, as in Devices: from its links.json or preview.png
+                java.awt.image.BufferedImage pic = pictures.get(row.available().repo() + " " + row.id());
+                if (pic != null) {
+                    Theme.Picture preview = new Theme.Picture(282, 280);
+                    preview.setImage(pic);
+                    preview.setAlignmentX(LEFT_ALIGNMENT);
+                    preview.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Podgląd: ", "Preview: ") + name);
+                    col.add(preview);
+                    col.add(Box.createVerticalStrut(14));
+                }
+            }
             JLabel heading = Theme.label(part, Theme.text(13f), Categories.colour(part));
             heading.setIcon(Categories.icon(Categories.find(part).icon(), Categories.colour(part), 16));
             heading.setIconTextGap(6);
@@ -1082,8 +1120,11 @@ final class Mods {
             }
             if (row.available() != null && !Sources.modLinksRead(row.available().repo(), row.id())) {
                 String repo = row.available().repo(), id = row.id();
-                new Thread(() -> { // the mod's links.json, then these details again if it is still the one shown
-                    if (Sources.modLinks(repo, id).isEmpty()) return;
+                new Thread(() -> { // the mod's links.json and picture, then these details again if it is still the one shown
+                    boolean more = !Sources.modLinks(repo, id).isEmpty();
+                    java.awt.image.BufferedImage pic = modPicture(repo, id, Sources.modPreview(repo, id));
+                    if (pic != null) { pictures.put(repo + " " + id, pic); more = true; }
+                    if (!more) return;
                     SwingUtilities.invokeLater(() -> {
                         int at = table.getSelectedRow();
                         if (at >= 0 && at < rows.size() && rows.get(at).id().equals(id)) showSelected();

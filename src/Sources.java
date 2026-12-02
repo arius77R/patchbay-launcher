@@ -308,12 +308,25 @@ final class Sources {
             } else {
                 json = PatchbayLauncher.httpText("https://raw.githubusercontent.com/" + repo + "/HEAD/" + id + "/links.json");
             }
-            if (json != null) got = linkList(Mods.Json.object(Mods.Json.parse(json)).get("links"), repo, id + "/");
+            if (json != null) {
+                Map<String, Object> top = Mods.Json.object(Mods.Json.parse(json));
+                got = linkList(top.get("links"), repo, id + "/");
+                String preview = Mods.Json.text(top, "preview");
+                if (preview != null && fileUrl(repo, id + "/" + preview) != null) PREVIEWS.put(key + " " + id, preview.strip());
+            }
         } catch (IOException | RuntimeException none) {
             // no links.json in the mod's folder (404) or not readable: no links
         }
         all.put("mod:" + id, got);
         return got;
+    }
+
+    /** The picture a mod's links.json names ("preview", a path in its folder), by "repo id". */
+    private static final Map<String, String> PREVIEWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The path of a mod's picture in its folder: what its links.json names, else preview.png. Read its links first. */
+    static String modPreview(String repo, String id) {
+        return PREVIEWS.getOrDefault(repo.toLowerCase(Locale.ROOT) + " " + id, "preview.png");
     }
 
     /** Whether a mod's own links have been read. */
