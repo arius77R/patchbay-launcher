@@ -415,9 +415,7 @@ final class Devices {
         /** Keys of the devices marked with a star. */
         private final Set<String> favourites = SidePanel.favourites("favouriteDevices");
         private final SidePanel side = new SidePanel("devicesSide", key -> rebuild());
-        /** In Browse: the authors instead of the types. */
-        private final SidePanel authors = new SidePanel("devicesAuthors", PatchbayLauncher.t("AUTORZY", "AUTHORS"), key -> rebuild());
-        /** My gear (false): only the downloaded devices, by type. Browse (true): every device, by author, grouped by type. */
+        /** My gear (false): only the downloaded devices. Browse (true): every device. */
         private boolean browse;
         private final Set<String> checked = new HashSet<>();
         private final AbstractTableModel model = new AbstractTableModel() {
@@ -451,13 +449,13 @@ final class Devices {
                 };
             }
         };
-        /** In Browse a line over the first device of each type, so the types read as groups. */
+        /** Sorted by type, a line over the first device of each type, so the types read as groups. */
         private final JTable table = new JTable(model) {
             @Override protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                if (!browse) return;
+                if (sortBox.getSelectedIndex() != 1) return;
                 Rectangle clip = g.getClipBounds();
-                g.setColor(Theme.MUTED);
+                g.setColor(Theme.LINE);
                 for (int r = Math.max(1, rowAtPoint(new Point(0, clip.y))); r < rows.size() && r < getRowCount(); r++) {
                     Rectangle cell = getCellRect(r, 0, true);
                     if (cell.y > clip.y + clip.height) break;
@@ -541,7 +539,7 @@ final class Devices {
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
             sortBox.setPreferredSize(new Dimension(110, 32));
             JPanel tools = Theme.toolbar(8, buildBox, showBox, authorBox, sortBox, searchField); // after every part has its size
-            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(Theme.framed(table), side, authors), null, refreshButton, details,
+            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), null, refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton), Theme.row(8, onOff.keys(), leds));
             add(Theme.listPage(PatchbayLauncher.t("Urządzenia", "Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
 
@@ -568,9 +566,6 @@ final class Devices {
         void browseMode(boolean on) {
             if (on == browse) return;
             browse = on;
-            (on ? authors : side).bringForward();
-            Theme.showTool(authorBox, !on);
-            Theme.showTool(sortBox, !on);
             if (loaded) rebuild();
         }
 
@@ -659,15 +654,14 @@ final class Devices {
             askCreators(inBuild);
             authorBox.refill(inBuild.stream().map(Devices::authorOf).toList());
             boolean gear = !browse;
-            List<Item> found = inBuild.stream().filter(i -> (!gear || authorBox.accepts(authorOf(i)))
+            List<Item> found = inBuild.stream().filter(i -> authorBox.accepts(authorOf(i))
                 && Mods.matches(typed, i.name(), i.type(), authorOf(i), Theme.owner(i.repo()))).toList();
             categories.reset(items.stream().map(Item::type));
             if (!gear) showSide(found); // My gear counts only the downloaded ones, known once the files are checked below
-            String part = (gear ? side : authors).selected();
+            String part = side.selected();
             List<Item> shown = found.stream().filter(i -> part.equals(SidePanel.ALL)
-                || part.equals(SidePanel.FAVOURITES) && favourites.contains(key(i)) || part.equals(SidePanel.categoryKey(i.type()))
-                || part.equals(SidePanel.authorKey(authorOf(i)))).toList();
-            int sort = gear ? sortBox.getSelectedIndex() : 1, show = showBox.getSelectedIndex();
+                || part.equals(SidePanel.FAVOURITES) && favourites.contains(key(i)) || part.equals(SidePanel.categoryKey(i.type()))).toList();
+            int sort = sortBox.getSelectedIndex(), show = showBox.getSelectedIndex();
             new Thread(() -> {
                 Set<String> shownKeys = new HashSet<>();
                 for (Item i : shown) shownKeys.add(key(i));
@@ -721,14 +715,6 @@ final class Devices {
         private static boolean downloadable(Row r) { return r.rank() == 0 || r.rank() == 2; }
         /** The side panel: the device types in the list (by name), with their icons and counts. */
         private void showSide(List<Item> found) {
-            if (browse) {
-                Map<String, Integer> made = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-                for (Item i : found) made.merge(authorOf(i), 1, Integer::sum);
-                List<SidePanel.Entry> people = new ArrayList<>();
-                for (Map.Entry<String, Integer> e : made.entrySet()) people.add(SidePanel.author(e.getKey(), e.getValue()));
-                authors.show(SidePanel.allAuthors(found.size()), people);
-                return;
-            }
             Map<String, Integer> count = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
             for (Item i : found) count.merge(i.type(), 1, Integer::sum);
             List<SidePanel.Entry> parts = new ArrayList<>();

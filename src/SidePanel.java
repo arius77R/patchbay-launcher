@@ -23,7 +23,7 @@ final class SidePanel extends JPanel {
     private final String setting;
     private final Consumer<String> picked;
     private final JPanel items = new JPanel();
-    private final JLabel heading;
+    private final JLabel heading = Theme.label(PatchbayLauncher.t("KATEGORIE", "CATEGORIES"), Theme.bold(11f), Theme.MUTED);
     private final JButton fold = Theme.button("«", "secondary");
     /** narrow: folded by the user (remembered); tight: folded because the list has too little room; opened: unfolded by hand while tight. */
     private boolean narrow, tight, opened;
@@ -31,13 +31,7 @@ final class SidePanel extends JPanel {
 
     /** setting: the prefix the fold and the choice are remembered under; picked runs with the chosen key. */
     SidePanel(String setting, Consumer<String> picked) {
-        this(setting, PatchbayLauncher.t("KATEGORIE", "CATEGORIES"), picked);
-    }
-
-    /** The same with another heading over the entries (AUTHORS in Browse). */
-    SidePanel(String setting, String title, Consumer<String> picked) {
         super(new BorderLayout());
-        heading = Theme.label(title, Theme.bold(11f), Theme.MUTED);
         this.setting = setting;
         this.picked = picked;
         narrow = "true".equals(I18n.setting(setting + "Narrow"));
@@ -95,34 +89,7 @@ final class SidePanel extends JPanel {
     }
 
     static String categoryKey(String category) { return "category:" + category; }
-    static String authorKey(String author) { return "author:" + author; }
 
-    /** All authors at the top of the authors' list, with how many things they make together. */
-    static List<Entry> allAuthors(int all) {
-        return List.of(new Entry(ALL, PatchbayLauncher.t("Wszyscy autorzy", "All authors"), Categories.icon("all", Theme.TEXT, 20), all));
-    }
-
-    /** An author's entry: the first letter of the name in a small rounded square. */
-    static Entry author(String name, int count) {
-        String letter = name.isBlank() ? "?" : name.strip().substring(0, 1).toUpperCase(java.util.Locale.ROOT);
-        Icon icon = new Icon() {
-            @Override public int getIconWidth() { return 20; }
-            @Override public int getIconHeight() { return 20; }
-            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setColor(Theme.EDGE);
-                g2.drawRoundRect(x, y, 19, 19, 6, 6);
-                g2.setFont(Theme.bold(11f));
-                FontMetrics fm = g2.getFontMetrics();
-                g2.setColor(Theme.ACCENT);
-                g2.drawString(letter, x + (20 - fm.stringWidth(letter)) / 2, y + (20 + fm.getAscent() - fm.getDescent()) / 2);
-                g2.dispose();
-            }
-        };
-        return new Entry(authorKey(name), name, icon, count);
-    }
     /** All and Favourites with their counts. */
     static List<Entry> top(int all, int favourites) {
         return List.of(
@@ -130,32 +97,16 @@ final class SidePanel extends JPanel {
             new Entry(FAVOURITES, PatchbayLauncher.t("Ulubione", "Favourites"), Categories.icon("favorites", Theme.ACCENT, 20), favourites));
     }
 
-    /** The slot at the list's left the panel sits in; several panels share one slot and bringForward picks the one shown. */
-    private JPanel slot;
-
-    /** The panel at the list's left, the list beside it; with more panels the first shows until another is brought forward. */
-    static JComponent beside(JComponent list, SidePanel... sides) {
-        JPanel slot = new JPanel(new BorderLayout());
-        slot.setOpaque(false);
-        slot.add(sides[0], BorderLayout.CENTER);
-        for (SidePanel s : sides) s.slot = slot;
+    /** The panel at the list's left, the list beside it. */
+    static JComponent beside(SidePanel side, JComponent list) {
         JPanel both = new JPanel(new BorderLayout(12, 0));
         both.setOpaque(false);
-        both.add(slot, BorderLayout.WEST);
+        both.add(side, BorderLayout.WEST);
         both.add(list, BorderLayout.CENTER);
         both.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentResized(java.awt.event.ComponentEvent e) { for (SidePanel s : sides) s.setTight(both.getWidth() - WIDE - 12 < ROOM); }
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { side.setTight(both.getWidth() - WIDE - 12 < ROOM); }
         });
         return both;
-    }
-
-    /** Shows this panel in the slot it shares with others (see beside). */
-    void bringForward() {
-        if (slot == null || getParent() == slot) return;
-        slot.removeAll();
-        slot.add(this, BorderLayout.CENTER);
-        slot.revalidate();
-        slot.repaint();
     }
 
     /** The starred keys kept under this setting (one comma-separated line). */
@@ -186,7 +137,7 @@ final class SidePanel extends JPanel {
     /** The chosen key: ALL, FAVOURITES or a category's key. */
     String selected() { return selected; }
 
-    /** Shows these entries: top ones (All, Favourites), a line, then the categories (or authors). A choice that is gone falls back to All. */
+    /** Shows these entries: top ones (All, Favourites), a line, then the categories. A choice that is gone falls back to All. */
     void show(List<Entry> top, List<Entry> categories) {
         items.removeAll();
         boolean known = false;
