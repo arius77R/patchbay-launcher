@@ -862,7 +862,7 @@ final class Mods {
                 @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
             });
-            JPanel tools = Theme.toolbar(8, showBox, authorBox, sortBox, searchField);
+            JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField));
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton), Theme.row(8, onOff.keys(), leds));
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
