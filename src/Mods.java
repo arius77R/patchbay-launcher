@@ -982,8 +982,8 @@ final class Mods {
             return l;
         }
 
-        /** Mods' pictures read so far, by "repo id". */
-        private final Map<String, java.awt.image.BufferedImage> pictures = new java.util.concurrent.ConcurrentHashMap<>();
+        /** Mods' pictures read so far, by "repo id"; kept for the whole run, so a new tab (another language) has them too. */
+        private static final Map<String, java.awt.image.BufferedImage> pictures = new java.util.concurrent.ConcurrentHashMap<>();
 
         /** A mod's picture from its folder in the repository (raw files don't count against GitHub's limit); null without one. */
         private static java.awt.image.BufferedImage modPicture(String repo, String id, String path) {
