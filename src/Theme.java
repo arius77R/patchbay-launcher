@@ -39,26 +39,20 @@ public final class Theme {
 
     static boolean light() { return light; }
 
-    /**
-     * Dark is drawn as a rack unit: a black faceplate, engraved keys, one amber lamp colour for what is on or chosen,
-     * and red only for what removes. Light keeps the flat look.
-     */
-    static boolean rack() { return !light; }
-
     /** The user's choice, kept in the launcher's settings: "light" or dark (the default). */
     static boolean lightChosen() { return "light".equals(I18n.setting("appearance")); }
 
     static void palette(boolean lightMode) {
         light = lightMode;
         if (!lightMode) {
-            TITLE = new Color(0x0E0F10); FRAME = new Color(0x1A1B1D); HEAD = new Color(0x232528);
-            WELL = new Color(0x141517); LINE = new Color(0x34363A); HAIR = new Color(0x26282B);
-            TEXT = new Color(0xECEBE6); STRONG = new Color(0xF7F7F4); SOFT = new Color(0xCFCDC6); MUTED = new Color(0x8D8C87); DIM = new Color(0x5E5D59);
-            FAULT = new Color(0xFF6A4D); FAULT_TEXT = new Color(0xFF8A70); DANGER_HOVER = new Color(0x2A1714); DISABLED = new Color(0x1A1B1D);
-            ACCENT = new Color(0xFFB028); ACCENT_INK = new Color(0x1A1206); ACCENT_SEL = new Color(0x2A2112); ACCENT_SOFT = new Color(0xFFC867);
-            START = new Color(0xFFB028); START_INK = new Color(0x1A1206);
-            BADGE = new Color(0xE5432C); UPDATE = new Color(0xFFB028);
-            CONTROL = new Color(0x26282B); CONTROL_HOVER = new Color(0x303236); EDGE = new Color(0x050505); NAV_ON = new Color(0x121314);
+            TITLE = new Color(0x17181A); FRAME = new Color(0x26282B); HEAD = new Color(0x313337);
+            WELL = new Color(0x1C1D20); LINE = new Color(0x3B3D42); HAIR = new Color(0x25262A);
+            TEXT = new Color(0xE4E5E7); STRONG = Color.WHITE; SOFT = new Color(0xC9CBCF); MUTED = new Color(0x9C9FA5); DIM = new Color(0x63666C);
+            FAULT = new Color(0xF0524A); FAULT_TEXT = new Color(0xF48A84); DANGER_HOVER = new Color(0x2E1A19); DISABLED = new Color(0x26282B);
+            ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0x33241B); ACCENT_SOFT = new Color(0xFFA36B);
+            START = new Color(0x2EC4B6); START_INK = new Color(0x06201D);
+            BADGE = new Color(0xE5372E); UPDATE = new Color(0xFF6B62);
+            CONTROL = new Color(0x2E3034); CONTROL_HOVER = new Color(0x36383D); EDGE = new Color(0x2E3034); NAV_ON = new Color(0x3A2619);
         } else {
             TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
             WELL = new Color(0xF4F4F1); LINE = new Color(0xCFCFC9); HAIR = new Color(0xE6E6E1);
@@ -69,12 +63,6 @@ public final class Theme {
             BADGE = new Color(0xE5372E); UPDATE = new Color(0xC7362E);
             CONTROL = new Color(0xECECE7); CONTROL_HOVER = new Color(0xE2E2DC); EDGE = new Color(0xDEDED9); NAV_ON = new Color(0xFCE3D2);
         }
-    }
-
-    /** Printed key and legend lettering: the font a step smaller and semibold, tracked out; drawn in capitals. */
-    static Font engraved(Font f) {
-        Font base = semibold != null ? semibold.deriveFont(Math.max(10f, f.getSize2D() - 1.5f)) : f.deriveFont(Font.BOLD, Math.max(10f, f.getSize2D() - 1.5f));
-        return base.deriveFont(java.util.Map.of(java.awt.font.TextAttribute.TRACKING, 0.06f));
     }
 
     /** A colour for HTML in labels. */
@@ -252,13 +240,6 @@ public final class Theme {
             int h = k.equals("nav") ? 30 : 32;
             if (Boolean.TRUE.equals(c.getClientProperty("small"))) h = 28;
             int w = d.width + (c.getClientProperty("badge") instanceof Integer n && n > 0 ? 26 : 0);
-            if (rack() && !k.equals("plain")) {
-                AbstractButton b = (AbstractButton) c;
-                String text = b.getText() == null ? "" : b.getText();
-                w += c.getFontMetrics(engraved(b.getFont())).stringWidth(text.toUpperCase(Locale.ROOT)) - c.getFontMetrics(b.getFont()).stringWidth(text);
-                if (k.equals("start")) { w += 18; h = 40; }
-                else if (h == 32) h = 34;
-            }
             return new Dimension(w, h);
         }
 
@@ -268,7 +249,6 @@ public final class Theme {
             String k = kind(b);
             if (k.equals("plain")) return;
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (rack()) { paintKey(g, b, k, on); super.paint(g, c); return; }
             Color bg = switch (k) {
                 case "primary" -> !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT.brighter() : ACCENT;
                 case "start" -> !b.isEnabled() ? CONTROL : m.isPressed() ? START.darker() : m.isRollover() ? START.brighter() : START;
@@ -309,84 +289,9 @@ public final class Theme {
             super.paint(g, c);
         }
 
-        /**
-         * A rack key: a dark cap lit from above (a light top edge, a black edge and a short shadow under it), pressed in
-         * while held; the chosen tab sits pressed in with an amber ring; Start carries a lit lamp.
-         */
-        private static void paintKey(Graphics g, AbstractButton b, String k, boolean on) {
-            ButtonModel m = b.getModel();
-            int w = b.getWidth(), h = b.getHeight();
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            boolean in = on || (m.isPressed() && m.isArmed());
-            boolean lifted = !in && b.isEnabled();
-            Color top = !b.isEnabled() ? new Color(0x1C1D1F) : in ? new Color(0x161718) : m.isRollover() ? new Color(0x36383C) : new Color(0x2C2E31);
-            Color bottom = !b.isEnabled() ? new Color(0x18191B) : in ? new Color(0x111213) : m.isRollover() ? new Color(0x232427) : new Color(0x1B1C1E);
-            if (k.equals("start") && b.isEnabled() && !in) { top = top.brighter(); bottom = new Color(0x232427); }
-            g2.setPaint(new GradientPaint(0, 0, top, 0, h - 2, bottom));
-            g2.fillRoundRect(0, 0, w, h - 2, 6, 6);
-            g2.setColor(new Color(0x050505));
-            g2.drawRoundRect(0, 0, w - 1, h - 3, 6, 6);
-            if (lifted) {
-                g2.setColor(new Color(255, 255, 255, 36)); // the light edge on top
-                g2.drawLine(3, 1, w - 4, 1);
-                g2.setColor(new Color(0, 0, 0, 200)); // the short shadow under the cap
-                g2.drawLine(2, h - 2, w - 3, h - 2);
-                g2.drawLine(3, h - 1, w - 4, h - 1);
-            } else if (in) {
-                g2.setColor(new Color(0, 0, 0, 160));
-                g2.drawLine(2, 1, w - 3, 1);
-            }
-            if (on || (k.equals("primary") && b.isEnabled())) {
-                g2.setColor(new Color(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), on ? 110 : 120));
-                g2.drawRoundRect(1, 1, w - 3, h - 5, 5, 5);
-            }
-            if (k.equals("start")) { // the lamp
-                int d = 9, x = 16, y = (h - 2 - d) / 2;
-                if (b.isEnabled()) {
-                    g2.setColor(new Color(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), 60));
-                    g2.fillOval(x - 4, y - 4, d + 8, d + 8);
-                    g2.setColor(ACCENT);
-                } else g2.setColor(new Color(0x2A2B2D));
-                g2.fillOval(x, y, d, d);
-            }
-            if (b.isFocusOwner()) {
-                g2.setColor(ACCENT);
-                g2.setStroke(new BasicStroke(2f));
-                g2.drawRoundRect(1, 1, w - 3, h - 5, 5, 5);
-            }
-            if (b.getClientProperty("badge") instanceof Integer n && n > 0) {
-                String s = String.valueOf(n);
-                g2.setFont(bold(11f));
-                FontMetrics fm = g2.getFontMetrics();
-                int bw = Math.max(18, fm.stringWidth(s) + 10), x = w - bw - 10, y = (h - 2 - 18) / 2;
-                g2.setColor(BADGE);
-                g2.fillRoundRect(x, y, bw, 18, 18, 18);
-                g2.setColor(Color.WHITE);
-                g2.drawString(s, x + (bw - fm.stringWidth(s)) / 2, y + (18 + fm.getAscent() - fm.getDescent()) / 2);
-            }
-            g2.dispose();
-        }
-
         @Override protected void paintText(Graphics g, AbstractButton b, Rectangle r, String text) {
             String k = kind(b);
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (rack()) {
-                Color fg = !b.isEnabled() ? DIM : on || k.equals("primary") ? ACCENT : k.equals("danger") ? FAULT : k.equals("start") ? STRONG : SOFT;
-                Graphics2D g2 = (Graphics2D) g;
-                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON); // even tracking
-                g2.setColor(fg);
-                g2.setFont(engraved(b.getFont()));
-                FontMetrics fm = g2.getFontMetrics();
-                String up = text.toUpperCase(Locale.ROOT);
-                int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : k.equals("start") ? 9 : 0;
-                int x = r.x + (r.width - fm.stringWidth(up)) / 2 + shift;
-                if (b.getIcon() != null) x = iconStart(b, fm.stringWidth(up)) + b.getIcon().getIconWidth() + b.getIconTextGap();
-                int y = (b.getHeight() - 2 + fm.getAscent() - fm.getDescent()) / 2;
-                g2.drawString(up, x, y);
-                return;
-            }
             Color fg = !b.isEnabled() ? DIM : switch (k) {
                 case "primary" -> ACCENT_INK;
                 case "start" -> START_INK;
@@ -404,21 +309,6 @@ public final class Theme {
         }
 
         @Override protected void paintFocus(Graphics g, AbstractButton b, Rectangle v, Rectangle t, Rectangle i) { }
-
-        /** Swing lays out an icon beside the plain text; on the rack the capitals are wider, so icon and text are centred again. */
-        @Override protected void paintIcon(Graphics g, JComponent c, Rectangle iconRect) {
-            AbstractButton b = (AbstractButton) c;
-            if (rack() && b.getText() != null && !b.getText().isEmpty() && !kind(b).equals("plain")) {
-                int textW = c.getFontMetrics(engraved(b.getFont())).stringWidth(b.getText().toUpperCase(Locale.ROOT));
-                b.getIcon().paintIcon(c, g, iconStart(b, textW), iconRect.y);
-                return;
-            }
-            super.paintIcon(g, c, iconRect);
-        }
-
-        private static int iconStart(AbstractButton b, int textW) {
-            return (b.getWidth() - (b.getIcon().getIconWidth() + b.getIconTextGap() + textW)) / 2;
-        }
     }
 
     /** A drop-down like the buttons: a grey rounded field with a chevron, no focus line inside. */
@@ -1044,9 +934,8 @@ public final class Theme {
 
     /** A row of tabs in a rounded well, like the sections in the top bar; the tabs are buttons of kind "nav". */
     static JPanel tabStrip(String name) {
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, rack() ? 6 : 2, 0)) {
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 0)) {
             @Override protected void paintComponent(Graphics gr) {
-                if (rack()) return; // on the rack the tabs are a row of keys
                 Graphics2D g2 = (Graphics2D) gr.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(WELL);
@@ -1118,7 +1007,7 @@ public final class Theme {
         stats.setHorizontalAlignment(SwingConstants.RIGHT);
         JPanel titleLine = new JPanel(new BorderLayout(16, 0));
         titleLine.setOpaque(false);
-        titleLine.add(rack() ? label(title.toUpperCase(Locale.ROOT), engraved(bold(17f)), ACCENT) : label(title, bold(20f), TEXT), BorderLayout.WEST);
+        titleLine.add(label(title, bold(20f), TEXT), BorderLayout.WEST);
         titleLine.add(stats, BorderLayout.CENTER);
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
@@ -1226,10 +1115,10 @@ public final class Theme {
             /** As wide as its longest word, so the keys beside it stay put when the state changes. */
             @Override public Dimension getPreferredSize() {
                 Dimension d = super.getPreferredSize();
-                FontMetrics fm = getFontMetrics(rack() ? engraved(getFont()) : getFont());
-                String now = rack() ? getText().toUpperCase(Locale.ROOT) : getText();
+                FontMetrics fm = getFontMetrics(getFont());
+                String now = getText();
                 int widest = 0;
-                for (String w : words) widest = Math.max(widest, fm.stringWidth(rack() ? w.toUpperCase(Locale.ROOT) : w));
+                for (String w : words) widest = Math.max(widest, fm.stringWidth(w));
                 return new Dimension(d.width + widest - fm.stringWidth(now), d.height);
             }
         };
@@ -1237,7 +1126,7 @@ public final class Theme {
         b.updateUI();
         Runnable show = () -> {
             Connection.State s = Connection.state();
-            Color lamp = switch (s) { case ONLINE -> ACCENT; case LIMIT -> FAULT; default -> rack() ? new Color(0x2A2B2D) : DIM; };
+            Color lamp = switch (s) { case ONLINE -> ACCENT; case LIMIT -> FAULT; default -> DIM; };
             b.setIcon(new Lamp(lamp, s == Connection.State.ONLINE || s == Connection.State.LIMIT));
             b.setText(words[switch (s) { case ONLINE -> 0; case OFFLINE -> 1; case LIMIT -> 2; default -> 3; }]);
             String left = Connection.remaining() >= 0 && Connection.limit() > 0
@@ -1318,8 +1207,8 @@ public final class Theme {
         @Override public Dimension getPreferredSize() {
             int w = SQUARES * (SIDE + GAP) - GAP;
             String text = label();
-            if (text != null) w += 10 + getFontMetrics(engraved(getFont())).stringWidth(text);
-            return new Dimension(w, rack() ? 34 : 32);
+            if (text != null) w += 10 + getFontMetrics(getFont()).stringWidth(text);
+            return new Dimension(w, 32);
         }
 
         @Override protected void paintComponent(Graphics g) {
@@ -1333,9 +1222,9 @@ public final class Theme {
                     g2.setColor(ACCENT);
                     g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
                 } else {
-                    g2.setColor(rack() ? new Color(0x26282B) : CONTROL);
+                    g2.setColor(CONTROL);
                     g2.fillRoundRect(x, y, SIDE, SIDE, 3, 3);
-                    g2.setColor(rack() ? new Color(0x303236) : LINE);
+                    g2.setColor(LINE);
                     g2.drawRoundRect(x, y, SIDE - 1, SIDE - 1, 3, 3);
                 }
             }
@@ -1343,7 +1232,7 @@ public final class Theme {
             if (text != null) {
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                g2.setFont(engraved(getFont()));
+                g2.setFont(getFont());
                 g2.setColor(SOFT);
                 FontMetrics fm = g2.getFontMetrics();
                 g2.drawString(text, SQUARES * (SIDE + GAP) - GAP + 10, (getHeight() + fm.getAscent() - fm.getDescent()) / 2);
@@ -1383,8 +1272,8 @@ public final class Theme {
         keys.setBorder(new javax.swing.border.EmptyBorder(-8, -8, 0, 0));
         keys.setOpaque(false);
         for (Sources.Link l : links) {
-            JLabel b = new JLabel(rack() ? l.label().toUpperCase(Locale.ROOT) : l.label(), new LinkIcon(), SwingConstants.LEFT); // a link, not a key: no frame
-            b.setFont(rack() ? engraved(text(12f)) : text(13f));
+            JLabel b = new JLabel(l.label(), new LinkIcon(), SwingConstants.LEFT); // a link, not a key: no frame
+            b.setFont(text(13f));
             b.setForeground(SOFT);
             b.setIconTextGap(6);
             b.setBorder(new javax.swing.border.EmptyBorder(4, 2, 4, 10));
@@ -1421,18 +1310,15 @@ public final class Theme {
         }
     }
 
-    /** The colour of "switched on": a green lamp. */
-    static Color lampOn() { return light ? new Color(0x2E9E4F) : new Color(0x7ED957); }
-
     /**
      * ON and OFF under a list: two keys with a lamp that narrow the list to the switched-on or the switched-off
-     * items. A pressed key's lamp is lit amber, otherwise dark. One pressed shows only those; both show every
+     * items. A pressed key's lamp is lit in the accent colour, otherwise dark. One pressed shows only those; both show every
      * installed one; none shows all. Kept under a settings key ("on", "off", "both" or empty).
      */
     static final class OnOff {
         private final String key;
         private final Runnable changed;
-        private final JButton onKey = button("On", "secondary"), offKey = button("Off", "secondary");
+        private final JButton onKey = button("ON", "secondary"), offKey = button("OFF", "secondary");
         private boolean on, off;
 
         OnOff(String settingsKey, Runnable changed) {
@@ -1466,7 +1352,7 @@ public final class Theme {
         JComponent keys() { return row(8, onKey, offKey); }
 
         private void show() {
-            Color dark = rack() ? new Color(0x2A2B2D) : DIM; // pressed: the lamp lit amber; not pressed: dark, no frame
+            Color dark = DIM; // pressed: the lamp lit in the accent colour; not pressed: dark, no frame
             onKey.setIcon(new Lamp(on ? ACCENT : dark, on));
             offKey.setIcon(new Lamp(off ? ACCENT : dark, off));
             onKey.setToolTipText(PatchbayLauncher.t(on ? "Pokazuje tylko włączone. Kliknij, żeby zdjąć ten filtr." : "Pokaż tylko włączone.",
@@ -1520,7 +1406,7 @@ public final class Theme {
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
-        JLabel t = rack() ? label(title.toUpperCase(Locale.ROOT), engraved(bold(17f)), ACCENT) : label(title, bold(20f), TEXT);
+        JLabel t = label(title, bold(20f), TEXT);
         titles.add(t);
         if (subtitle != null) {
             titles.add(Box.createVerticalStrut(3));
@@ -1702,7 +1588,6 @@ public final class Theme {
 
     /** The mark before a status: dot, tick, plus or cross, drawn so it never depends on a font's glyphs. */
     static void paintMark(Graphics2D g2, String kind, int x, int cy, Color color) {
-        if (rack() && paintLamp(g2, kind, x, cy)) return;
         g2.setColor(color);
         switch (kind) {
             case "update", "active" -> g2.fillOval(x + 1, cy - 4, 8, 8);
@@ -1733,36 +1618,6 @@ public final class Theme {
                 g2.drawLine(x + 5, cy - 4, x + 5, cy + 4);
             }
         }
-    }
-
-    /**
-     * On the rack, the states a lamp can show: lit green (switched on or installed) or amber (an update), dark (switched off) and an empty ring
-     * (installed, no source offers it). False for the others, which keep their marks.
-     */
-    private static boolean paintLamp(Graphics2D g2, String kind, int x, int cy) {
-        int d = 9, lx = x + 1, ly = cy - d / 2;
-        switch (kind) {
-            case "active", "update", "installed" -> {
-                Color lit = kind.equals("update") ? ACCENT : lampOn(); // switched on: green; an update: amber
-                g2.setColor(new Color(lit.getRed(), lit.getGreen(), lit.getBlue(), 55));
-                g2.fillOval(lx - 3, ly - 3, d + 6, d + 6);
-                g2.setColor(lit);
-                g2.fillOval(lx, ly, d, d);
-            }
-            case "off" -> {
-                g2.setColor(new Color(0x2A2B2D));
-                g2.fillOval(lx, ly, d, d);
-                g2.setColor(new Color(0, 0, 0, 180));
-                g2.drawArc(lx, ly, d - 1, d - 1, 20, 140);
-            }
-            case "outside" -> {
-                g2.setColor(MUTED);
-                g2.setStroke(new BasicStroke(1.5f));
-                g2.drawOval(lx, ly, d - 1, d - 1);
-            }
-            default -> { return false; }
-        }
-        return true;
     }
 
     /**
@@ -1815,84 +1670,6 @@ public final class Theme {
         if (repo == null) return "";
         int slash = repo.indexOf('/');
         return slash < 0 ? repo : repo.substring(0, slash);
-    }
-
-    /**
-     * The rack's faceplate behind the whole window: black brushed metal, a vertical grain of hairlines, lit from
-     * above. Plain page panels are made see-through over it (see seeThrough); cards, lists and fields stay solid.
-     */
-    static final class Faceplate extends JPanel {
-        private static final TexturePaint GRAIN;
-        static {
-            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(2, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-            img.setRGB(0, 0, new Color(255, 255, 255, 7).getRGB());
-            img.setRGB(1, 0, new Color(0, 0, 0, 46).getRGB());
-            GRAIN = new TexturePaint(img, new Rectangle(0, 0, 2, 1));
-        }
-
-        Faceplate(LayoutManager layout) { super(layout); setOpaque(true); }
-
-        @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            int w = getWidth(), h = getHeight();
-            g2.setPaint(new LinearGradientPaint(0, 0, 0, h, new float[] { 0f, .22f, 1f },
-                new Color[] { new Color(0x222427), new Color(0x131416), new Color(0x0E0F10) }));
-            g2.fillRect(0, 0, w, h);
-            g2.setPaint(GRAIN);
-            g2.fillRect(0, 0, w, h);
-            g2.dispose();
-        }
-    }
-
-    private static boolean seeThroughOn;
-
-    /**
-     * On the rack, every plain page panel (a JPanel or an empty viewport in the page colour) is made see-through,
-     * also the ones built later, so the faceplate shows behind the pages; anything with its own colour stays solid.
-     */
-    static void seeThrough(Component root) {
-        clear(root);
-        if (seeThroughOn || GraphicsEnvironment.isHeadless()) return;
-        seeThroughOn = true;
-        Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
-            if (rack() && e instanceof java.awt.event.ContainerEvent ce && ce.getID() == java.awt.event.ContainerEvent.COMPONENT_ADDED) clear(ce.getChild());
-        }, AWTEvent.CONTAINER_EVENT_MASK);
-    }
-
-    private static void clear(Component c) {
-        if (!rack()) return;
-        boolean plain = c.getBackground() != null && c.getBackground().getRGB() == WELL.getRGB();
-        if (plain && c instanceof JPanel p && !(p instanceof Faceplate)) p.setOpaque(false);
-        if (plain && c instanceof JViewport v && !(v.getView() instanceof JTable) && !(v.getView() instanceof JList)) v.setOpaque(false);
-        if (plain && c instanceof JScrollPane sp) sp.setOpaque(false);
-        if (c instanceof Container k) for (Component child : k.getComponents()) clear(child);
-    }
-
-    /**
-     * A rack ear down one side of the window: a strip of machined aluminium, lit from the left, with a screw near
-     * the top and the bottom. Decoration only.
-     */
-    static final class Ear extends JComponent {
-        private final boolean left;
-        Ear(boolean left) { this.left = left; setPreferredSize(new Dimension(22, 0)); }
-        @Override protected void paintComponent(Graphics g) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int w = getWidth(), h = getHeight();
-            Color a = new Color(0x8A8D91), b = new Color(0xD4D6D9), c = new Color(0x9EA1A5);
-            g2.setPaint(new LinearGradientPaint(0, 0, w, 0, new float[] { 0f, left ? .4f : .6f, 1f }, left ? new Color[] { c, b, a } : new Color[] { a, b, c }));
-            g2.fillRect(0, 0, w, h);
-            g2.setColor(new Color(0, 0, 0, 90));
-            g2.drawLine(left ? w - 1 : 0, 0, left ? w - 1 : 0, h);
-            for (int y : new int[] { 22, h - 32 }) {
-                int s = 10, x = (w - s) / 2;
-                g2.setPaint(new RadialGradientPaint(x + s * .35f, y + s * .3f, s, new float[] { 0f, 1f }, new Color[] { new Color(0xF2F2F0), new Color(0x6D7074) }));
-                g2.fillOval(x, y, s, s);
-                g2.setColor(new Color(0x3A3C40));
-                g2.drawLine(x + 2, y + s / 2, x + s - 2, y + s / 2); // the slot
-            }
-            g2.dispose();
-        }
     }
 
     private static final class Status extends JComponent {
