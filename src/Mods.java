@@ -734,6 +734,12 @@ final class Mods {
         /** The account the mod's source belongs to; "" for a mod no source offers. */
         private static String ownerOf(Row row) { return row.available() == null ? "" : Theme.owner(row.available().repo()); }
 
+        /** The author for the Author filter: from the mod's manifest, else (until it is read, or without one) the source's account. */
+        private String authorOrOwner(Row row) {
+            String a = authorOf(row);
+            return a.isBlank() ? ownerOf(row) : a.strip();
+        }
+
         /** The author from the mod's manifest, or "" until it has been read. */
         private String authorOf(Row row) {
             Info info = infos.get(row.id());
@@ -1215,10 +1221,10 @@ final class Mods {
             boolean bundledShown = "true".equals(String.valueOf(I18n.setting("showPatchbayMods")));
             rows.clear();
             List<Row> shown = new ArrayList<>();
-            authorBox.refill(all.stream().map(Panel::ownerOf).toList());
+            authorBox.refill(all.stream().map(this::authorOrOwner).toList());
             for (Row r : all) {
                 if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
-                if (!authorBox.accepts(ownerOf(r)) || !onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
+                if (!authorBox.accepts(authorOrOwner(r)) || !onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
                     case SHOW_COMPATIBLE -> !off;

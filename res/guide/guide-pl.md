@@ -18,7 +18,7 @@ W zakładce Mody wybierasz, instalujesz, aktualizujesz, wyłączasz i odinstalow
 - **Kategoria:** wynika z nazwy moda („Kategoria: Nazwa”). Mod bez kategorii z listy trafia do Other.
 - **Pokaż:** Wszystkie, Zgodne, Zainstalowane, Aktualizacje, Niezgodne, Usunięte z repo i Spoza źródeł. Żeby pozbyć się wszystkich modów spoza źródeł naraz: Pokaż → Spoza źródeł, „Zaznacz wszystkie”, potem „Odinstaluj”.
 - **ON i OFF** (klawisze z lampką na dolnym pasku, obok lampki połączenia): ON pokazuje tylko włączone mody, OFF tylko wyłączone, oba razem wszystkie zainstalowane, żaden wszystko. Działają razem z „Pokaż”, „Autor” i szukaniem, a Launcher pamięta wybór. Wciśnięty klawisz zapala swoją lampkę na pomarańczowo. Włączony mod ma na liście zieloną lampkę.
-- **Autor:** pokazuje tylko mody jednego autora, czyli konta na GitHubie, z którego pochodzi ich źródło. Launcher pamięta wybór.
+- **Autor:** pokazuje tylko mody jednego autora, tak jak autor wpisał się w modzie (`mod.json`). Gdy mod go nie podaje, autorem jest konto na GitHubie, z którego pochodzi źródło. Launcher pamięta wybór.
 - **Instalacja:** zaznacz mody i kliknij „Zainstaluj zaznaczone”. „Zaznacz wszystkie” zaznacza mody do zainstalowania albo aktualizacji. Gdy na liście nie ma nic do zainstalowania (np. Pokaż → Spoza źródeł albo Usunięte z repo), zaznacza wszystkie zainstalowane, oprócz modów z Patchbay. Ptaszki zostają przy zmianie kategorii, Pokaż i Szukaj, więc możesz wybrać mody z kilku kategorii i zainstalować je razem.
 - **Wyłącz / Włącz:** mod zostaje na dysku, Patchbay go nie ładuje. Postaw ptaszek przy jednym lub kilku i użyj przycisku pod listą.
 - **Odinstaluj:** usuwa zaznaczone ptaszkiem mody z dysku, po potwierdzeniu. Launcher ostrzega, gdy inny włączony mod go potrzebuje.
@@ -43,7 +43,7 @@ Zakładka Urządzenia pobiera pliki urządzeń Bitwiga (.bwdevice, .bwmodulator,
 - **Wersja plików:** Launcher wybiera ją sam do Twojego Bitwiga. Możesz ją zmienić w polu po lewej u góry.
 - **Pokaż:** Wszystkie, Nowe i Usunięte.
 - **ON i OFF:** jak w Modach. ON pokazuje tylko pobrane (włączone) urządzenia, OFF tylko wyłączone. Żeby włączyć wszystkie wyłączone naraz: OFF, „Zaznacz wszystkie”, potem „Włącz”.
-- **Autor:** pokazuje tylko urządzenia jednego autora (konto na GitHubie ich źródła). Launcher pamięta wybór.
+- **Autor:** pokazuje tylko urządzenia jednego autora, tak jak autor wpisał się w pliku urządzenia. Gdy plik go nie podaje, autorem jest konto na GitHubie źródła. Launcher pamięta wybór.
 - **Panel boczny:** każdy typ ma swoją ikonę (Audio FX, Instrument, Note FX, Note generator, Modulator, Grid module). Gwiazdka dodaje do Ulubionych.
 - **Pobierz:** zaznacz i kliknij „Pobierz zaznaczone”.
 - **Wyłącz / Włącz:** plik zostaje na dysku z dopiskiem .off, a Bitwig go nie pokazuje. Przyciski są pod listą i działają na urządzeniach z ptaszkiem.

@@ -2046,6 +2046,10 @@ public final class PatchbayLauncher {
             check(authors.getSelectedIndex() == 0 && authors.accepts("cimmmusic"), "an author no longer listed falls back to all");
             I18n.remember("selftestAuthor", "");
             check("polarity".equals(Theme.owner("polarity/bitwig-devices")) && Theme.owner(null).isEmpty(), "the owner of a repository");
+            byte[] head = new byte[64];
+            byte[] entry = { 0, 0, 0, 14, 'd', 'e', 'v', 'i', 'c', 'e', '_', 'c', 'r', 'e', 'a', 't', 'o', 'r', 8, 0, 0, 0, 8, 'P', 'o', 'l', 'a', 'r', 'i', 't', 'y' };
+            System.arraycopy(entry, 0, head, 10, entry.length);
+            check("Polarity".equals(Devices.creator(head)) && Devices.creator(new byte[64]) == null, "a device's maker from its file's first bytes");
             I18n.remember("selftestOnOff", "off");
             Theme.OnOff onOff = new Theme.OnOff("selftestOnOff", () -> { });
             check(onOff.accepts(true, false) && !onOff.accepts(true, true) && !onOff.accepts(false, false), "OFF kept: only the switched-off installed ones");

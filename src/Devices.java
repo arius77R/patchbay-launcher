@@ -83,6 +83,71 @@ final class Devices {
         return out;
     }
 
+    /** Who made each device, by its file's hash: read from the file's first bytes and kept between starts. */
+    private static final Map<String, String> CREATORS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean creatorsRead;
+
+    /**
+     * The device's maker as its file says it ("device_creator", else "creator", in the metadata at the start
+     * of a .bwdevice / .bwmodulator / .bwmodule): a key with its length, the type 8 (text), the text's length
+     * and the text. null when the bytes don't hold it.
+     */
+    static String creator(byte[] head) {
+        for (String key : new String[] { "device_creator", "creator" }) {
+            byte[] k = key.getBytes(StandardCharsets.US_ASCII);
+            for (int i = 4; i + k.length + 5 <= head.length; i++) {
+                if (head[i - 1] != k.length || !Arrays.equals(head, i, i + k.length, k, 0, k.length)) continue;
+                int at = i + k.length;
+                if (head[at] != 8) continue;
+                int len = ((head[at + 1] & 0xff) << 24) | ((head[at + 2] & 0xff) << 16) | ((head[at + 3] & 0xff) << 8) | (head[at + 4] & 0xff);
+                if (len <= 0 || len > 200 || at + 5 + len > head.length) continue;
+                String text = new String(head, at + 5, len, StandardCharsets.UTF_8).strip();
+                if (!text.isEmpty()) return text;
+            }
+        }
+        return null;
+    }
+
+    private static Path creatorsFile() { return PatchbayLauncher.data().resolve("cache").resolve("device-creators.properties"); }
+
+    private static synchronized void readCreators() {
+        if (creatorsRead) return;
+        creatorsRead = true;
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(creatorsFile(), StandardCharsets.UTF_8)) { p.load(r); } catch (IOException none) { return; }
+        for (String sha : p.stringPropertyNames()) CREATORS.put(sha, p.getProperty(sha));
+    }
+
+    private static synchronized void keepCreators() {
+        Properties p = new Properties();
+        p.putAll(CREATORS);
+        try {
+            Files.createDirectories(creatorsFile().getParent());
+            try (Writer w = Files.newBufferedWriter(creatorsFile(), StandardCharsets.UTF_8)) { p.store(w, "Device makers by file hash"); }
+        } catch (IOException ignored) { } // only a cache: asked again next time
+    }
+
+    /** The device's author: its maker from the file once known, else the account its source belongs to. */
+    static String authorOf(Item i) {
+        String c = i.sha() == null ? null : CREATORS.get(i.sha());
+        return c == null || c.isEmpty() ? Theme.owner(i.repo()) : c;
+    }
+
+    /** Reads the maker from the file's first kilobyte (raw files don't count against GitHub's limit); "" when it has none. */
+    private static String fetchCreator(Item i) throws IOException {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) java.net.URI.create(rawUrl(i.repo(), i.path())).toURL().openConnection();
+        c.setRequestProperty("Range", "bytes=0-1023");
+        c.setRequestProperty("User-Agent", "PatchbayLauncher");
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(15000);
+        try (InputStream in = c.getInputStream()) {
+            String found = creator(in.readNBytes(1024));
+            return found == null ? "" : found;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     static String rawUrl(String repo, String path) {
         StringBuilder b = new StringBuilder("https://raw.githubusercontent.com/" + repo + "/HEAD");
         for (String part : path.split("/")) b.append('/').append(URLEncoder.encode(part, StandardCharsets.UTF_8).replace("+", "%20"));
@@ -386,7 +451,7 @@ final class Devices {
         private final JComboBox<String> showBox = new JComboBox<>();
         /** Sort: 0 by status (updates, new, downloaded), 1 by type then name, 2 by name. */
         private final JComboBox<String> sortBox = new JComboBox<>();
-        /** Author: the account a device's source belongs to (issue #6). */
+        /** Author: the device's maker from its file, else the account its source belongs to. */
         private final Theme.AuthorBox authorBox = new Theme.AuthorBox("devicesAuthor", () -> { if (this.loaded) rebuild(); });
         /** ON / OFF under the list: only the downloaded (switched-on) or the switched-off devices. */
         private final Theme.OnOff onOff = new Theme.OnOff("devicesOnOff", () -> { if (this.loaded) rebuild(); });
@@ -533,13 +598,39 @@ final class Devices {
             };
         }
 
+        private final Set<String> askedCreators = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private final javax.swing.Timer rebuildSoon = new javax.swing.Timer(400, e -> { if (loaded) rebuild(); });
+
+        /** In the background, reads the makers not known yet of these devices, then lists again once. */
+        private void askCreators(List<Item> some) {
+            List<Item> todo = some.stream().filter(i -> i.sha() != null && !i.path().isEmpty()
+                && !CREATORS.containsKey(i.sha()) && askedCreators.add(i.sha())).toList();
+            if (todo.isEmpty()) return;
+            new Thread(() -> {
+                int got = 0;
+                for (Item i : todo) {
+                    try {
+                        CREATORS.put(i.sha(), fetchCreator(i));
+                        got++;
+                    } catch (IOException | RuntimeException offline) {
+                        askedCreators.remove(i.sha()); // asked again next time
+                    }
+                }
+                if (got == 0) return;
+                keepCreators();
+                SwingUtilities.invokeLater(() -> { rebuildSoon.setRepeats(false); rebuildSoon.restart(); });
+            }, "device-creators").start();
+        }
+
         /** Rebuilds the rows for the chosen build; hashing the downloaded files happens off the event thread. */
         private void rebuild() {
             String typed = searchField.getText();
             List<Item> inBuild = visible(items, build());
-            authorBox.refill(inBuild.stream().map(i -> Theme.owner(i.repo())).toList());
-            List<Item> found = inBuild.stream().filter(i -> authorBox.accepts(Theme.owner(i.repo()))
-                && Mods.matches(typed, i.name(), i.type(), Theme.owner(i.repo()))).toList();
+            readCreators();
+            askCreators(inBuild);
+            authorBox.refill(inBuild.stream().map(Devices::authorOf).toList());
+            List<Item> found = inBuild.stream().filter(i -> authorBox.accepts(authorOf(i))
+                && Mods.matches(typed, i.name(), i.type(), authorOf(i), Theme.owner(i.repo()))).toList();
             categories.reset(items.stream().map(Item::type));
             showSide(found);
             String part = side.selected();
@@ -680,7 +771,7 @@ final class Devices {
                 col.add(Box.createVerticalStrut(12));
             }
             JPanel facts = Theme.facts(new String[][] {
-                { PatchbayLauncher.t("Autor", "Author"), item.repo().substring(0, item.repo().indexOf('/')) },
+                { PatchbayLauncher.t("Autor", "Author"), authorOf(item) },
                 { PatchbayLauncher.t("Rozmiar", "Size"), Math.max(1, item.size() / 1024) + " KB" },
                 { PatchbayLauncher.t("Wersja plików", "Build"), item.build().isEmpty() ? PatchbayLauncher.t("wszystkie", "all") : item.build(), "mono" },
                 { PatchbayLauncher.t("Źródło", "Source"), item.repo() } });
