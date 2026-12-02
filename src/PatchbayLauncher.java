@@ -2050,6 +2050,16 @@ public final class PatchbayLauncher {
             byte[] entry = { 0, 0, 0, 14, 'd', 'e', 'v', 'i', 'c', 'e', '_', 'c', 'r', 'e', 'a', 't', 'o', 'r', 8, 0, 0, 0, 8, 'P', 'o', 'l', 'a', 'r', 'i', 't', 'y' };
             System.arraycopy(entry, 0, head, 10, entry.length);
             check("Polarity".equals(Devices.creator(head)) && Devices.creator(new byte[64]) == null, "a device's maker from its file's first bytes");
+            Path linksDir = Files.createTempDirectory("links");
+            Files.writeString(linksDir.resolve("me_mods.links.json"), "{\"all\":[{\"label\":\"Discord\",\"url\":\"https://discord.com/x\"}],"
+                + "\"mods\":{\"one\":[{\"label\":\"Video\",\"url\":\"https://youtube.com/y\"},{\"label\":\"Bad\",\"url\":\"http://plain\"}]}}");
+            String keptFixtures = System.getProperty("launcher.fixtures");
+            System.setProperty("launcher.fixtures", linksDir.toString());
+            Sources.readLinks("me/mods");
+            if (keptFixtures == null) System.clearProperty("launcher.fixtures"); else System.setProperty("launcher.fixtures", keptFixtures);
+            List<Sources.Link> got = Sources.links("me/mods", "mod", "one");
+            check(got.size() == 2 && got.get(0).label().equals("Video") && got.get(1).label().equals("Discord")
+                && Sources.links("me/mods", "device", "x.bwdevice").size() == 1, "links.json: the mod's own first, then the repository's; only https");
             I18n.remember("selftestOnOff", "off");
             Theme.OnOff onOff = new Theme.OnOff("selftestOnOff", () -> { });
             check(onOff.accepts(true, false) && !onOff.accepts(true, true) && !onOff.accepts(false, false), "OFF kept: only the switched-off installed ones");

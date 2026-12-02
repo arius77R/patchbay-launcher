@@ -234,11 +234,13 @@ final class Devices {
         return out;
     }
 
-    /** What the enabled sources' authors withdrew (withdrawn.json), "repo file" to the reason. */
+    /** What the enabled sources' authors withdrew (withdrawn.json), "repo file" to the reason; reads their links.json too. */
     static Map<String, String> withdrawn() {
         Map<String, String> out = new HashMap<>();
-        for (Sources.Source s : Sources.enabled(Sources.DEVICES))
+        for (Sources.Source s : Sources.enabled(Sources.DEVICES)) {
             for (Map.Entry<String, String> e : Sources.withdrawn(s.repo(), "devices").entrySet()) out.put(s.repo() + " " + e.getKey(), e.getValue());
+            Sources.readLinks(s.repo()); // read along: the links in the details
+        }
         return out;
     }
 
@@ -778,6 +780,11 @@ final class Devices {
             facts.setAlignmentX(LEFT_ALIGNMENT);
             facts.setMaximumSize(new Dimension(Integer.MAX_VALUE, facts.getPreferredSize().height));
             col.add(facts);
+            JComponent links = Theme.links(Sources.links(item.repo(), "device", item.fileName()));
+            if (links != null) {
+                col.add(Box.createVerticalStrut(14));
+                col.add(links);
+            }
             details.add(Theme.scrolling(col), BorderLayout.CENTER); // a tall preview or a short window: the details scroll, the buttons stay
             JButton page = Theme.button(PatchbayLauncher.t("Strona projektu", "Project page"), "secondary");
             page.addActionListener(e -> {

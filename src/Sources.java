@@ -221,6 +221,71 @@ final class Sources {
         return out;
     }
 
+    /** A link an author gives in links.json: what the key says and where it goes. */
+    record Link(String label, String url) { }
+
+    /** The most links shown for one mod or device. */
+    static final int MOST_LINKS = 3;
+
+    /** links.json of each repository read so far: "all", "mod:<id>" or "device:<file>" to its links. */
+    private static final Map<String, Map<String, List<Link>>> LINKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Reads a repository's links.json (at its top, PUBLISHING): "all" for everything from it, "mods" by mod id
+     * and "devices" by file name, each a list of { "label", "url" }. Only https addresses with a label count.
+     * Kept until the next read; nothing when there is no such file or it can't be had.
+     */
+    static void readLinks(String repo) {
+        Map<String, List<Link>> out = new HashMap<>();
+        try {
+            String f = System.getProperty("launcher.fixtures"); // offline test
+            String json = null;
+            if (f != null) {
+                Path fx = Path.of(f).resolve(repo.replace('/', '_') + ".links.json");
+                if (Files.isRegularFile(fx)) json = Files.readString(fx);
+            } else {
+                json = PatchbayLauncher.httpText("https://raw.githubusercontent.com/" + repo + "/HEAD/links.json");
+            }
+            if (json != null) {
+                Map<String, Object> top = Mods.Json.object(Mods.Json.parse(json));
+                out.put("all", linkList(top.get("all")));
+                for (String group : new String[] { "mods", "devices" })
+                    if (top.get(group) instanceof Map<?, ?> byName)
+                        for (Map.Entry<?, ?> e : byName.entrySet())
+                            out.put((group.equals("mods") ? "mod:" : "device:") + String.valueOf(e.getKey()).strip(), linkList(e.getValue()));
+            }
+        } catch (IOException | RuntimeException none) {
+            // no links.json (404) or not readable: no links
+        }
+        LINKS.put(repo.toLowerCase(Locale.ROOT), out);
+    }
+
+    private static List<Link> linkList(Object o) {
+        List<Link> out = new ArrayList<>();
+        if (o == null) return out;
+        for (Object e : Mods.Json.array(o)) {
+            if (!(e instanceof Map)) continue;
+            Map<String, Object> m = Mods.Json.object(e);
+            String label = Mods.Json.text(m, "label"), url = Mods.Json.text(m, "url");
+            if (label == null || label.isBlank() || url == null || !url.strip().toLowerCase(Locale.ROOT).startsWith("https://")) continue;
+            label = label.strip();
+            out.add(new Link(label.length() > 40 ? label.substring(0, 40) : label, url.strip()));
+        }
+        return out;
+    }
+
+    /** The links for one mod ("mod", its id) or device ("device", its file name): its own first, then the repository's; at most MOST_LINKS. */
+    static List<Link> links(String repo, String kind, String name) {
+        Map<String, List<Link>> all = repo == null ? null : LINKS.get(repo.toLowerCase(Locale.ROOT));
+        if (all == null) return List.of();
+        List<Link> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String key : new String[] { kind + ":" + name, "all" })
+            for (Link l : all.getOrDefault(key, List.of()))
+                if (out.size() < MOST_LINKS && seen.add(l.url())) out.add(l);
+        return out;
+    }
+
     /** GitHub topics an author puts on a repository so the launcher lists it (PUBLISHING), and the group each stands for. */
     static final Map<String, String> TOPICS = new LinkedHashMap<>(Map.of("patchbay-mod", MODS, "patchbay-devices", DEVICES, "patchbay-themes", THEMES));
 

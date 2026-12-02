@@ -1342,6 +1342,66 @@ public final class Theme {
         }
     }
 
+    /**
+     * The author's links (links.json) under the details' facts: a small LINKS heading and a key for each,
+     * with a link icon; null when there are none.
+     */
+    static JComponent links(java.util.List<Sources.Link> links) {
+        if (links == null || links.isEmpty()) return null;
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setOpaque(false);
+        JLabel head = label(PatchbayLauncher.t("Linki", "Links").toUpperCase(Locale.ROOT), text(11f), MUTED);
+        head.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.add(head);
+        box.add(Box.createVerticalStrut(6));
+        JPanel keys = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
+            @Override public Dimension getPreferredSize() { // wraps to more lines in a narrow panel
+                int w = getParent() == null ? 300 : Math.max(120, getParent().getWidth());
+                int x = 0, y = 0, line = 0;
+                for (Component c : getComponents()) {
+                    Dimension d = c.getPreferredSize();
+                    if (x > 0 && x + d.width > w) { x = 0; y += line + 8; line = 0; }
+                    x += d.width + 8;
+                    line = Math.max(line, d.height);
+                }
+                return new Dimension(w, y + line);
+            }
+        };
+        ((FlowLayout) keys.getLayout()).setHgap(8);
+        ((FlowLayout) keys.getLayout()).setVgap(8);
+        keys.setBorder(new javax.swing.border.EmptyBorder(-8, -8, 0, 0));
+        keys.setOpaque(false);
+        for (Sources.Link l : links) {
+            JButton b = button(l.label(), "secondary");
+            b.setIcon(new LinkIcon());
+            b.setToolTipText(l.url());
+            b.addActionListener(e -> Platform.open(l.url()));
+            keys.add(b);
+        }
+        keys.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.add(keys);
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return box;
+    }
+
+    /** Two chain links, for an author's link (drawn). */
+    private static final class LinkIcon implements Icon {
+        @Override public int getIconWidth() { return 14; }
+        @Override public int getIconHeight() { return 14; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.translate(x, y);
+            g2.setColor(ACCENT);
+            g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.rotate(-Math.PI / 4, 7, 7);
+            g2.drawRoundRect(0, 4, 8, 6, 6, 6);
+            g2.drawRoundRect(6, 4, 8, 6, 6, 6);
+            g2.dispose();
+        }
+    }
+
     /** The colour of "switched on": a green lamp. */
     static Color lampOn() { return light ? new Color(0x2E9E4F) : new Color(0x7ED957); }
 

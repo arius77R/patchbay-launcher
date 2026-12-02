@@ -52,7 +52,7 @@ final class Mods {
         return category.isEmpty() ? name : name.substring(name.indexOf(": ") + 2).strip();
     }
     /** What a mod's manifest says about it. */
-    record Info(String name, String author, String description, List<Requirement> requires, String builtFor, String builtPlatform, String builtArch) { }
+    record Info(String name, String author, String description, List<Requirement> requires, String builtFor, String builtPlatform, String builtArch, String homepage) { }
 
     /** Mod ID to its display name, from the table in a release's notes ("| Name | `file.zip` | notes |"). */
     static final Map<String, String> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -71,10 +71,11 @@ final class Mods {
     static Info infoOf(Map<String, Object> manifest) {
         if (manifest == null || !(manifest.get("mod") instanceof Map)) return null;
         Map<String, Object> mod = Json.object(manifest.get("mod"));
-        String name = Json.text(mod, "name"), author = Json.text(mod, "author"), description = Json.text(mod, "description");
+        String name = Json.text(mod, "name"), author = Json.text(mod, "author"), description = Json.text(mod, "description"), home = Json.text(mod, "homepage");
         Map<String, Object> built = manifest.get("built_against") instanceof Map ? Json.object(manifest.get("built_against")) : Map.of();
         return new Info(name, author == null ? "" : author, description == null ? "" : description, requirements(manifest),
-            Json.text(built, "bitwig_version"), Json.text(built, "platform"), Json.text(built, "architecture"));
+            Json.text(built, "bitwig_version"), Json.text(built, "platform"), Json.text(built, "architecture"),
+            home != null && home.strip().toLowerCase(Locale.ROOT).matches("https?://\\S+") ? home.strip() : null);
     }
 
     /**
@@ -371,6 +372,7 @@ final class Mods {
             try {
                 Set<String> inRepo = modFolders(repo, offline);
                 withdrawn.putAll(Sources.withdrawn(repo, "mods"));
+                Sources.readLinks(repo);
                 for (String json : releasePages(repo, offline))
                     for (Available a : parseCatalog(json, repo, Sources.glob(src.filter())).values()) {
                         if (inRepo != null && !inRepo.contains(a.id())) removed.add(a.id());
@@ -1038,6 +1040,13 @@ final class Mods {
             f.setAlignmentX(LEFT_ALIGNMENT);
             f.setMaximumSize(new Dimension(Integer.MAX_VALUE, f.getPreferredSize().height));
             col.add(f);
+            if (row.available() != null) {
+                JComponent links = Theme.links(Sources.links(row.available().repo(), "mod", row.id()));
+                if (links != null) {
+                    col.add(Box.createVerticalStrut(14));
+                    col.add(links);
+                }
+            }
             if (info != null && !info.requires().isEmpty()) {
                 col.add(Box.createVerticalStrut(12));
                 col.add(left(Theme.label(PatchbayLauncher.t("Wymaga", "Needs"), Theme.bold(13f), Theme.TEXT)));
@@ -1086,12 +1095,21 @@ final class Mods {
                 });
                 south.add(anyway);
             }
+            JPanel pages = new JPanel(new GridLayout(1, 0, 8, 0)); // Release page and Mod page side by side
+            pages.setOpaque(false);
             if (row.available() != null && row.available().page() != null) {
                 JButton page = Theme.button(PatchbayLauncher.t("Strona wydania", "Release page"), "secondary");
                 String url = row.available().page();
                 page.addActionListener(e -> Platform.open(url));
-                south.add(page);
+                pages.add(page);
             }
+            if (info != null && info.homepage() != null) {
+                JButton home = Theme.button(PatchbayLauncher.t("Strona moda", "Mod page"), "secondary");
+                home.setToolTipText(info.homepage());
+                home.addActionListener(e -> Platform.open(info.homepage()));
+                pages.add(home);
+            }
+            if (pages.getComponentCount() > 0) south.add(pages);
             if (south.getComponentCount() > 0) details.add(south, BorderLayout.SOUTH);
             details.revalidate();
             details.repaint();
