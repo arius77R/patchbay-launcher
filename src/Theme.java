@@ -45,14 +45,14 @@ public final class Theme {
     static void palette(boolean lightMode) {
         light = lightMode;
         if (!lightMode) {
-            TITLE = new Color(0x17181A); FRAME = new Color(0x26282B); HEAD = new Color(0x313337);
-            WELL = new Color(0x1C1D20); LINE = new Color(0x3B3D42); HAIR = new Color(0x25262A);
-            TEXT = new Color(0xE4E5E7); STRONG = Color.WHITE; SOFT = new Color(0xC9CBCF); MUTED = new Color(0x9C9FA5); DIM = new Color(0x63666C);
-            FAULT = new Color(0xF0524A); FAULT_TEXT = new Color(0xF48A84); DANGER_HOVER = new Color(0x2E1A19); DISABLED = new Color(0x26282B);
-            ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0x33241B); ACCENT_SOFT = new Color(0xFFA36B);
-            START = new Color(0x2EC4B6); START_INK = new Color(0x06201D);
-            BADGE = new Color(0xE5372E); UPDATE = new Color(0xFF6B62);
-            CONTROL = new Color(0x2E3034); CONTROL_HOVER = new Color(0x36383D); EDGE = new Color(0x2E3034); NAV_ON = new Color(0x3A2619);
+            TITLE = new Color(0x121212); FRAME = new Color(0x1C1C1C); HEAD = new Color(0x242424);
+            WELL = new Color(0x161616); LINE = new Color(0x3A3A3A); HAIR = new Color(0x2A2A2A);
+            TEXT = new Color(0xEDEDED); STRONG = Color.WHITE; SOFT = new Color(0xCFCFCF); MUTED = new Color(0x909090); DIM = new Color(0x5C5C5C);
+            FAULT = new Color(0xFF4A3D); FAULT_TEXT = new Color(0xFF7A70); DANGER_HOVER = new Color(0x2A1614); DISABLED = new Color(0x1C1C1C);
+            ACCENT = new Color(0xD7FF3A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x252A14); ACCENT_SOFT = new Color(0xE6FF85);
+            START = new Color(0xD7FF3A); START_INK = new Color(0x161616);
+            BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xD7FF3A);
+            CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
         } else {
             TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
             WELL = new Color(0xF4F4F1); LINE = new Color(0xCFCFC9); HAIR = new Color(0xE6E6E1);
@@ -249,6 +249,7 @@ public final class Theme {
             String k = kind(b);
             if (k.equals("plain")) return;
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
+            if (!light) { paintFlat(g, b, k, on); super.paint(g, c); return; }
             Color bg = switch (k) {
                 case "primary" -> !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT.brighter() : ACCENT;
                 case "start" -> !b.isEnabled() ? CONTROL : m.isPressed() ? START.darker() : m.isRollover() ? START.brighter() : START;
@@ -289,9 +290,56 @@ public final class Theme {
             super.paint(g, c);
         }
 
+        /**
+         * Dark: a flat graphite control with a hairline and small corners; the chosen tab is lifted with a lime line
+         * under it, the main action (Install) is outlined in lime and Start is filled with it.
+         */
+        private static void paintFlat(Graphics g, AbstractButton b, String k, boolean on) {
+            ButtonModel m = b.getModel();
+            int w = b.getWidth(), h = b.getHeight();
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            Color bg, line;
+            switch (k) {
+                case "start" -> { bg = !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT_SOFT : ACCENT; line = null; }
+                case "nav" -> { bg = on ? NAV_ON : m.isRollover() ? HEAD : null; line = null; }
+                case "primary" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? ACCENT_SEL : CONTROL; line = b.isEnabled() ? ACCENT : HAIR; }
+                case "danger" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
+                default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
+            }
+            if (bg != null) { g2.setColor(bg); g2.fillRoundRect(0, 0, w, h, 6, 6); }
+            if (line != null) { g2.setColor(line); g2.drawRoundRect(0, 0, w - 1, h - 1, 6, 6); }
+            if (k.equals("nav") && on) { g2.setColor(ACCENT); g2.fillRect(0, h - 2, w, 2); }
+            if (b.isFocusOwner()) {
+                g2.setColor(ACCENT);
+                g2.setStroke(new BasicStroke(2f));
+                g2.drawRoundRect(1, 1, w - 3, h - 3, 5, 5);
+            }
+            if (b.getClientProperty("badge") instanceof Integer n && n > 0) {
+                String s = String.valueOf(n);
+                g2.setFont(bold(11f));
+                FontMetrics fm = g2.getFontMetrics();
+                int bw = Math.max(18, fm.stringWidth(s) + 10), x = w - bw - 12, y = (h - 18) / 2;
+                g2.setColor(BADGE);
+                g2.fillRoundRect(x, y, bw, 18, 18, 18);
+                g2.setColor(Color.WHITE);
+                g2.drawString(s, x + (bw - fm.stringWidth(s)) / 2, y + (18 + fm.getAscent() - fm.getDescent()) / 2);
+            }
+            g2.dispose();
+        }
+
         @Override protected void paintText(Graphics g, AbstractButton b, Rectangle r, String text) {
             String k = kind(b);
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
+            if (!light && b.isEnabled() && k.equals("primary")) { // outlined in lime, lime words
+                Graphics2D g2 = (Graphics2D) g;
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setColor(ACCENT);
+                FontMetrics fm = g2.getFontMetrics();
+                int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0;
+                BasicGraphicsUtils.drawStringUnderlineCharAt(b, g2, text, -1, r.x + shift, r.y + fm.getAscent());
+                return;
+            }
             Color fg = !b.isEnabled() ? DIM : switch (k) {
                 case "primary" -> ACCENT_INK;
                 case "start" -> START_INK;
@@ -934,7 +982,7 @@ public final class Theme {
 
     /** A row of tabs in a rounded well, like the sections in the top bar; the tabs are buttons of kind "nav". */
     static JPanel tabStrip(String name) {
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, 2, 0)) {
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, light ? 2 : 0, 0)) {
             @Override protected void paintComponent(Graphics gr) {
                 Graphics2D g2 = (Graphics2D) gr.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -1588,6 +1636,7 @@ public final class Theme {
 
     /** The mark before a status: dot, tick, plus or cross, drawn so it never depends on a font's glyphs. */
     static void paintMark(Graphics2D g2, String kind, int x, int cy, Color color) {
+        if (!light && paintDot(g2, kind, x, cy)) return;
         g2.setColor(color);
         switch (kind) {
             case "update", "active" -> g2.fillOval(x + 1, cy - 4, 8, 8);
@@ -1618,6 +1667,22 @@ public final class Theme {
                 g2.drawLine(x + 5, cy - 4, x + 5, cy + 4);
             }
         }
+    }
+
+    /** Dark: a flat lime dot for on, a ring for off, a dashed ring for no source. False for the others, which keep their marks. */
+    private static boolean paintDot(Graphics2D g2, String kind, int x, int cy) {
+        int d = 8, lx = x + 1, ly = cy - d / 2;
+        switch (kind) {
+            case "active", "update", "installed" -> { g2.setColor(ACCENT); g2.fillOval(lx, ly, d, d); }
+            case "off" -> { g2.setColor(MUTED); g2.setStroke(new BasicStroke(1.5f)); g2.drawOval(lx, ly, d - 1, d - 1); }
+            case "outside" -> {
+                g2.setColor(MUTED);
+                g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] { 2f, 2f }, 0f));
+                g2.drawOval(lx, ly, d - 1, d - 1);
+            }
+            default -> { return false; }
+        }
+        return true;
     }
 
     /**
