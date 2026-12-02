@@ -52,7 +52,7 @@ final class Mods {
         return category.isEmpty() ? name : name.substring(name.indexOf(": ") + 2).strip();
     }
     /** What a mod's manifest says about it. */
-    record Info(String name, String author, String description, List<Requirement> requires, String builtFor, String builtPlatform, String builtArch, String homepage) { }
+    record Info(String name, String author, String description, List<Requirement> requires, String builtFor, String builtPlatform, String builtArch, String homepage, String guide) { }
 
     /** Mod ID to its display name, from the table in a release's notes ("| Name | `file.zip` | notes |"). */
     static final Map<String, String> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -75,7 +75,21 @@ final class Mods {
         Map<String, Object> built = manifest.get("built_against") instanceof Map ? Json.object(manifest.get("built_against")) : Map.of();
         return new Info(name, author == null ? "" : author, description == null ? "" : description, requirements(manifest),
             Json.text(built, "bitwig_version"), Json.text(built, "platform"), Json.text(built, "architecture"),
-            home != null && home.strip().toLowerCase(Locale.ROOT).matches("https?://\\S+") ? home.strip() : null);
+            home != null && home.strip().toLowerCase(Locale.ROOT).matches("https?://\\S+") ? home.strip() : null, guideFile(manifest, mod));
+    }
+
+    /**
+     * The mod's guide as its manifest names it: "documentation" is the id of a file in "resources"
+     * ({ "kind": "file", "path": ... }), a path inside the mod's folder. null without one.
+     */
+    static String guideFile(Map<String, Object> manifest, Map<String, Object> mod) {
+        String doc = Json.text(mod, "documentation");
+        if (doc == null || !(manifest.get("resources") instanceof Map)) return null;
+        Object r = Json.object(manifest.get("resources")).get(doc.strip());
+        if (!(r instanceof Map)) return null;
+        Map<String, Object> res = Json.object(r);
+        String kind = Json.text(res, "kind"), path = Json.text(res, "path");
+        return path == null || path.isBlank() || kind != null && !kind.equals("file") ? null : path.strip();
     }
 
     /**
@@ -1076,8 +1090,12 @@ final class Mods {
                     });
                 }, "mod-links").start();
             }
-            if (row.available() != null) { // under Needs
-                JComponent links = Theme.links(Sources.links(row.available().repo(), "mod", row.id()));
+            if (row.available() != null) { // under Needs: the guide first, then the author's links
+                List<Sources.Link> all = new ArrayList<>();
+                String guide = info == null || info.guide() == null ? null : Sources.fileUrl(row.available().repo(), row.id() + "/" + info.guide());
+                if (guide != null) all.add(new Sources.Link(PatchbayLauncher.t("Instrukcja", "Guide"), guide));
+                for (Sources.Link l : Sources.links(row.available().repo(), "mod", row.id())) if (guide == null || !l.url().equals(guide)) all.add(l);
+                JComponent links = Theme.links(all);
                 if (links != null) {
                     col.add(Box.createVerticalStrut(14));
                     col.add(links);

@@ -248,9 +248,9 @@ final class Sources {
             }
             if (json != null) {
                 Map<String, Object> top = Mods.Json.object(Mods.Json.parse(json));
-                out.put("all", linkList(top.get("all")));
+                out.put("all", linkList(top.get("all"), repo, ""));
                 if (top.get("devices") instanceof Map<?, ?> byName)
-                    for (Map.Entry<?, ?> e : byName.entrySet()) out.put("device:" + String.valueOf(e.getKey()).strip(), linkList(e.getValue()));
+                    for (Map.Entry<?, ?> e : byName.entrySet()) out.put("device:" + String.valueOf(e.getKey()).strip(), linkList(e.getValue(), repo, ""));
             }
         } catch (IOException | RuntimeException none) {
             // no links.json (404) or not readable: no links
@@ -260,18 +260,33 @@ final class Sources {
         kept.putAll(out);
     }
 
-    private static List<Link> linkList(Object o) {
+    /** Links from a list of { "label", "url" }: an https address, or a file's path in the repository from folder (the mod's or its top). */
+    private static List<Link> linkList(Object o, String repo, String folder) {
         List<Link> out = new ArrayList<>();
         if (o == null) return out;
         for (Object e : Mods.Json.array(o)) {
             if (!(e instanceof Map)) continue;
             Map<String, Object> m = Mods.Json.object(e);
             String label = Mods.Json.text(m, "label"), url = Mods.Json.text(m, "url");
-            if (label == null || label.isBlank() || url == null || !url.strip().toLowerCase(Locale.ROOT).startsWith("https://")) continue;
+            if (label == null || label.isBlank() || url == null) continue;
+            url = url.strip();
+            if (!url.toLowerCase(Locale.ROOT).startsWith("https://")) url = fileUrl(repo, folder + url);
+            if (url == null) continue;
             label = label.strip();
-            out.add(new Link(label.length() > 40 ? label.substring(0, 40) : label, url.strip()));
+            out.add(new Link(label.length() > 40 ? label.substring(0, 40) : label, url));
         }
         return out;
+    }
+
+    /** The GitHub page of a file in a repository, by its path there; null for anything that isn't a plain path inside it. */
+    static String fileUrl(String repo, String path) {
+        if (repo == null || path == null) return null;
+        String p = path.strip().replace('\\', '/');
+        while (p.startsWith("./")) p = p.substring(2);
+        if (p.isEmpty() || p.startsWith("/") || p.contains("://") || p.contains(":") || Arrays.asList(p.split("/")).contains("..")) return null;
+        StringBuilder b = new StringBuilder("https://github.com/" + repo + "/blob/HEAD");
+        for (String part : p.split("/")) if (!part.isEmpty()) b.append('/').append(java.net.URLEncoder.encode(part, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"));
+        return b.toString();
     }
 
     /**
@@ -293,7 +308,7 @@ final class Sources {
             } else {
                 json = PatchbayLauncher.httpText("https://raw.githubusercontent.com/" + repo + "/HEAD/" + id + "/links.json");
             }
-            if (json != null) got = linkList(Mods.Json.object(Mods.Json.parse(json)).get("links"));
+            if (json != null) got = linkList(Mods.Json.object(Mods.Json.parse(json)).get("links"), repo, id + "/");
         } catch (IOException | RuntimeException none) {
             // no links.json in the mod's folder (404) or not readable: no links
         }

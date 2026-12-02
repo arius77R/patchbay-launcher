@@ -2061,6 +2061,10 @@ public final class PatchbayLauncher {
             List<Sources.Link> got = Sources.links("me/mods", "mod", "one");
             check(got.size() == 2 && got.get(0).label().equals("Video") && got.get(1).label().equals("Discord")
                 && Sources.links("me/mods", "device", "x.bwdevice").size() == 1, "links.json: the mod's folder first, then the repository's; only https");
+            check("https://github.com/me/mods/blob/HEAD/one/docs/My%20Guide.md".equals(Sources.fileUrl("me/mods", "one/./docs/My Guide.md".replace("/./", "/")))
+                && Sources.fileUrl("me/mods", "../secret") == null && Sources.fileUrl("me/mods", "javascript:x") == null, "a file's page in the repository; nothing outside it");
+            Map<String, Object> manifest = Mods.Json.object(Mods.Json.parse("{\"mod\":{\"documentation\":\"readme\"},\"resources\":{\"readme\":{\"kind\":\"file\",\"path\":\"README.md\"}}}"));
+            check("README.md".equals(Mods.guideFile(manifest, Mods.Json.object(manifest.get("mod")))), "a mod's guide from documentation and resources");
             I18n.remember("selftestOnOff", "off");
             Theme.OnOff onOff = new Theme.OnOff("selftestOnOff", () -> { });
             check(onOff.accepts(true, false) && !onOff.accepts(true, true) && !onOff.accepts(false, false), "OFF kept: only the switched-off installed ones");
