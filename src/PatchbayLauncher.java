@@ -970,6 +970,9 @@ public final class PatchbayLauncher {
         return Theme.page("Patchbay", installedLabel, null, scroll, null, null);
     }
 
+    /** The languages in the Settings list, in this order: English first, Polish last. */
+    private static final String[] LANGUAGE_CODES = { "en", "de", "fr", "pl" }, LANGUAGE_NAMES = { "English", "Deutsch", "Français", "Polski" };
+
     /** The launcher's own settings, opened from the bottom bar: language, the settings backup, the data folder, and whose project this is. */
     private JComponent settingsPage() {
         JPanel col = new JPanel();
@@ -977,8 +980,8 @@ public final class PatchbayLauncher {
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
 
         languageBox.addItem(t("Język systemu", "System language"));
-        for (String name : new String[] { "Polski", "English", "Deutsch", "Français" }) languageBox.addItem(name);
-        languageBox.setSelectedIndex(I18n.CODES.indexOf(I18n.choice()) + 1);
+        for (String name : LANGUAGE_NAMES) languageBox.addItem(name);
+        languageBox.setSelectedIndex(Arrays.asList(LANGUAGE_CODES).indexOf(I18n.choice()) + 1);
         languageBox.addActionListener(e -> languageChosen()); // only after the list is filled: filling it fires events
         languageBox.setPreferredSize(new Dimension(190, 32));
         languageBox.getAccessibleContext().setAccessibleName(t("Język", "Language"));
@@ -1192,7 +1195,7 @@ public final class PatchbayLauncher {
     /** Saves the pick and rebuilds the window in the new language. */
     private void languageChosen() {
         int i = languageBox.getSelectedIndex();
-        String code = i <= 0 ? I18n.AUTO : I18n.CODES.get(i - 1);
+        String code = i <= 0 ? I18n.AUTO : LANGUAGE_CODES[i - 1];
         if (busy || code.equals(I18n.choice())) return;
         try {
             I18n.choose(code);
