@@ -98,8 +98,8 @@ final class SidePanel extends JPanel {
     }
 
     /**
-     * The row over the panel and its list: first (Show) as wide as the panel, the rest from the list's left edge, so
-     * each control stands over what it filters. Folded to icons the panel is too narrow, so first keeps its own width.
+     * A row over or under the panel and its list: first (Show, or the connection key) as wide as the panel, the rest
+     * from the list's left edge, so each control stands over what it filters. Folded to icons the panel is too narrow, so first keeps its own width.
      */
     static JComponent over(SidePanel side, JComponent first, JComponent rest) {
         JPanel row = new JPanel(new LayoutManager() {
