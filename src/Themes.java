@@ -535,12 +535,21 @@ final class Themes {
                     default -> row.active() ? "active|" + PatchbayLauncher.t("aktywny", "active") : switch (row.rank()) {
                         case 0 -> "update|" + PatchbayLauncher.t("aktualizacja", "update");
                         case 1 -> "installed|" + PatchbayLauncher.t("zainstalowany", "installed");
-                        default -> "new|" + PatchbayLauncher.t("nowy", "new");
+                        default -> browse ? "new|" + PatchbayLauncher.t("pobierz", "get") : "new|" + PatchbayLauncher.t("nowy", "new");
                     };
                 };
             }
         };
         private final JTable table = new JTable(model);
+        /** My gear (false): only the installed themes. Browse (true): every theme. */
+        private boolean browse;
+
+        /** My gear (false) or Browse (true); see browse. */
+        void browseMode(boolean on) {
+            if (on == browse) return;
+            browse = on;
+            if (loaded) rebuild();
+        }
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton checkAllButton = Theme.button(" ", "secondary");
@@ -621,6 +630,7 @@ final class Themes {
         private void rebuild() {
             List<Item> shown = items;
             Path components = components();
+            boolean gear = !browse;
             new Thread(() -> {
                 String active = activeId();
                 List<Row> fresh = new ArrayList<>();
@@ -628,11 +638,13 @@ final class Themes {
                 every.addAll(localThemes(components, shown));
                 for (Item i : every) {
                     int rank = rank(components, i);
+                    if (gear && rank == 2) continue; // My gear: only what is installed
                     fresh.add(new Row(i, rank, rank != 2 && active != null && active.equals(idOf(components, i))));
                 }
                 fresh.sort(Comparator.comparing((Row r) -> !r.active()).thenComparingInt(Row::rank)
                     .thenComparing(r -> r.item().name(), String.CASE_INSENSITIVE_ORDER));
                 SwingUtilities.invokeLater(() -> {
+                    if (gear != !browse) return; // switched between My gear and Browse meanwhile: that rebuild shows the list
                     String keep = table.getSelectedRow() >= 0 && table.getSelectedRow() < rows.size() ? key(rows.get(table.getSelectedRow()).item()) : null;
                     rows.clear();
                     rows.addAll(fresh);

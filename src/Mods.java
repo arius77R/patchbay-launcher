@@ -631,6 +631,10 @@ final class Mods {
         /** IDs of the mods marked with a star. */
         private final Set<String> favourites = SidePanel.favourites("favouriteMods");
         private final SidePanel side = new SidePanel("modsSide", key -> refilter());
+        /** In Browse: the authors instead of the categories. */
+        private final SidePanel authors = new SidePanel("modsAuthors", PatchbayLauncher.t("AUTORZY", "AUTHORS"), key -> refilter());
+        /** My gear (false): only the installed mods, by category. Browse (true): every mod, by author, grouped by category. */
+        private boolean browse;
         /** Show: 0 all, 1 works on my Bitwig, 2 installed, 3 updates, 4 not available, 5 gone from their repository. */
         private final JComboBox<String> showBox = new JComboBox<>();
         /** Sort: 0 by status (updates, installed, new), 1 by category then name, 2 newest version first. */
@@ -705,14 +709,27 @@ final class Mods {
                         case 0 -> "update|" + PatchbayLauncher.t("aktualizacja", "update");
                         case 1 -> switchedOn.contains(row.id()) ? "installed|" + PatchbayLauncher.t("włączony", "on")
                             : "off|" + PatchbayLauncher.t("wyłączony", "off");
-                        default -> "new|" + PatchbayLauncher.t("nowy", "new");
+                        default -> browse ? "new|" + PatchbayLauncher.t("pobierz", "get") : "new|" + PatchbayLauncher.t("nowy", "new");
                     };
                 };
             }
         };
         /** IDs of the mods ticked in Patchbay's window, read again with the mods on disk. */
         private final Set<String> switchedOn = new HashSet<>();
-        private final JTable table = new JTable(model);
+        /** In Browse a line over the first mod of each category, so the categories read as groups. */
+        private final JTable table = new JTable(model) {
+            @Override protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                if (!browse) return;
+                Rectangle clip = g.getClipBounds();
+                g.setColor(Theme.MUTED);
+                for (int r = Math.max(1, rowAtPoint(new Point(0, clip.y))); r < rows.size() && r < getRowCount(); r++) {
+                    Rectangle cell = getCellRect(r, 0, true);
+                    if (cell.y > clip.y + clip.height) break;
+                    if (!Categories.of(nameOf(rows.get(r))).equals(Categories.of(nameOf(rows.get(r - 1))))) g.fillRect(0, cell.y, getWidth(), 1);
+                }
+            }
+        };
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton installButton = Theme.button(" ", "primary");
@@ -848,7 +865,7 @@ final class Mods {
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
             });
             JPanel tools = Theme.toolbar(8, showBox, authorBox, sortBox, searchField);
-            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
+            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(Theme.framed(table), side, authors), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
                 status, Theme.row(8, switchButton, removeButton), Theme.row(8, updateAllButton, installButton), Theme.row(8, onOff.keys(), leds));
             add(Theme.listPage(PatchbayLauncher.t("Mody", "Mods"), subtitle, updateBar, body, null, null), BorderLayout.CENTER);
 
@@ -863,6 +880,16 @@ final class Mods {
             refreshButton.addActionListener(e -> reload());
             showSelected();
             refreshButtons();
+        }
+
+        /** My gear (false) or Browse (true); see browse. */
+        void browseMode(boolean on) {
+            if (on == browse) return;
+            browse = on;
+            (on ? authors : side).bringForward();
+            Theme.showTool(authorBox, !on);
+            Theme.showTool(sortBox, !on);
+            refilter();
         }
 
         private Path modsDir() {
@@ -1311,7 +1338,8 @@ final class Mods {
             authorBox.refill(all.stream().map(this::authorOrOwner).toList());
             for (Row r : all) {
                 if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
-                if (!authorBox.accepts(authorOrOwner(r)) || !onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
+                if (!browse && (r.rank() == 2 || !authorBox.accepts(authorOrOwner(r)))) continue; // My gear: only what is installed
+                if (!onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
                     case SHOW_COMPATIBLE -> !off;
@@ -1325,11 +1353,11 @@ final class Mods {
                 if (pass && matches(searchField.getText(), nameOf(r), r.id(), authorOf(r))) shown.add(r);
             }
             showSide(shown);
-            String part = side.selected();
+            String part = (browse ? authors : side).selected();
             for (Row r : shown)
                 if (part.equals(SidePanel.ALL) || part.equals(SidePanel.FAVOURITES) && favourites.contains(r.id())
-                    || part.equals(SidePanel.categoryKey(Categories.of(nameOf(r))))) rows.add(r);
-            rows.sort(order(sortBox.getSelectedIndex()));
+                    || part.equals(SidePanel.categoryKey(Categories.of(nameOf(r)))) || part.equals(SidePanel.authorKey(authorOrOwner(r)))) rows.add(r);
+            rows.sort(order(browse ? 1 : sortBox.getSelectedIndex()));
             Set<String> canTick = new HashSet<>();
             for (Row r : all) if (tickable(r)) canTick.add(r.id());
             checked.retainAll(canTick); // ticks in other categories stay
@@ -1372,6 +1400,14 @@ final class Mods {
 
         /** The side panel's counts for the rows the Show filter and Search let through. */
         private void showSide(List<Row> shown) {
+            if (browse) {
+                Map<String, Integer> made = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+                for (Row r : shown) made.merge(authorOrOwner(r), 1, Integer::sum);
+                List<SidePanel.Entry> people = new ArrayList<>();
+                for (Map.Entry<String, Integer> e : made.entrySet()) people.add(SidePanel.author(e.getKey(), e.getValue()));
+                authors.show(SidePanel.allAuthors(shown.size()), people);
+                return;
+            }
             Map<String, Integer> count = new HashMap<>();
             for (Row r : shown) count.merge(Categories.of(nameOf(r)), 1, Integer::sum);
             List<SidePanel.Entry> parts = new ArrayList<>();

@@ -395,7 +395,7 @@ public final class PatchbayLauncher {
     private boolean busy;
 
     private void modUpdatesFound(int updates) {
-        JButton b = nav.get("mods");
+        JButton b = nav.get("gear");
         if (b == null) return;
         b.putClientProperty("badge", updates);
         b.getAccessibleContext().setAccessibleDescription(updates > 0 ? t("Aktualizacje: ", "Updates: ") + updates : null);
@@ -421,9 +421,55 @@ public final class PatchbayLauncher {
         themesPanel.sourcesChanged();
     }
 
+    /** My gear and Browse share one page: Mods, Devices or Themes under a row of keys, the same lists in two modes. */
+    private final CardLayout kinds = new CardLayout();
+    private final JPanel kindCards = new JPanel(kinds);
+    private final Map<String, JButton> kindKeys = new LinkedHashMap<>();
+
+    /** The page My gear and Browse share: the row of Mods / Devices / Themes keys over the chosen list. */
+    private JPanel libraryPage() {
+        JPanel strip = Theme.tabStrip(t("Rodzaj", "Kind"));
+        String[][] items = { { "mods", t("Mody", "Mods") }, { "devices", t("Urządzenia", "Devices") }, { "themes", t("Motywy", "Themes") } };
+        for (String[] it : items) {
+            JButton b = Theme.button(it[1], "nav");
+            b.addActionListener(e -> showKind(it[0]));
+            kindKeys.put(it[0], b);
+            strip.add(b);
+        }
+        kindCards.setOpaque(false);
+        kindCards.add(modsPanel, "mods");
+        kindCards.add(devicesPanel, "devices");
+        kindCards.add(themesPanel, "themes");
+        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        head.setOpaque(false);
+        head.setBorder(new javax.swing.border.EmptyBorder(14, 18, 0, 18));
+        head.add(strip);
+        JPanel page = new JPanel(new BorderLayout());
+        page.setOpaque(false);
+        page.add(head, BorderLayout.NORTH);
+        page.add(kindCards, BorderLayout.CENTER);
+        return page;
+    }
+
+    /** Shows Mods, Devices or Themes on the My gear / Browse page; each of the two tabs remembers its own. */
+    private void showKind(String kind) {
+        kinds.show(kindCards, kind);
+        for (Map.Entry<String, JButton> e : kindKeys.entrySet()) {
+            e.getValue().putClientProperty("current", e.getKey().equals(kind));
+            e.getValue().repaint();
+        }
+        if (shownTab.equals("gear") || shownTab.equals("browse")) I18n.remember(shownTab + "Kind", kind);
+        if (kind.equals("devices")) devicesPanel.shown();
+        if (kind.equals("themes")) themesPanel.shown();
+    }
+
     private void select(String key) {
+        String kind = null;
+        if (key.contains(":")) { kind = key.substring(key.indexOf(':') + 1); key = key.substring(0, key.indexOf(':')); } // e.g. browse:devices
+        if (key.equals("mods") || key.equals("devices") || key.equals("themes")) { kind = key; key = "gear"; } // the tabs before My gear and Browse
         shownTab = key;
-        cards.show(content, key);
+        boolean library = key.equals("gear") || key.equals("browse");
+        cards.show(content, library ? "library" : key);
         for (Map.Entry<String, JButton> e : nav.entrySet()) {
             e.getValue().putClientProperty("current", e.getKey().equals(key));
             e.getValue().repaint();
@@ -433,8 +479,14 @@ public final class PatchbayLauncher {
         guideButton.repaint();
         settingsButton.repaint();
         if (key.equals("patchbay")) refreshButtons(); // Restore Patchbay's mods shows when one was uninstalled in Mods
-        if (key.equals("devices")) devicesPanel.shown();
-        if (key.equals("themes")) themesPanel.shown();
+        if (library) {
+            boolean browse = key.equals("browse");
+            modsPanel.browseMode(browse);
+            devicesPanel.browseMode(browse);
+            themesPanel.browseMode(browse);
+            if (kind == null) kind = String.valueOf(I18n.setting(key + "Kind"));
+            showKind(kindKeys.containsKey(kind) ? kind : "mods");
+        }
         if (key.equals("sources")) sourcesPanel.shown();
     }
 
@@ -520,7 +572,7 @@ public final class PatchbayLauncher {
         bar.add(brand, BorderLayout.WEST);
 
         JPanel tabs = Theme.tabStrip(t("Sekcje", "Sections"));
-        String[][] items = { { "patchbay", "Patchbay" }, { "mods", t("Mody", "Mods") }, { "devices", t("Urządzenia", "Devices") }, { "themes", t("Motywy", "Themes") }, { "sources", t("Źródła", "Sources") } };
+        String[][] items = { { "patchbay", "Patchbay" }, { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Źródła", "Sources") } };
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> select(it[0]));
@@ -1107,9 +1159,7 @@ public final class PatchbayLauncher {
 
         content.setBackground(Theme.WELL);
         content.add(patchbayPage(), "patchbay");
-        content.add(modsPanel, "mods");
-        content.add(devicesPanel, "devices");
-        content.add(themesPanel, "themes");
+        content.add(libraryPage(), "library");
         content.add(sourcesPanel, "sources");
         content.add(settingsPage(), "settings");
         content.add(Guide.page(), "guide");
@@ -1155,8 +1205,9 @@ public final class PatchbayLauncher {
             @Override public void componentResized(java.awt.event.ComponentEvent e) { note(); }
         });
         refreshLocal();
-        String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "mods");
-        select(nav.containsKey(tab) ? tab : "patchbay");
+        String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "gear");
+        String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
+        select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes").contains(tabKey) ? tab : "patchbay");
         frame.setVisible(true);
         // the first tab would take the keyboard focus and look selected; the page takes it instead
         content.setFocusable(true);

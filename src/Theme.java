@@ -1085,6 +1085,16 @@ public final class Theme {
         return p;
     }
 
+    /** Shows or hides a part of a toolbar together with the gap before it. */
+    static void showTool(JComponent part, boolean shown) {
+        part.setVisible(shown);
+        Container bar = part.getParent();
+        if (bar == null) return;
+        int i = java.util.Arrays.asList(bar.getComponents()).indexOf(part);
+        if (i > 0 && bar.getComponent(i - 1) instanceof Box.Filler gap) gap.setVisible(shown);
+        bar.revalidate();
+    }
+
     static JPanel row(int gap, Component... parts) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         p.setOpaque(false);
