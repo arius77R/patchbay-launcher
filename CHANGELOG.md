@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.10
+
+- **My gear and Browse:** the top bar is now Patchbay, My gear, Browse and Sources. **My gear** lists what you have installed (mods, devices, themes): switch on and off, update, uninstall. **Browse** lists everything your sources offer, with "+ get" on what you don't have yet. Each has Mods, Devices and Themes under it and remembers which you had open.
+- **Back to a flat look in dark mode:** graphite with thin lines and one orange accent, instead of the rack look from 0.9.8. A switched-on mod has an orange dot in the list, a switched-off one an empty ring. Thanks to Fatyzzz, Polarity and Tekm for the feedback.
+- **Tools line up with the list:** Show stands over the categories; Author, Sort and Search start at the list's edge, and so do ON and OFF under it. In Devices the Bitwig build is over the details, next to Refresh.
+- **Progress as a thin line** under the connection lamp and ON / OFF, in place of the small squares. Its place is kept, so nothing moves when it shows.
+- **Mod details:** a picture at the top, the mod's guide, its page (Mod page, next to Release page) and up to three links from the author (video, Discord, documentation). Devices show the author's links too.
+- **Languages** in Settings in the order English, Deutsch, Français, Polski.
+- **Fix:** a mod's picture no longer disappears after you change the language.
+
 ## 0.9.9
 
 - **Author filter shows the real author:** in Mods, the author comes from the mod itself (the `author` field of its `mod.json`); in Devices, from the device file (its maker, read from the first kilobyte, which doesn't count against GitHub's limit, and remembered). The GitHub account of the source is used only when the mod or device doesn't name an author. Details and Search use the same author.

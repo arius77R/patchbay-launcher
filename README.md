@@ -8,7 +8,7 @@ A small desktop app for macOS, Windows and Linux that installs, updates and star
 >
 > **Beta.** Patchbay itself is not at 1.0 yet and some of what the launcher relies on (release file names, the mods folder layout) may still change. The launcher will follow those changes.
 
-<p align="center"><img src="docs/screenshots/mods.png" width="820" alt="The Mods section: catalogue with checkboxes, status and details"></p>
+<p align="center"><img src="docs/screenshots/mods.png" width="820" alt="Browse, Mods: categories, catalogue with checkboxes, status and details"></p>
 
 ## Download
 
@@ -37,14 +37,15 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 ## What it does
 
 - **Patchbay:** lists Patchbay releases, downloads and unpacks the one for your system, carries your mods and themes over to the new version, keeps the previous version, and starts Patchbay. It notifies you when a new version is out. **Restore Patchbay's mods** puts back the frameworks that came with Patchbay if one was uninstalled.
-- **Mods:** a catalogue from the mod repositories with checkboxes, "Tick all", "Update all" and details. Filter by Show, Author and Search; the **ON** and **OFF** keys under the list show only the switched-on or only the switched-off mods. It checks each mod against your Bitwig the way Patchbay does (with the map packs in the installed Patchbay), shows which mods won't run on your Bitwig and why, and lets you show only the ones that work. Mods are installed the same way as Patchbay's own **Add Mod…**, with a SHA-256 check and their required mods.
+- **My gear and Browse:** My gear lists what you have installed (mods, devices, themes) to switch on and off, update and uninstall; Browse lists everything your sources offer, with "+ get" on what you don't have yet. Both have the categories at the left and Show, Author, Sort and Search over the list.
+- **Mods:** a catalogue from the mod repositories with checkboxes, "Tick all", "Update all" and details. Filter by Show, Author and Search; the **ON** and **OFF** keys under the list show only the switched-on or only the switched-off mods. It checks each mod against your Bitwig the way Patchbay does (with the map packs in the installed Patchbay), shows which mods won't run on your Bitwig and why, and lets you show only the ones that work. Mods are installed the same way as Patchbay's own **Add Mod…**, with a SHA-256 check and their required mods. The details show the mod's picture, its guide and the author's links.
 - **Devices:** `.bwdevice`, `.bwmodulator` and `.bwmodule` files, picked for your Bitwig version, checked against GitHub and added to Patchbay's Device Folders. The same Show, Author, Search, ON and OFF as in Mods.
 - **Themes:** `.bte` colour themes for Patchbay's **Framework: Themes**, with a preview, installed into the active Patchbay's `components/` folder. "Use this theme" picks it in Patchbay's settings (Patchbay must be closed); restart Bitwig from Patchbay to see it.
 - **Sources:** built-in and your own GitHub repositories for Patchbay, mods, devices and themes; switch them on and off, add, edit, remove. **Source list** finds repositories by topic (`patchbay-mod`, `patchbay-devices`, `patchbay-themes`), **Recommended** shows the list in [arius77R/bitwig-mods-list](https://github.com/arius77R/bitwig-mods-list).
 - **Updates itself:** shows when a new Patchbay Launcher release is out and installs it with one click (from 0.9.3 on).
 - **Connection lamp and progress:** a lamp on the bottom bar shows whether GitHub answers, is offline or holds requests back (with the time they come back); a thin line under it shows loading and how far an install got.
-- **Look:** a dark look like a rack unit and a light one (sun and moon on the bottom bar).
-- **Languages:** English, Polski, Deutsch, Français. Other system languages use English.
+- **Look:** a dark graphite look with one orange accent, and a light one (sun and moon on the bottom bar).
+- **Languages:** English, Deutsch, Français, Polski. Other system languages use English.
 - **Guide:** a Guide button on the bottom bar opens the guide in the app, offline. Read it here too: [Guide](docs/GUIDE.md).
 
 | Patchbay | Devices |
