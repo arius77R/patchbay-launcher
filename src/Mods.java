@@ -1040,6 +1040,16 @@ final class Mods {
             f.setAlignmentX(LEFT_ALIGNMENT);
             f.setMaximumSize(new Dimension(Integer.MAX_VALUE, f.getPreferredSize().height));
             col.add(f);
+            if (row.available() != null && !Sources.modLinksRead(row.available().repo(), row.id())) {
+                String repo = row.available().repo(), id = row.id();
+                new Thread(() -> { // the mod's links.json, then these details again if it is still the one shown
+                    if (Sources.modLinks(repo, id).isEmpty()) return;
+                    SwingUtilities.invokeLater(() -> {
+                        int at = table.getSelectedRow();
+                        if (at >= 0 && at < rows.size() && rows.get(at).id().equals(id)) showSelected();
+                    });
+                }, "mod-links").start();
+            }
             if (row.available() != null) {
                 JComponent links = Theme.links(Sources.links(row.available().repo(), "mod", row.id()));
                 if (links != null) {

@@ -231,9 +231,9 @@ final class Sources {
     private static final Map<String, Map<String, List<Link>>> LINKS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * Reads a repository's links.json (at its top, PUBLISHING): "all" for everything from it, "mods" by mod id
-     * and "devices" by file name, each a list of { "label", "url" }. Only https addresses with a label count.
-     * Kept until the next read; nothing when there is no such file or it can't be had.
+     * Reads a repository's links.json at its top (PUBLISHING): "all" for everything from it and "devices" by
+     * file name, each a list of { "label", "url" }. A mod's own links are in its folder (modLinks). Only https
+     * addresses with a label count. Kept until the next read; nothing when there is no such file or it can't be had.
      */
     static void readLinks(String repo) {
         Map<String, List<Link>> out = new HashMap<>();
@@ -249,15 +249,15 @@ final class Sources {
             if (json != null) {
                 Map<String, Object> top = Mods.Json.object(Mods.Json.parse(json));
                 out.put("all", linkList(top.get("all")));
-                for (String group : new String[] { "mods", "devices" })
-                    if (top.get(group) instanceof Map<?, ?> byName)
-                        for (Map.Entry<?, ?> e : byName.entrySet())
-                            out.put((group.equals("mods") ? "mod:" : "device:") + String.valueOf(e.getKey()).strip(), linkList(e.getValue()));
+                if (top.get("devices") instanceof Map<?, ?> byName)
+                    for (Map.Entry<?, ?> e : byName.entrySet()) out.put("device:" + String.valueOf(e.getKey()).strip(), linkList(e.getValue()));
             }
         } catch (IOException | RuntimeException none) {
             // no links.json (404) or not readable: no links
         }
-        LINKS.put(repo.toLowerCase(Locale.ROOT), out);
+        Map<String, List<Link>> kept = LINKS.computeIfAbsent(repo.toLowerCase(Locale.ROOT), k -> new java.util.concurrent.ConcurrentHashMap<>());
+        kept.keySet().removeIf(k -> !k.startsWith("mod:")); // a mod's own links stay; the top file's are replaced
+        kept.putAll(out);
     }
 
     private static List<Link> linkList(Object o) {
@@ -272,6 +272,39 @@ final class Sources {
             out.add(new Link(label.length() > 40 ? label.substring(0, 40) : label, url.strip()));
         }
         return out;
+    }
+
+    /**
+     * A mod's own links: links.json in its folder, next to its mod.json ({ "links": [ { "label", "url" } ] }).
+     * Read once per run; empty when there is none or it can't be had.
+     */
+    static List<Link> modLinks(String repo, String id) {
+        String key = repo.toLowerCase(Locale.ROOT);
+        Map<String, List<Link>> all = LINKS.computeIfAbsent(key, k -> new java.util.concurrent.ConcurrentHashMap<>());
+        List<Link> have = all.get("mod:" + id);
+        if (have != null) return have;
+        List<Link> got = List.of();
+        try {
+            String f = System.getProperty("launcher.fixtures"); // offline test
+            String json = null;
+            if (f != null) {
+                Path fx = Path.of(f).resolve(repo.replace('/', '_') + "." + id + ".links.json");
+                if (Files.isRegularFile(fx)) json = Files.readString(fx);
+            } else {
+                json = PatchbayLauncher.httpText("https://raw.githubusercontent.com/" + repo + "/HEAD/" + id + "/links.json");
+            }
+            if (json != null) got = linkList(Mods.Json.object(Mods.Json.parse(json)).get("links"));
+        } catch (IOException | RuntimeException none) {
+            // no links.json in the mod's folder (404) or not readable: no links
+        }
+        all.put("mod:" + id, got);
+        return got;
+    }
+
+    /** Whether a mod's own links have been read. */
+    static boolean modLinksRead(String repo, String id) {
+        Map<String, List<Link>> all = LINKS.get(repo.toLowerCase(Locale.ROOT));
+        return all != null && all.containsKey("mod:" + id);
     }
 
     /** The links for one mod ("mod", its id) or device ("device", its file name): its own first, then the repository's; at most MOST_LINKS. */
