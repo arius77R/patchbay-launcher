@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.9
+
+- **Author filter shows the real author:** in Mods, the author comes from the mod itself (the `author` field of its `mod.json`); in Devices, from the device file (its maker, read from the first kilobyte, which doesn't count against GitHub's limit, and remembered). The GitHub account of the source is used only when the mod or device doesn't name an author. Details and Search use the same author.
+
 ## 0.9.8
 
 - **New look in dark mode:** the launcher looks like a rack unit — a brushed black faceplate, aluminium ears with screws, keys with capital lettering and status lamps. Category colours stay. Light mode is unchanged.
