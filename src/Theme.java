@@ -49,9 +49,9 @@ public final class Theme {
             WELL = new Color(0x161616); LINE = new Color(0x3A3A3A); HAIR = new Color(0x2A2A2A);
             TEXT = new Color(0xEDEDED); STRONG = Color.WHITE; SOFT = new Color(0xCFCFCF); MUTED = new Color(0x909090); DIM = new Color(0x5C5C5C);
             FAULT = new Color(0xFF4A3D); FAULT_TEXT = new Color(0xFF7A70); DANGER_HOVER = new Color(0x2A1614); DISABLED = new Color(0x1C1C1C);
-            ACCENT = new Color(0xD7FF3A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x252A14); ACCENT_SOFT = new Color(0xE6FF85);
-            START = new Color(0xD7FF3A); START_INK = new Color(0x161616);
-            BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xD7FF3A);
+            ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x2E2017); ACCENT_SOFT = new Color(0xFFA36B);
+            START = new Color(0xFF6A1A); START_INK = new Color(0x161616);
+            BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xFF6A1A);
             CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
         } else {
             TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
@@ -291,8 +291,8 @@ public final class Theme {
         }
 
         /**
-         * Dark: a flat graphite control with a hairline and small corners; the chosen tab is lifted with a lime line
-         * under it, the main action (Install) is outlined in lime and Start is filled with it.
+         * Dark: a flat graphite control with a hairline and small corners; the chosen tab is lifted with a orange line
+         * under it, the main action (Install) is outlined in orange and Start is filled with it.
          */
         private static void paintFlat(Graphics g, AbstractButton b, String k, boolean on) {
             ButtonModel m = b.getModel();
@@ -331,7 +331,7 @@ public final class Theme {
         @Override protected void paintText(Graphics g, AbstractButton b, Rectangle r, String text) {
             String k = kind(b);
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (!light && b.isEnabled() && k.equals("primary")) { // outlined in lime, lime words
+            if (!light && b.isEnabled() && k.equals("primary")) { // outlined in orange, orange words
                 Graphics2D g2 = (Graphics2D) g;
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setColor(ACCENT);
@@ -1669,7 +1669,7 @@ public final class Theme {
         }
     }
 
-    /** Dark: a flat lime dot for on, a ring for off, a dashed ring for no source. False for the others, which keep their marks. */
+    /** Dark: a flat orange dot for on, a ring for off, a dashed ring for no source. False for the others, which keep their marks. */
     private static boolean paintDot(Graphics2D g2, String kind, int x, int cy) {
         int d = 8, lx = x + 1, ly = cy - d / 2;
         switch (kind) {
