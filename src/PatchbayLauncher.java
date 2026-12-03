@@ -556,54 +556,33 @@ public final class PatchbayLauncher {
         bar.setBackground(Theme.TITLE);
         bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR), new EmptyBorder(11, 18, 11, 18)));
 
-        JLabel name = Theme.label("Patchbay Launcher", Theme.bold(14f), Theme.TEXT);
-        JLabel version = Theme.label(VERSION, Theme.mono(11f), Theme.MUTED);
-        JPanel brand = new JPanel(new GridBagLayout());
-        brand.setOpaque(false);
-        GridBagConstraints g = new GridBagConstraints();
-        g.gridheight = 2;
-        g.insets = new Insets(0, 0, 0, 10);
-        brand.add(appIcon(36), g);
-        g.gridheight = 1;
-        g.gridx = 1;
-        g.anchor = GridBagConstraints.WEST;
-        g.insets = new Insets(0, 0, 0, 0);
-        brand.add(name, g);
-        g.gridy = 1;
-        g.insets = new Insets(1, 0, 0, 0);
-        brand.add(Theme.row(8, version, launcherLink), g);
-        brand.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        brand.setToolTipText(t("Wersja, co nowego i informacje o systemie", "Version, what's new and system information"));
-        brand.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent e) { showLauncherPage(); }
-            @Override public void mouseEntered(java.awt.event.MouseEvent e) { name.setForeground(Theme.ACCENT); }
-            @Override public void mouseExited(java.awt.event.MouseEvent e) { name.setForeground(Theme.TEXT); }
-        });
-        bar.add(brand, BorderLayout.WEST);
-
+        // left: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
         JPanel tabs = Theme.tabStrip(t("Sekcje", "Sections"));
-        String[][] items = { { "patchbay", "Patchbay" }, { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Źródła", "Sources") } };
+        String[][] items = { { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Źródła", "Sources") } };
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> select(it[0]));
             nav.put(it[0], b);
             tabs.add(b);
         }
-        JPanel middle = new JPanel(new GridBagLayout());
-        middle.setOpaque(false);
-        middle.add(tabs);
-        bar.add(middle, BorderLayout.CENTER);
+        JPanel left = new JPanel(new GridBagLayout());
+        left.setOpaque(false);
+        left.add(tabs);
+        bar.add(left, BorderLayout.WEST);
+        JPanel patchbayTab = Theme.tabStrip("Patchbay");
+        JButton patchbay = Theme.button("Patchbay", "nav");
+        patchbay.addActionListener(e -> select("patchbay"));
+        nav.put("patchbay", patchbay);
+        patchbayTab.add(patchbay);
 
         activeLabel.setToolTipText(t("Aktywny Patchbay", "Active Patchbay"));
-        bar.add(Theme.row(12, activeLabel, startButton), BorderLayout.EAST);
+        bar.add(Theme.row(12, patchbayTab, activeLabel, startButton), BorderLayout.EAST);
         ((JPanel) bar.getComponent(bar.getComponentCount() - 1)).setLayout(new GridBagLayout());
         // narrow windows (and longer words in German or French) drop the extras first
         bar.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) {
                 int w = bar.getWidth();
-                activeLabel.setVisible(w >= 1120);
-                name.setVisible(w >= 1040);
-                version.setVisible(w >= 1040);
+                activeLabel.setVisible(w >= 1000);
             }
         });
         return bar;
@@ -633,6 +612,7 @@ public final class PatchbayLauncher {
         settingsButton.setIconTextGap(6);
         settingsButton.addActionListener(e -> select("settings"));
         left.add(settingsButton);
+        left.add(aboutLauncher());
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
         guideButton.putClientProperty("small", true);
@@ -647,6 +627,25 @@ public final class PatchbayLauncher {
         bar.add(left, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
         return bar;
+    }
+
+    /** On the bottom bar: "Patchbay Launcher 0.9.11" (a click shows the version, what's new and the system) and, when there is one, the new version to install. */
+    private JComponent aboutLauncher() {
+        JLabel version = Theme.label("Patchbay Launcher " + VERSION, Theme.mono(11f), Theme.MUTED);
+        version.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        version.setToolTipText(t("Wersja, co nowego i informacje o systemie", "Version, what's new and system information"));
+        version.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { showLauncherPage(); }
+            @Override public void mouseEntered(java.awt.event.MouseEvent e) { version.setForeground(Theme.ACCENT); }
+            @Override public void mouseExited(java.awt.event.MouseEvent e) { version.setForeground(Theme.MUTED); }
+        });
+        JPanel about = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        about.setOpaque(false);
+        about.setBorder(new EmptyBorder(0, 6, 0, 0));
+        about.add(version);
+        about.add(launcherLink);
+        about.setLayout(new GridBagLayout()); // centred on the bar's height, like the buttons beside it
+        return about;
     }
 
     /** The tab on screen, so a rebuilt window opens on the same one. */
