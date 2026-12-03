@@ -65,6 +65,13 @@ public final class Theme {
         }
     }
 
+    /** The counts of a list (Bitwig, compatible, installed, updates): small, right-aligned, beside the tabs over the list. */
+    static JLabel counts(JLabel stats) {
+        stats.setFont(mono(12f));
+        stats.setHorizontalAlignment(SwingConstants.RIGHT);
+        return stats;
+    }
+
     /** A colour for HTML in labels. */
     static String hex(Color c) { return String.format("#%06X", c.getRGB() & 0xFFFFFF); }
 
@@ -1037,22 +1044,14 @@ public final class Theme {
      * with a status line on the left and actions on the right. Any part may be null.
      */
     /**
-     * A section with a list, the same on every such tab: the counts at the right of the first line (no title: the tab names it),
-     * an optional strip under it, the list beside its details (see split with tools), and the foot.
+     * A section with a list, the same on every such tab: an optional strip, the list beside its details (see split
+     * with tools), and the foot. No title line: the tabs above name the page, and the counts (stats) are shown beside them.
      */
     static JPanel listPage(String title, JLabel stats, JComponent strip, JComponent body, JComponent footLeft, JComponent footRight) {
-        stats.setFont(mono(12f));
-        stats.setHorizontalAlignment(SwingConstants.RIGHT);
-        JPanel titleLine = new JPanel(new BorderLayout(16, 0));
-        titleLine.setOpaque(false);
-        titleLine.add(stats, BorderLayout.CENTER); // no title: the Mods / Devices / Themes tab above already names the page
-        JPanel top = new JPanel(new BorderLayout(0, 10));
-        top.setOpaque(false);
-        top.add(titleLine, BorderLayout.NORTH);
-        if (strip != null) top.add(strip, BorderLayout.SOUTH);
+        counts(stats);
         JPanel all = new JPanel(new BorderLayout(0, 10));
         all.setOpaque(false);
-        all.add(top, BorderLayout.NORTH);
+        if (strip != null) all.add(strip, BorderLayout.NORTH); // no title line: the counts stand beside the Mods / Devices / Themes tabs
         all.add(body, BorderLayout.CENTER);
         JPanel p = page(title, null, null, all, footLeft, footRight);
         // page() adds its own title line: this layout has only the counts in its first row

@@ -474,6 +474,9 @@ final class Devices {
         private final Theme.OnOff onOff = new Theme.OnOff("devicesOnOff", () -> { if (this.loaded) rebuild(); });
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Szukaj", "Search"));
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
+
+        /** The counts over the list (Bitwig, compatible, installed, updates), shown beside the tabs above the page. */
+        JLabel counts() { return subtitle; }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton installButton = Theme.button(" ", "primary");

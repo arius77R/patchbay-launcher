@@ -425,6 +425,8 @@ public final class PatchbayLauncher {
     private final CardLayout kinds = new CardLayout();
     private final JPanel kindCards = new JPanel(kinds);
     private final Map<String, JButton> kindKeys = new LinkedHashMap<>();
+    /** Beside the Mods / Devices / Themes keys: the counts of the list shown. */
+    private final JPanel counts = new JPanel(new BorderLayout());
 
     /** The page My gear and Browse share: the row of Mods / Devices / Themes keys over the chosen list. */
     private JPanel libraryPage() {
@@ -442,10 +444,12 @@ public final class PatchbayLauncher {
         kindCards.add(modsPanel, "mods");
         kindCards.add(devicesPanel, "devices");
         kindCards.add(themesPanel, "themes");
-        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel head = new JPanel(new BorderLayout(16, 0));
         head.setOpaque(false);
         head.setBorder(new javax.swing.border.EmptyBorder(14, 18, 0, 18));
-        head.add(strip);
+        head.add(strip, BorderLayout.WEST);
+        counts.setOpaque(false);
+        head.add(counts, BorderLayout.CENTER);
         JPanel page = new JPanel(new BorderLayout());
         page.setOpaque(false);
         page.add(head, BorderLayout.NORTH);
@@ -456,6 +460,10 @@ public final class PatchbayLauncher {
     /** Shows Mods, Devices or Themes on the My gear / Browse page; each of the two tabs remembers its own. */
     private void showKind(String kind) {
         kinds.show(kindCards, kind);
+        counts.removeAll();
+        counts.add(Theme.counts(kind.equals("devices") ? devicesPanel.counts() : kind.equals("themes") ? themesPanel.counts() : modsPanel.counts()), BorderLayout.CENTER);
+        counts.revalidate();
+        counts.repaint();
         for (Map.Entry<String, JButton> e : kindKeys.entrySet()) {
             e.getValue().putClientProperty("current", e.getKey().equals(kind));
             e.getValue().repaint();

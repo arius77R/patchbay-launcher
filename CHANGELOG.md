@@ -5,6 +5,7 @@
 - **Browse shows everything again:** in 0.9.10, ON / OFF and the Show choice kept from 0.9.9 also filtered Browse, so only installed mods were listed there. Now ON and OFF are in My gear only, and My gear and Browse each keep their own Show choice. Thanks to Alban1806 and Funkboy Pablo for the reports.
 - **My gear links to Browse:** "More to get in Browse →" next to ON and OFF.
 - **Windows: dark title bar:** the window's title bar and frame follow the launcher's colours instead of staying white (dark on Windows 10, the exact colours on Windows 11). Thanks to Zacchino for the report.
+- **More room for the list:** no page title over Mods, Devices and Themes (the tabs name the page); the counts stand beside the tabs.
 
 ## 0.9.10
 

@@ -729,6 +729,9 @@ final class Mods {
             }
         };
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
+
+        /** The counts over the list (Bitwig, compatible, installed, updates), shown beside the tabs above the page. */
+        JLabel counts() { return subtitle; }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton installButton = Theme.button(" ", "primary");
         private final JButton switchButton = Theme.button(PatchbayLauncher.t("Wyłącz", "Switch off"), "secondary");
