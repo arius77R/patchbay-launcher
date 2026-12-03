@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.11
+
+- **Browse shows everything again:** in 0.9.10, ON / OFF and the Show choice kept from 0.9.9 also filtered Browse, so only installed mods were listed there. Now ON and OFF are in My gear only, and My gear and Browse each keep their own Show choice. Thanks to Alban1806 and Funkboy Pablo for the reports.
+- **My gear links to Browse:** "More to get in Browse →" next to ON and OFF.
+- **Windows: dark title bar:** the window's title bar and frame follow the launcher's colours instead of staying white (dark on Windows 10, the exact colours on Windows 11). Thanks to Zacchino for the report.
+
 ## 0.9.10
 
 - **My gear and Browse:** the top bar is now Patchbay, My gear, Browse and Sources. **My gear** lists what you have installed (mods, devices, themes): switch on and off, update, uninstall. **Browse** lists everything your sources offer, with "+ get" on what you don't have yet. Each has Mods, Devices and Themes under it and remembers which you had open.
