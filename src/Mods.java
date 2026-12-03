@@ -886,10 +886,11 @@ final class Mods {
             if (on == browse) return;
             browse = on;
             onOff.browse(on);
+            boolean was = filling;
             filling = true; // each tab keeps its own Show, so Installed chosen in My gear doesn't empty Browse
             try { showChoice(Integer.parseInt(String.valueOf(I18n.setting(showKey())))); } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); }
             if (showBox.getSelectedIndex() < 0) showChoice(SHOW_COMPATIBLE);
-            filling = false;
+            filling = was;
             refilter();
         }
 
