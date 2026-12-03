@@ -1074,7 +1074,7 @@ public final class Theme {
         // page() adds its own title line: this layout has only the counts in its first row
         p.remove(((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.NORTH));
         ((JComponent) ((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.CENTER)).setBorder(
-            new EmptyBorder(16, 18, footLeft == null && footRight == null ? 18 : 0, 18));
+            new EmptyBorder(16, 18, footLeft == null && footRight == null ? 10 : 0, 18));
         return p;
     }
 
@@ -1105,8 +1105,7 @@ public final class Theme {
      * The list beside its details with a row of controls over each and a row under each, so the controls follow
      * the divider: over the list, tools at its left and atListEdge (Tick all) at its right edge; over the details,
      * atEdge (Refresh) at the window's edge. Under the list, underLeft (the connection key, ON / OFF) at its left with the
-     * progress bar under it (its place kept while nothing runs, so the row doesn't jump),
-     * the status beside them and listActions ending at the list's right edge; under the details, detailsActions
+     * progress bar beside it while something runs, the status after them and listActions ending at the list's right edge; under the details, detailsActions
      * ending at the window's edge.
      */
     static JSplitPane split(JComponent tools, JComponent atListEdge, JComponent list, JComponent besideRefresh, JComponent atEdge, JComponent details,
@@ -1148,7 +1147,7 @@ public final class Theme {
         if (listActions != null) underList.add(atTop(listActions, underLeft), BorderLayout.EAST);
         underDetails.setOpaque(false);
         if (detailsActions != null) underDetails.add(atTop(detailsActions, underLeft), BorderLayout.EAST);
-        underList.add(under(underLeft, progress), BorderLayout.WEST);
+        underList.add(beside(underLeft, progress), BorderLayout.WEST);
         int low = Math.max(underList.getPreferredSize().height, underDetails.getPreferredSize().height);
         underList.setPreferredSize(new Dimension(underList.getPreferredSize().width, low));
         underDetails.setPreferredSize(new Dimension(underDetails.getPreferredSize().width, low));
@@ -1157,7 +1156,7 @@ public final class Theme {
         return split(left, right);
     }
 
-    /** A part of the row under a list or its details, in line with the keys at the left (the progress bar under them makes the row taller). */
+    /** A part of the row under a list or its details, in line with the keys at the left. */
     private static JComponent atTop(JComponent part, JComponent keys) {
         JPanel line = new JPanel(new GridBagLayout()) {
             @Override public Dimension getPreferredSize() { return new Dimension(super.getPreferredSize().width, keys.getPreferredSize().height); }
@@ -1173,18 +1172,18 @@ public final class Theme {
         return p;
     }
 
-    /** The progress bar under the keys at the left; its place stays while it is hidden, so nothing moves when it shows. */
-    private static JComponent under(JComponent keys, Progress progress) {
-        JPanel holder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)) {
-            @Override public Dimension getPreferredSize() { return new Dimension(progress.widest(), progress.strip()); }
-        };
-        holder.setOpaque(false);
-        holder.add(progress);
-        JPanel column = new JPanel(new BorderLayout(0, 6));
-        column.setOpaque(false);
-        column.add(keys, BorderLayout.NORTH);
-        column.add(holder, BorderLayout.SOUTH);
-        return column;
+    /** The progress bar beside the keys at the left, in the same row; it takes no room while nothing runs. */
+    private static JComponent beside(JComponent keys, Progress progress) {
+        JPanel row = new JPanel(new GridBagLayout());
+        row.setOpaque(false);
+        GridBagConstraints c = new GridBagConstraints();
+        row.add(keys, c);
+        c.insets = new Insets(0, 12, 0, 0);
+        row.add(progress, c);
+        JPanel p = new JPanel(new BorderLayout());
+        p.setOpaque(false);
+        p.add(row, BorderLayout.NORTH);
+        return p;
     }
 
     /**
@@ -1243,7 +1242,7 @@ public final class Theme {
     }
 
     /**
-     * The progress bar under the connection key and ON / OFF, under a list: a thin line in the accent colour.
+     * The progress bar beside the connection key and ON / OFF, under a list: a thin line in the accent colour.
      * Running (no count known) a short piece sweeps along it; with a count it fills as far as it got, with
      * "3 / 8" beside it. Hidden while nothing runs.
      */
@@ -1291,14 +1290,9 @@ public final class Theme {
 
         @Override public Dimension getPreferredSize() {
             String text = label();
-            return new Dimension(LENGTH + (text == null ? 0 : 10 + getFontMetrics(getFont()).stringWidth(text)), strip());
+            return new Dimension(LENGTH + (text == null ? 0 : 10 + getFontMetrics(getFont()).stringWidth(text)), getFontMetrics(getFont()).getHeight());
         }
 
-        /** As tall as a line of its count, so it fits under the keys. */
-        int strip() { return getFontMetrics(getFont()).getHeight(); }
-
-        /** As wide as it gets: the line and the widest count. */
-        int widest() { return LENGTH + 10 + getFontMetrics(getFont()).stringWidth("888 / 888"); }
 
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
