@@ -3,9 +3,18 @@
 ## 0.9.11
 
 - **Browse shows everything again:** in 0.9.10, ON / OFF and the Show choice kept from 0.9.9 also filtered Browse, so only installed mods were listed there. Now ON and OFF are in My gear only, and My gear and Browse each keep their own Show choice. Thanks to Alban1806 and Funkboy Pablo for the reports.
-- **My gear links to Browse:** "More to get in Browse →" next to ON and OFF.
+- **My gear lists what you have, also without GitHub:** while GitHub is offline or at its limit, installed mods, downloaded devices and installed themes are still listed and can be switched on, off or uninstalled.
+- **A new layout from a designer's mockups:** the name first in the lists, counts beside the Mods / Devices / Themes tabs, a small colour square for each category, categories always open, ON and OFF under them, "More to get in Browse →" at the foot of the list. A mod's details start with its versions, Update / Install and Switch off, what's new in its release and whether it runs on your Bitwig; Release page and Mod page sit under the details. A narrow list hides the version columns before the names.
+- **Top and bottom bars:** My gear, Browse and Sources in the middle of the top bar; Patchbay's tab next to its version and Start. The bottom bar has the dark / light switch, icons only (Settings, Guide, Report a problem, Project page, Discord), the GitHub key with a running line while the launcher waits for GitHub, what the launcher is doing, and its own version.
+- **Settings in a window over the launcher:** Look (Modern dark, Modern light, and Classic on Windows), Language, then the rest.
+- **Classic look on Windows:** [Classic Look](https://github.com/asanielofficial/Classic-Look) by asanielofficial, used with his permission: Windows Classic, Luna and Aero, light and dark, with a colour choice. The dark / light switch on the bottom bar flips it too.
+- **Patchbay page:** what's new in the picked Patchbay version in its own frame, which scrolls on its own. After switching to an older Patchbay, the Update key to the newest one is there at once.
+- **What's new** in a mod's own release, in its details.
+- **Sources:** a source's author comes from its mods' and devices' own files.
+- **Keyboard:** Space ticks the selected rows, Cmd / Ctrl+F jumps to Search. The focus ring shows only after keyboard use.
+- **macOS: dark title bar** that follows the launcher's look.
 - **Windows: dark title bar:** the window's title bar and frame follow the launcher's colours instead of staying white (dark on Windows 10, the exact colours on Windows 11). Thanks to Zacchino for the report.
-- **More room for the list:** no page title over Mods, Devices and Themes (the tabs name the page); the counts stand beside the tabs.
+- **Languages:** English, Deutsch and Français (Polish is no longer offered; a launcher set to Polish starts in English). The guide is in English.
 
 ## 0.9.10
 
