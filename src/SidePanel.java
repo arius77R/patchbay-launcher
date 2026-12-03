@@ -48,7 +48,7 @@ final class SidePanel extends JPanel {
         setOpaque(false);
         items.setOpaque(false);
         items.setLayout(new BoxLayout(items, BoxLayout.Y_AXIS));
-        JPanel card = new Theme.Card(new BorderLayout(), Theme.FRAME);
+        JPanel card = new Theme.Card(new BorderLayout(), Theme.PANEL);
         card.setBorder(new EmptyBorder(8, 6, 8, 6));
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
@@ -196,7 +196,10 @@ final class SidePanel extends JPanel {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             boolean on = entry.key().equals(selected);
-            if (on || over) {
+            if (on && Theme.SELECT_INK != null) { // Classic: the chosen line in the selection's dark blue
+                g2.setColor(Theme.ACCENT_SEL);
+                g2.fillRect(0, 1, getWidth(), getHeight() - 2);
+            } else if (on || over) {
                 g2.setColor(on ? Theme.CONTROL_HOVER : Theme.CONTROL);
                 g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
             }
@@ -207,10 +210,10 @@ final class SidePanel extends JPanel {
             String count = String.valueOf(entry.count());
             g2.setFont(Theme.mono(11f));
             int countW = g2.getFontMetrics().stringWidth(count);
-            g2.setColor(Theme.MUTED);
+            g2.setColor(Theme.ink(on, Theme.MUTED));
             g2.drawString(count, getWidth() - 8 - countW, base);
             g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
-            g2.setColor(Theme.TEXT);
+            g2.setColor(Theme.ink(on, Theme.TEXT));
             int room = getWidth() - 8 - countW - 8 - 28;
             String label = entry.label();
             while (label.length() > 1 && fm.stringWidth(label) > room) label = label.substring(0, label.length() - 2) + "…";

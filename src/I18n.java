@@ -505,10 +505,9 @@ final class I18n {
         add("Modern light", "Modern hell", "Moderne clair");
         add("default", "Standard", "par défaut");
         add("Classic (Windows)", "Klassisch (Windows)", "Classique (Windows)");
-        add("coming later", "kommt später", "à venir");
-        add("Classic is listed on Windows only. The switch on the bottom bar flips Modern dark and light.",
-            "Klassisch gibt es nur unter Windows. Der Schalter in der unteren Leiste wechselt zwischen Modern dunkel und hell.",
-            "Classique n'existe que sous Windows. L'interrupteur de la barre du bas passe de Moderne sombre à clair.");
+        add("Classic is listed on Windows only. With Classic on, the dark / light switch on the bottom bar is hidden.",
+            "Klassisch gibt es nur unter Windows. Mit Klassisch ist der Hell-/Dunkel-Schalter in der unteren Leiste ausgeblendet.",
+            "Classique n'existe que sous Windows. Avec Classique, l'interrupteur clair / sombre de la barre du bas est masqué.");
         add("The switch on the bottom bar flips Modern dark and light.",
             "Der Schalter in der unteren Leiste wechselt zwischen Modern dunkel und hell.",
             "L'interrupteur de la barre du bas passe de Moderne sombre à clair.");

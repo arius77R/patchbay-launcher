@@ -667,6 +667,9 @@ public final class PatchbayLauncher {
         left.add(Box.createHorizontalStrut(8));
         left.add(line);
         left.add(Box.createHorizontalStrut(8));
+        boolean modern = !Theme.look().bevelled(); // Classic has no dark and light: the switch is for Modern only
+        mode.setVisible(modern);
+        line.setVisible(modern);
         iconOnly(settingsButton, BarIcon.SETTINGS, t("Settings"), null);
         settingsButton.addActionListener(e -> showSettings());
         iconOnly(guideButton, BarIcon.GUIDE, t("Guide"), t("How to use the launcher"));
@@ -1087,15 +1090,26 @@ public final class PatchbayLauncher {
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR), new EmptyBorder(8, 20, 8, 12)));
-        head.add(Theme.label(t("Settings"), Theme.bold(15f), Theme.STRONG), BorderLayout.WEST);
+        head.add(Theme.label(t("Settings"), Theme.bold(15f), Theme.ink(true, Theme.STRONG)), BorderLayout.WEST);
         head.add(cross, BorderLayout.EAST);
+        if (Theme.look().bevelled()) { // Classic: a dark blue title bar with white words, the window raised
+            head.setOpaque(true);
+            head.setBackground(Theme.ACCENT_SEL);
+            head.setBorder(new EmptyBorder(4, 8, 4, 4));
+            cross.putClientProperty("kind", "secondary");
+            cross.updateUI();
+            cross.putClientProperty("small", true);
+            cross.setPreferredSize(new Dimension(22, 20));
+            cross.setBorder(new EmptyBorder(0, 0, 0, 0));
+        }
         JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
         foot.setOpaque(false);
         foot.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.HAIR), new EmptyBorder(14, 20, 14, 20)));
         foot.add(close);
         JPanel box = new JPanel(new BorderLayout());
         box.setBackground(Theme.FRAME);
-        box.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+        box.setBorder(Theme.look().bevelled() ? BorderFactory.createCompoundBorder(new Theme.Bevel(true), new EmptyBorder(1, 1, 1, 1))
+            : BorderFactory.createLineBorder(Theme.LINE));
         box.add(head, BorderLayout.NORTH);
         box.add(scroll, BorderLayout.CENTER);
         box.add(foot, BorderLayout.SOUTH);
@@ -1145,15 +1159,15 @@ public final class PatchbayLauncher {
         list.add(lookRow(Theme.Look.MODERN_LIGHT, t("Modern light"), "", new Color[] { new Color(0xFBFBF9), new Color(0xF4F4F1), new Color(0xF2600F) }));
         if (Platform.WINDOWS) {
             list.add(Box.createVerticalStrut(6));
-            list.add(lookRow(null, t("Classic (Windows)"), t("coming later"), new Color[] { new Color(0x8A8A8A), new Color(0xB5B5B5), new Color(0xDADADA) }));
+            list.add(lookRow(Theme.Look.CLASSIC, t("Classic (Windows)"), "", new Color[] { new Color(0xC0C0C0), Color.WHITE, new Color(0x000080) }));
         }
         list.add(Box.createVerticalStrut(6));
-        list.add(Theme.wrapped(Platform.WINDOWS ? t("Classic is listed on Windows only. The switch on the bottom bar flips Modern dark and light.")
+        list.add(Theme.wrapped(Platform.WINDOWS ? t("Classic is listed on Windows only. With Classic on, the dark / light switch on the bottom bar is hidden.")
             : t("The switch on the bottom bar flips Modern dark and light."), 330, Theme.MUTED, 12f));
         return list;
     }
 
-    /** One look to pick: framed in orange when it is the one in use; look null: listed, not yet to be had. */
+    /** One look to pick: framed in the accent when it is the one in use. */
     private JComponent lookRow(Theme.Look look, String name, String note, Color[] swatches) {
         boolean on = look == Theme.look();
         JButton row = new JButton() {
@@ -1173,13 +1187,12 @@ public final class PatchbayLauncher {
         row.setLayout(new BorderLayout(12, 0));
         row.setBorder(new EmptyBorder(0, 12, 0, 12));
         row.setPreferredSize(new Dimension(330, 38));
-        row.setEnabled(look != null);
         JPanel marks = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0)) {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 int y = (getHeight() - 8) / 2; // the radio mark: an orange dot in a ring when chosen
-                g2.setColor(on ? Theme.ACCENT : Theme.MUTED);
+                g2.setColor(Theme.ink(on, on ? Theme.ACCENT : Theme.MUTED));
                 g2.setStroke(new BasicStroke(1.4f));
                 g2.drawOval(1, y - 2, 12, 12);
                 if (on) g2.fillOval(4, y + 1, 6, 6);
@@ -1197,10 +1210,10 @@ public final class PatchbayLauncher {
         marks.setOpaque(false);
         marks.setPreferredSize(new Dimension(24 + swatches.length * 17, 20));
         row.add(marks, BorderLayout.WEST);
-        row.add(Theme.label(name, Theme.text(13f), look == null ? Theme.MUTED : on ? Theme.STRONG : Theme.TEXT), BorderLayout.CENTER);
-        row.add(Theme.label(note, Theme.text(12f), Theme.MUTED), BorderLayout.EAST);
+        row.add(Theme.label(name, Theme.text(13f), Theme.ink(on, on ? Theme.STRONG : Theme.TEXT)), BorderLayout.CENTER);
+        row.add(Theme.label(note, Theme.text(12f), Theme.ink(on, Theme.MUTED)), BorderLayout.EAST);
         row.getAccessibleContext().setAccessibleName(name + (note.isEmpty() ? "" : " (" + note + ")"));
-        if (look != null) row.addActionListener(e -> lookChosen(look));
+        row.addActionListener(e -> lookChosen(look));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
         row.setMaximumSize(new Dimension(330, 38));
         return row;
@@ -2032,7 +2045,7 @@ public final class PatchbayLauncher {
             I18n.remember("look", "");
             I18n.remember("appearance", "light");
             boolean oldLight = Theme.chosenLook() == Theme.Look.MODERN_LIGHT;
-            I18n.remember("look", "classic");
+            I18n.remember("look", "no-such-look");
             boolean unknownLook = Theme.chosenLook() == Theme.Look.MODERN_LIGHT;
             Theme.choose(Theme.Look.MODERN_DARK);
             check(oldLight && unknownLook && Theme.chosenLook() == Theme.Look.MODERN_DARK && "dark".equals(I18n.setting("appearance")),
