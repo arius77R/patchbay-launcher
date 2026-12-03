@@ -12,6 +12,8 @@ import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.JTableHeader;
 import javax.swing.table.TableCellRenderer;
 import java.awt.*;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.io.InputStream;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -38,6 +40,21 @@ public final class Theme {
     static { palette(false); }
 
     static boolean light() { return light; }
+
+    /** True once the keyboard moves focus; a mouse press clears it, so a click never leaves an orange ring behind. */
+    private static boolean keyboardFocus;
+
+    static {
+        Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+            boolean keys = e.getID() == KeyEvent.KEY_PRESSED;
+            if (keys == keyboardFocus || (!keys && e.getID() != MouseEvent.MOUSE_PRESSED)) return;
+            keyboardFocus = keys;
+            if (KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner() instanceof JComponent c) c.repaint();
+        }, AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    /** The focus ring shows only while the user moves around with the keyboard. */
+    static boolean ring(Component c) { return keyboardFocus && c.isFocusOwner(); }
 
     /** The user's choice, kept in the launcher's settings: "light" or dark (the default). */
     static boolean lightChosen() { return "light".equals(I18n.setting("appearance")); }
@@ -278,7 +295,7 @@ public final class Theme {
                 g2.setColor(FAULT);
                 g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 8, 8);
             }
-            if (b.isFocusOwner()) {
+            if (ring(b)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(2f));
                 g2.drawRoundRect(1, 1, c.getWidth() - 3, c.getHeight() - 3, 6, 6);
@@ -317,7 +334,7 @@ public final class Theme {
             if (bg != null) { g2.setColor(bg); g2.fillRoundRect(0, 0, w, h, 6, 6); }
             if (line != null) { g2.setColor(line); g2.drawRoundRect(0, 0, w - 1, h - 1, 6, 6); }
             if (k.equals("nav") && on) { g2.setColor(ACCENT); g2.fillRect(0, h - 2, w, 2); }
-            if (b.isFocusOwner()) {
+            if (ring(b)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(2f));
                 g2.drawRoundRect(1, 1, w - 3, h - 3, 5, 5);
@@ -407,8 +424,8 @@ public final class Theme {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(!c.isEnabled() ? FRAME : comboBox.isPopupVisible() ? CONTROL_HOVER : CONTROL);
             g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), 8, 8);
-            g2.setColor(comboBox.hasFocus() ? ACCENT : LINE);
-            g2.setStroke(new BasicStroke(comboBox.hasFocus() ? 1.5f : 1f));
+            g2.setColor(ring(comboBox) ? ACCENT : LINE);
+            g2.setStroke(new BasicStroke(ring(comboBox) ? 1.5f : 1f));
             g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 8, 8);
             g2.dispose();
             super.paint(g, c);
@@ -588,7 +605,7 @@ public final class Theme {
             g2.fillRoundRect(x, y, 36, 20, 20, 20);
             g2.setColor(on ? ACCENT_INK : MUTED);
             g2.fillOval(x + (on ? 18 : 2), y + 2, 16, 16);
-            if (isFocusOwner()) {
+            if (ring(this)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(1.5f));
                 g2.drawRoundRect(x - 2, y - 2, 39, 23, 24, 24);
@@ -647,7 +664,7 @@ public final class Theme {
             float scx = sunX + d / 2f, mcx = moonX + d / 2f, cy = ky + d / 2f;
             sun(g2, scx, cy, light ? Color.WHITE : DIM);
             moon(g2, mcx, cy, light ? DIM : Color.WHITE);
-            if (isFocusOwner()) {
+            if (ring(this)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(1.5f));
                 g2.drawRoundRect(x - 2, y - 2, w + 3, h + 3, h + 4, h + 4);
@@ -718,8 +735,8 @@ public final class Theme {
             int w = getWidth(), h = getHeight();
             g2.setColor(getModel().isRollover() ? CONTROL : FRAME);
             g2.fillRoundRect(0, 0, w, h, 8, 8);
-            g2.setColor(isFocusOwner() ? ACCENT : getModel().isRollover() ? LINE : EDGE);
-            g2.setStroke(new BasicStroke(isFocusOwner() ? 2f : 1f));
+            g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? LINE : EDGE);
+            g2.setStroke(new BasicStroke(ring(this) ? 2f : 1f));
             g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
             // right: count and chevron
             String n = String.valueOf(count);
