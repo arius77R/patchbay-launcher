@@ -148,16 +148,16 @@ public final class Theme {
             JPopupMenu menu = new JPopupMenu();
             boolean editable = t.isEditable() && t.isEnabled();
             boolean selected = t.getSelectionStart() != t.getSelectionEnd();
-            JMenuItem cut = new JMenuItem(PatchbayLauncher.t("Wytnij", "Cut"));
+            JMenuItem cut = new JMenuItem(PatchbayLauncher.t("Cut"));
             cut.setEnabled(editable && selected);
             cut.addActionListener(a -> t.cut());
-            JMenuItem copy = new JMenuItem(PatchbayLauncher.t("Kopiuj", "Copy"));
+            JMenuItem copy = new JMenuItem(PatchbayLauncher.t("Copy"));
             copy.setEnabled(selected);
             copy.addActionListener(a -> t.copy());
-            JMenuItem paste = new JMenuItem(PatchbayLauncher.t("Wklej", "Paste"));
+            JMenuItem paste = new JMenuItem(PatchbayLauncher.t("Paste"));
             paste.setEnabled(editable);
             paste.addActionListener(a -> t.paste());
-            JMenuItem all = new JMenuItem(PatchbayLauncher.t("Zaznacz wszystko", "Select all"));
+            JMenuItem all = new JMenuItem(PatchbayLauncher.t("Select all"));
             all.addActionListener(a -> { t.requestFocusInWindow(); t.selectAll(); });
             menu.add(cut); menu.add(copy); menu.add(paste); menu.addSeparator(); menu.add(all);
             menu.show(t, m.getX(), m.getY());
@@ -415,7 +415,7 @@ public final class Theme {
             b.setFocusable(false);
             b.setBorder(new EmptyBorder(0, 0, 0, 0));
             b.setPreferredSize(new Dimension(28, 28));
-            b.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Rozwiń listę", "Open the list"));
+            b.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Open the list"));
             return b;
         }
 
@@ -712,8 +712,8 @@ public final class Theme {
         }
 
         static String title(int count) {
-            return count == 1 ? PatchbayLauncher.t("Dostępne uaktualnienie", "Update available")
-                : PatchbayLauncher.t("Dostępne uaktualnienia", "Updates available");
+            return count == 1 ? PatchbayLauncher.t("Update available")
+                : PatchbayLauncher.t("Updates available");
         }
 
         void show(int count, String detail) {
@@ -908,7 +908,7 @@ public final class Theme {
         list.setMinimumSize(new Dimension(420, 100));
         details.setMinimumSize(new Dimension(280, 100));
         sp.setResizeWeight(1 - detailsShare());
-        sp.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Podział między listą a szczegółami", "Divider between the list and the details"));
+        sp.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Divider between the list and the details"));
         SPLITS.add(sp);
         sp.addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentResized(java.awt.event.ComponentEvent e) { place(sp, detailsShare()); }
@@ -1193,7 +1193,7 @@ public final class Theme {
      * with a request that doesn't count against the limit.
      */
     static JButton connectionKey() {
-        String[] words = { "Online", "Offline", PatchbayLauncher.t("Limit GitHuba", "GitHub limit"), "GitHub" };
+        String[] words = { "Online", "Offline", PatchbayLauncher.t("GitHub limit"), "GitHub" };
         JButton b = new JButton("") {
             /** As wide as its longest word, so the keys beside it stay put when the state changes. */
             @Override public Dimension getPreferredSize() {
@@ -1213,18 +1213,17 @@ public final class Theme {
             b.setIcon(new Lamp(lamp, s == Connection.State.ONLINE || s == Connection.State.LIMIT));
             b.setText(words[switch (s) { case ONLINE -> 0; case OFFLINE -> 1; case LIMIT -> 2; default -> 3; }]);
             String left = Connection.remaining() >= 0 && Connection.limit() > 0
-                ? PatchbayLauncher.t(" Zostało ", " ") + Connection.remaining() + PatchbayLauncher.t(" z ", " of ") + Connection.limit()
-                    + PatchbayLauncher.t(" zapytań na tę godzinę.", " requests left this hour.") : "";
+                ? PatchbayLauncher.t(" ") + Connection.remaining() + PatchbayLauncher.t(" of ") + Connection.limit()
+                    + PatchbayLauncher.t(" requests left this hour.") : "";
             String back = Connection.reset() > 0 ? java.time.LocalTime.ofInstant(java.time.Instant.ofEpochSecond(Connection.reset()),
                 java.time.ZoneId.systemDefault()).withNano(0).withSecond(0).toString() : "?";
             b.setToolTipText(switch (s) {
-                case ONLINE -> PatchbayLauncher.t("GitHub odpowiada.", "GitHub answers.") + left;
-                case OFFLINE -> PatchbayLauncher.t("Brak połączenia z GitHubem: Launcher pokazuje zapamiętane listy.",
-                    "GitHub can't be reached: the launcher shows the lists it kept.");
-                case LIMIT -> PatchbayLauncher.t("GitHub wstrzymał zapytania (limit na godzinę) do ", "GitHub holds requests back (hourly limit) until ") + back
-                    + PatchbayLauncher.t(". Do tego czasu Launcher pokazuje zapamiętane listy.", ". Until then the launcher shows the lists it kept.");
-                default -> PatchbayLauncher.t("Jeszcze nie pytano GitHuba.", "GitHub hasn't been asked yet.");
-            } + PatchbayLauncher.t(" Kliknij, żeby sprawdzić teraz.", " Click to check now."));
+                case ONLINE -> PatchbayLauncher.t("GitHub answers.") + left;
+                case OFFLINE -> PatchbayLauncher.t("GitHub can't be reached: the launcher shows the lists it kept.");
+                case LIMIT -> PatchbayLauncher.t("GitHub holds requests back (hourly limit) until ") + back
+                    + PatchbayLauncher.t(". Until then the launcher shows the lists it kept.");
+                default -> PatchbayLauncher.t("GitHub hasn't been asked yet.");
+            } + PatchbayLauncher.t(" Click to check now."));
             b.getAccessibleContext().setAccessibleName(b.getText());
             b.revalidate();
             b.repaint();
@@ -1282,7 +1281,7 @@ public final class Theme {
             if (isVisible() != on) setVisible(on);
             revalidate(); // the count beside the line widens it
             String text = label();
-            setToolTipText(text == null ? PatchbayLauncher.t("Trwa…", "Working…") : text);
+            setToolTipText(text == null ? PatchbayLauncher.t("Working…") : text);
             repaint();
         }
 
@@ -1328,7 +1327,7 @@ public final class Theme {
         JPanel box = new JPanel();
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
         box.setOpaque(false);
-        JLabel head = label(PatchbayLauncher.t("Linki", "Links").toUpperCase(Locale.ROOT), text(11f), MUTED);
+        JLabel head = label(PatchbayLauncher.t("Links").toUpperCase(Locale.ROOT), text(11f), MUTED);
         head.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.add(head);
         box.add(Box.createVerticalStrut(6));
@@ -1398,7 +1397,7 @@ public final class Theme {
         private final Runnable changed;
         private final JButton onKey = button("ON", "secondary"), offKey = button("OFF", "secondary");
         /** In My gear, beside the keys: a link to the same list in Browse, where the things to get are. */
-        private final JLabel more = new JLabel(PatchbayLauncher.t("Więcej do pobrania w Browse →", "More to get in Browse →"));
+        private final JLabel more = new JLabel(PatchbayLauncher.t("More to get in Browse →"));
         private final JComponent row = row(8, onKey, offKey, more);
         private Runnable toBrowse;
         private boolean on, off;
@@ -1461,10 +1460,8 @@ public final class Theme {
             Color dark = DIM; // pressed: the lamp lit in the accent colour; not pressed: dark, no frame
             onKey.setIcon(new Lamp(on ? ACCENT : dark, on));
             offKey.setIcon(new Lamp(off ? ACCENT : dark, off));
-            onKey.setToolTipText(PatchbayLauncher.t(on ? "Pokazuje tylko włączone. Kliknij, żeby zdjąć ten filtr." : "Pokaż tylko włączone.",
-                on ? "Shows only the switched-on ones. Click to take this filter off." : "Show only the switched-on ones."));
-            offKey.setToolTipText(PatchbayLauncher.t(off ? "Pokazuje tylko wyłączone. Kliknij, żeby zdjąć ten filtr." : "Pokaż tylko wyłączone.",
-                off ? "Shows only the switched-off ones. Click to take this filter off." : "Show only the switched-off ones."));
+            onKey.setToolTipText(PatchbayLauncher.t(on ? "Shows only the switched-on ones. Click to take this filter off." : "Show only the switched-on ones."));
+            offKey.setToolTipText(PatchbayLauncher.t(off ? "Shows only the switched-off ones. Click to take this filter off." : "Show only the switched-off ones."));
             onKey.getAccessibleContext().setAccessibleDescription(onKey.getToolTipText());
             offKey.getAccessibleContext().setAccessibleDescription(offKey.getToolTipText());
             onKey.repaint();
@@ -1663,7 +1660,7 @@ public final class Theme {
                 boolean on = Boolean.TRUE.equals(v);
                 l.setIcon(Categories.icon(on ? "favorites-filled" : "favorites", on ? ACCENT : DIM, 16));
                 l.setHorizontalAlignment(SwingConstants.CENTER);
-                l.setToolTipText(on ? PatchbayLauncher.t("Usuń z ulubionych", "Remove from favourites") : PatchbayLauncher.t("Dodaj do ulubionych", "Add to favourites"));
+                l.setToolTipText(on ? PatchbayLauncher.t("Remove from favourites") : PatchbayLauncher.t("Add to favourites"));
                 return l;
             }
         };
@@ -1753,10 +1750,10 @@ public final class Theme {
 
         AuthorBox(String settingsKey, Runnable changed) {
             key = settingsKey;
-            addItem(PatchbayLauncher.t("Wszyscy autorzy", "All authors"));
+            addItem(PatchbayLauncher.t("All authors"));
             setPreferredSize(new Dimension(150, 32));
-            getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Autor", "Author"));
-            setToolTipText(PatchbayLauncher.t("Autor", "Author"));
+            getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Author"));
+            setToolTipText(PatchbayLauncher.t("Author"));
             addActionListener(e -> {
                 if (filling) return;
                 I18n.remember(key, getSelectedIndex() <= 0 ? "" : (String) getSelectedItem());
@@ -1850,12 +1847,11 @@ public final class Theme {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
         Color edge = withdrawn ? FAULT_TEXT : ACCENT_SOFT;
         box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(edge, 1, true), new EmptyBorder(10, 10, 10, 10)));
-        box.add(label(withdrawn ? "!  " + PatchbayLauncher.t("Autor wycofał z powodu problemów", "Withdrawn by its author because of problems")
-            : "!  " + PatchbayLauncher.t("Usunięto z repozytorium", "Removed from the repository"), bold(13f), edge), BorderLayout.NORTH);
+        box.add(label(withdrawn ? "!  " + PatchbayLauncher.t("Withdrawn by its author because of problems")
+            : "!  " + PatchbayLauncher.t("Removed from the repository"), bold(13f), edge), BorderLayout.NORTH);
         String text = withdrawn
-            ? (reason == null || reason.isBlank() ? "" : reason + " ") + PatchbayLauncher.t("Najlepiej go wyłączyć albo odinstalować.", "Best switch it off or uninstall it.")
-            : thisOne + PatchbayLauncher.t(" działa dalej, ale nie dostanie już aktualizacji. Możesz go zostawić albo odinstalować.",
-                " still works, but won't get updates. You can keep it or uninstall it.");
+            ? (reason == null || reason.isBlank() ? "" : reason + " ") + PatchbayLauncher.t("Best switch it off or uninstall it.")
+            : thisOne + PatchbayLauncher.t(" still works, but won't get updates. You can keep it or uninstall it.");
         box.add(wrapped(text, width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
@@ -1866,9 +1862,8 @@ public final class Theme {
     static JComponent outsideNote(int width) {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
         box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(10, 10, 10, 10)));
-        box.add(label(PatchbayLauncher.t("Spoza źródeł", "Not in your sources"), bold(13f), TEXT), BorderLayout.NORTH);
-        box.add(wrapped(PatchbayLauncher.t("Tego moda nie ma w żadnym włączonym źródle: dodano go ręcznie albo jego repozytorium zostało usunięte. Działa dalej, ale Launcher go nie zaktualizuje.",
-            "No source you have switched on offers this mod: it was added by hand, or its repository is gone. It still works, but the launcher won't update it."), width, SOFT, 13f), BorderLayout.CENTER);
+        box.add(label(PatchbayLauncher.t("Not in your sources"), bold(13f), TEXT), BorderLayout.NORTH);
+        box.add(wrapped(PatchbayLauncher.t("No source you have switched on offers this mod: it was added by hand, or its repository is gone. It still works, but the launcher won't update it."), width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
         return box;
@@ -1878,9 +1873,8 @@ public final class Theme {
     static JComponent bundledNote(int width) {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
         box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(10, 10, 10, 10)));
-        box.add(label(PatchbayLauncher.t("Część Patchbay", "Part of Patchbay"), bold(13f), TEXT), BorderLayout.NORTH);
-        box.add(wrapped(PatchbayLauncher.t("Ten mod przyszedł razem z Patchbay. Potrzebują go inne mody, urządzenia albo motywy, więc zostaw go. Zaktualizuje się z nową wersją Patchbay.",
-            "This mod came with Patchbay. Other mods, devices or themes need it, so keep it. It is updated with a new Patchbay version."), width, SOFT, 13f), BorderLayout.CENTER);
+        box.add(label(PatchbayLauncher.t("Part of Patchbay"), bold(13f), TEXT), BorderLayout.NORTH);
+        box.add(wrapped(PatchbayLauncher.t("This mod came with Patchbay. Other mods, devices or themes need it, so keep it. It is updated with a new Patchbay version."), width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
         return box;

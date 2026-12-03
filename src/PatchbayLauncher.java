@@ -25,7 +25,7 @@ public final class PatchbayLauncher {
     static final String VERSION = "0.9.11";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
-    static String t(String pl, String en) { return I18n.t(pl, en); }
+    static String t(String en) { return I18n.t(en); }
 
     record Release(String tag, String version, String url) { }
 
@@ -142,15 +142,14 @@ public final class PatchbayLauncher {
         Path kept = offline == null ? null : Path.of(offline, src.repo().replace('/', '_') + ".json");
         String json = kept != null && Files.isRegularFile(kept) ? Files.readString(kept) : httpText(api());
         List<Release> list = parseReleases(json, Sources.glob(src.filter()));
-        if (list.isEmpty()) throw new IOException(t("Na liście wydań nie ma pliku dla macOS.", "No macOS download in the release list."));
+        if (list.isEmpty()) throw new IOException(t("No macOS download in the release list."));
         return list;
     }
 
     /** GitHub said no because of its request limit; retrying now will not help. */
     static final class RateLimited extends IOException {
         RateLimited() {
-            super(t("GitHub chwilowo ogranicza zapytania z tego adresu. Spróbuj za godzinę.",
-                "GitHub is rate-limiting this address. Try again in an hour."));
+            super(t("GitHub is rate-limiting this address. Try again in an hour."));
         }
     }
 
@@ -244,7 +243,7 @@ public final class PatchbayLauncher {
             int status;
             try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
             Connection.answered(c, status);
-            if (status != 200) throw new IOException(t("Pobieranie nie powiodło się: HTTP ", "Download failed: HTTP ") + status);
+            if (status != 200) throw new IOException(t("Download failed: HTTP ") + status);
             long total = c.getContentLengthLong(), done = 0;
             try (InputStream in = c.getInputStream(); OutputStream out = Files.newOutputStream(part)) {
                 byte[] buf = new byte[1 << 16];
@@ -255,7 +254,7 @@ public final class PatchbayLauncher {
                 }
             }
             if (total > 0 && done != total)
-                throw new IOException(t("Pobrany plik jest niepełny.", "The download is incomplete."));
+                throw new IOException(t("The download is incomplete."));
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             c.disconnect();
@@ -274,7 +273,7 @@ public final class PatchbayLauncher {
         String previous = currentVersion();
         Files.createDirectories(installs());
         if (!Files.isRegularFile(target.resolve(Platform.startScript()))) {
-            status.accept(t("Rozpakowywanie…", "Unpacking…"));
+            status.accept(t("Unpacking…"));
             Path tmp = Files.createTempDirectory(installs(), ".unpack-");
             try {
                 Platform.unzip(zip, tmp);
@@ -282,8 +281,8 @@ public final class PatchbayLauncher {
                 try (Stream<Path> s = Files.list(tmp)) {
                     for (Path p : s.toList()) if (Files.isRegularFile(p.resolve(Platform.startScript()))) unpacked = p;
                 }
-                if (unpacked == null) throw new IOException(t("W archiwum nie ma Patchbay dla tego systemu (brak ", "No Patchbay for this system in the archive (")
-                    + Platform.startScript() + t(").", " missing)."));
+                if (unpacked == null) throw new IOException(t("No Patchbay for this system in the archive (")
+                    + Platform.startScript() + t(" missing)."));
                 if (Files.exists(target)) deleteTree(target);
                 Files.move(unpacked, target);
             } finally {
@@ -291,7 +290,7 @@ public final class PatchbayLauncher {
             }
         }
         if (previous != null && !previous.equals(version)) {
-            status.accept(t("Przenoszenie modów i motywów…", "Carrying over mods and themes…"));
+            status.accept(t("Carrying over mods and themes…"));
             carryOver(folderOf(previous), target);
         }
         setCurrent(version);
@@ -362,7 +361,7 @@ public final class PatchbayLauncher {
 
     static void startPatchbay() throws IOException {
         String v = currentVersion();
-        if (v == null) throw new IOException(t("Patchbay nie jest zainstalowany.", "Patchbay isn't installed."));
+        if (v == null) throw new IOException(t("Patchbay isn't installed."));
         Files.createDirectories(logFile().getParent());
         Platform.startPatchbay(folderOf(v), logFile());
     }
@@ -375,15 +374,15 @@ public final class PatchbayLauncher {
     private final JLabel activeLabel = Theme.label(" ", Theme.mono(12f), Theme.MUTED);
     private final JComboBox<String> versionBox = new JComboBox<>();
     private final JButton installButton = Theme.button(" ", "primary");
-    private final JButton restoreButton = Theme.button(t("Przywróć mody Patchbay", "Restore Patchbay's mods"), "secondary");
-    private final JButton startButton = Theme.button(t("Uruchom Patchbay", "Start Patchbay"), "start");
+    private final JButton restoreButton = Theme.button(t("Restore Patchbay's mods"), "secondary");
+    private final JButton startButton = Theme.button(t("Start Patchbay"), "start");
     private final JProgressBar bar = new JProgressBar(0, 1000);
     private final JLabel statusLabel = Theme.label(" ", Theme.text(13f), Theme.MUTED);
     private final JComboBox<String> languageBox = new JComboBox<>();
     private final JButton dockButton = Theme.button(Platform.pinLabel(), "secondary");
     /** Opens the launcher's settings; it sits in the bottom bar, beside the dark / light switch. */
-    private final JButton settingsButton = Theme.button(t("Ustawienia", "Settings"), "secondary");
-    private final JButton guideButton = Theme.button(t("Instrukcja", "Guide"), "secondary");
+    private final JButton settingsButton = Theme.button(t("Settings"), "secondary");
+    private final JButton guideButton = Theme.button(t("Guide"), "secondary");
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
     private final Map<String, JButton> nav = new LinkedHashMap<>();
@@ -398,17 +397,17 @@ public final class PatchbayLauncher {
         JButton b = nav.get("gear");
         if (b == null) return;
         b.putClientProperty("badge", updates);
-        b.getAccessibleContext().setAccessibleDescription(updates > 0 ? t("Aktualizacje: ", "Updates: ") + updates : null);
+        b.getAccessibleContext().setAccessibleDescription(updates > 0 ? t("Updates: ") + updates : null);
         b.revalidate();
         b.repaint();
     }
 
-    /** The red count on the Sources tab: recommended sources the user hasn't looked at in Polecane. */
+    /** The red count on the Sources tab: recommended sources the user hasn't looked at in Recommended. */
     private void newSourcesFound(int count) {
         JButton b = nav.get("sources");
         if (b == null) return;
         b.putClientProperty("badge", count);
-        b.getAccessibleContext().setAccessibleDescription(count > 0 ? t("Nowe polecane źródła: ", "New recommended sources: ") + count : null);
+        b.getAccessibleContext().setAccessibleDescription(count > 0 ? t("New recommended sources: ") + count : null);
         b.revalidate();
         b.repaint();
     }
@@ -430,8 +429,8 @@ public final class PatchbayLauncher {
 
     /** The page My gear and Browse share: the row of Mods / Devices / Themes keys over the chosen list. */
     private JPanel libraryPage() {
-        JPanel strip = Theme.tabStrip(t("Rodzaj", "Kind"));
-        String[][] items = { { "mods", t("Mody", "Mods") }, { "devices", t("Urządzenia", "Devices") }, { "themes", t("Motywy", "Themes") } };
+        JPanel strip = Theme.tabStrip(t("Kind"));
+        String[][] items = { { "mods", t("Mods") }, { "devices", t("Devices") }, { "themes", t("Themes") } };
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> showKind(it[0]));
@@ -598,8 +597,8 @@ public final class PatchbayLauncher {
         if (Platform.MAC) moveWindowBy(bar);
 
         // left: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
-        JPanel tabs = Theme.tabStrip(t("Sekcje", "Sections"));
-        String[][] items = { { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Źródła", "Sources") } };
+        JPanel tabs = Theme.tabStrip(t("Sections"));
+        String[][] items = { { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Sources") } };
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> select(it[0]));
@@ -616,7 +615,7 @@ public final class PatchbayLauncher {
         nav.put("patchbay", patchbay);
         patchbayTab.add(patchbay);
 
-        activeLabel.setToolTipText(t("Aktywny Patchbay", "Active Patchbay"));
+        activeLabel.setToolTipText(t("Active Patchbay"));
         bar.add(Theme.row(12, patchbayTab, activeLabel, startButton), BorderLayout.EAST);
         ((JPanel) bar.getComponent(bar.getComponentCount() - 1)).setLayout(new GridBagLayout());
         // narrow windows (and longer words in German or French) drop the extras first
@@ -640,11 +639,11 @@ public final class PatchbayLauncher {
         discord.setFont(Theme.text(12f));
         discord.setIcon(discordIcon());
         discord.setIconTextGap(6);
-        discord.setToolTipText(t("Kanał Launchera na Discordzie Bitwiga", "The launcher's channel on the Bitwig Discord"));
-        discord.getAccessibleContext().setAccessibleName(t("Otwórz kanał Launchera na Discordzie", "Open the launcher's Discord channel"));
+        discord.setToolTipText(t("The launcher's channel on the Bitwig Discord"));
+        discord.getAccessibleContext().setAccessibleName(t("Open the launcher's Discord channel"));
         discord.addActionListener(e -> browse(DISCORD));
-        Theme.ModeSwitch mode = new Theme.ModeSwitch(Theme.light(), t("Jasny wygląd", "Light appearance"),
-            t("Ciemny wygląd", "Dark appearance"), this::appearanceChosen);
+        Theme.ModeSwitch mode = new Theme.ModeSwitch(Theme.light(), t("Light appearance"),
+            t("Dark appearance"), this::appearanceChosen);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
         left.add(mode);
@@ -661,7 +660,7 @@ public final class PatchbayLauncher {
         guideButton.setFont(Theme.text(12f));
         guideButton.setIcon(new BookIcon());
         guideButton.setIconTextGap(6);
-        guideButton.setToolTipText(t("Jak korzystać z Launchera", "How to use the launcher"));
+        guideButton.setToolTipText(t("How to use the launcher"));
         guideButton.addActionListener(e -> select("guide"));
         right.add(guideButton);
         for (JComponent b : aboutButtons()) right.add(b);
@@ -675,7 +674,7 @@ public final class PatchbayLauncher {
     private JComponent aboutLauncher() {
         JLabel version = Theme.label("Patchbay Launcher " + VERSION, Theme.mono(11f), Theme.MUTED);
         version.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        version.setToolTipText(t("Wersja, co nowego i informacje o systemie", "Version, what's new and system information"));
+        version.setToolTipText(t("Version, what's new and system information"));
         version.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { showLauncherPage(); }
             @Override public void mouseEntered(java.awt.event.MouseEvent e) { version.setForeground(Theme.ACCENT); }
@@ -750,7 +749,7 @@ public final class PatchbayLauncher {
     /** Dark or light: kept in the settings; the window is built again in the new colours, like after a language change. */
     private void appearanceChosen(boolean light) {
         if (busy) {
-            JOptionPane.showMessageDialog(frame, t("Poczekaj, aż Launcher skończy bieżące zadanie.", "Wait until the launcher finishes what it is doing."),
+            JOptionPane.showMessageDialog(frame, t("Wait until the launcher finishes what it is doing."),
                 "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -936,56 +935,53 @@ public final class PatchbayLauncher {
 
     /** Saving what the user set up into one file, and bringing it back. */
     private JPanel backupSection() {
-        JButton save = Theme.button(t("Zapisz kopię…", "Save a backup…"), "secondary");
+        JButton save = Theme.button(t("Save a backup…"), "secondary");
         save.addActionListener(e -> saveBackup());
-        JButton restore = Theme.button(t("Przywróć z kopii…", "Restore from a backup…"), "secondary");
+        JButton restore = Theme.button(t("Restore from a backup…"), "secondary");
         restore.addActionListener(e -> restoreBackup());
         JPanel row = new JPanel(new BorderLayout(12, 0));
         row.setOpaque(false);
-        row.add(Theme.wrapped(t("Kopia ustawień: włączone mody, wybrany motyw z plikami motywów i źródła w jednym pliku, np. do przeniesienia na inny komputer.",
-            "A backup of your settings: the mods switched on, the chosen theme with the theme files, and the sources in one file, for example to move to another computer."),
+        row.add(Theme.wrapped(t("A backup of your settings: the mods switched on, the chosen theme with the theme files, and the sources in one file, for example to move to another computer."),
             420, Theme.MUTED, 13f), BorderLayout.CENTER);
         row.add(Theme.row(8, save, restore), BorderLayout.EAST);
         return section(null, null, row);
     }
 
     private void saveBackup() {
-        FileDialog pick = new FileDialog(frame, t("Zapisz kopię ustawień", "Save the settings backup"), FileDialog.SAVE);
+        FileDialog pick = new FileDialog(frame, t("Save the settings backup"), FileDialog.SAVE);
         pick.setFile(Backup.defaultName());
         pick.setVisible(true);
         if (pick.getFile() == null) return;
         String name = pick.getFile().toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? pick.getFile() : pick.getFile() + ".zip";
         try {
             int files = Backup.save(Path.of(pick.getDirectory(), name), Devices.patchbaySettings(), Themes.components(), Sources.file());
-            statusLabel.setText(files == 0 ? t("Nie ma jeszcze czego zapisać: Patchbay nie był uruchamiany i nie ma własnych źródeł.",
-                "There is nothing to save yet: Patchbay hasn't been started and there are no sources of your own.")
-                : t("Kopia zapisana: ", "Backup saved: ") + name);
+            statusLabel.setText(files == 0 ? t("There is nothing to save yet: Patchbay hasn't been started and there are no sources of your own.")
+                : t("Backup saved: ") + name);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(frame, t("Nie udało się zapisać kopii: ", "Couldn't save the backup: ") + ex.getMessage(), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(frame, t("Couldn't save the backup: ") + ex.getMessage(), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
         }
     }
 
     private void restoreBackup() {
         if (bitwigRunning() || patchbayRunning()) {
-            JOptionPane.showMessageDialog(frame, t("Zamknij Patchbay i Bitwiga, a potem przywróć kopię.", "Close Patchbay and Bitwig, then restore the backup."),
+            JOptionPane.showMessageDialog(frame, t("Close Patchbay and Bitwig, then restore the backup."),
                 "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        FileDialog pick = new FileDialog(frame, t("Wybierz kopię ustawień", "Choose a settings backup"), FileDialog.LOAD);
+        FileDialog pick = new FileDialog(frame, t("Choose a settings backup"), FileDialog.LOAD);
         pick.setFilenameFilter((dir, n) -> n.toLowerCase(java.util.Locale.ROOT).endsWith(".zip"));
         if (Platform.WINDOWS) pick.setFile("*.zip");
         pick.setVisible(true);
         if (pick.getFile() == null) return;
         int answer = JOptionPane.showConfirmDialog(frame,
-            t("Przywrócenie zastąpi obecną listę włączonych modów, wybrany motyw i źródła. Kontynuować?",
-                "Restoring replaces the current list of mods switched on, the chosen theme and the sources. Continue?"),
+            t("Restoring replaces the current list of mods switched on, the chosen theme and the sources. Continue?"),
             "Patchbay Launcher", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) return;
         try {
             Backup.restore(Path.of(pick.getDirectory(), pick.getFile()), Devices.patchbaySettings(), Themes.components(), Sources.file());
             rebuild(); // the lists and sources are read again
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(frame, t("Nie udało się przywrócić kopii: ", "Couldn't restore the backup: ") + ex.getMessage(), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(frame, t("Couldn't restore the backup: ") + ex.getMessage(), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
         }
     }
 
@@ -996,7 +992,7 @@ public final class PatchbayLauncher {
         void set(int n) {
             value = n;
             setVisible(n > 0);
-            getAccessibleContext().setAccessibleName(n > 0 ? t("Aktualizacje: ", "Updates: ") + n : null);
+            getAccessibleContext().setAccessibleName(n > 0 ? t("Updates: ") + n : null);
             repaint();
         }
         @Override protected void paintComponent(Graphics g) {
@@ -1029,10 +1025,9 @@ public final class PatchbayLauncher {
         v.setLayout(new BoxLayout(v, BoxLayout.Y_AXIS));
         versionBox.setPreferredSize(new Dimension(240, 32));
         versionBox.setFont(Theme.mono(12f));
-        versionBox.getAccessibleContext().setAccessibleName(t("Wersja Patchbay", "Patchbay version"));
-        JPanel pick = Theme.row(10, Theme.label(t("Wersja", "Version"), Theme.text(13f), Theme.MUTED), versionBox, installButton, restoreButton, carryLabel);
-        restoreButton.setToolTipText(t("Brakuje modów, które przyszły z tą wersją Patchbay. Przycisk pobierze ją jeszcze raz i dołoży tylko brakujące; nic nie nadpisze.",
-            "Mods that came with this Patchbay version are missing. The button gets it again and adds only the missing ones; nothing is overwritten."));
+        versionBox.getAccessibleContext().setAccessibleName(t("Patchbay version"));
+        JPanel pick = Theme.row(10, Theme.label(t("Version"), Theme.text(13f), Theme.MUTED), versionBox, installButton, restoreButton, carryLabel);
+        restoreButton.setToolTipText(t("Mods that came with this Patchbay version are missing. The button gets it again and adds only the missing ones; nothing is overwritten."));
         pick.setAlignmentX(Component.LEFT_ALIGNMENT);
         v.add(pick);
         bar.setPreferredSize(new Dimension(10, 4));
@@ -1049,12 +1044,12 @@ public final class PatchbayLauncher {
         v.add(statusLabel);
         // the mods that came with Patchbay (its frameworks) are kept out of the Mods list unless this is on
         Theme.Switch showBundled = new Theme.Switch("true".equals(String.valueOf(I18n.setting("showPatchbayMods"))),
-            t("Pokazuj mody Patchbay w zakładce Mody", "Show Patchbay's mods in the Mods tab"), on -> {
+            t("Show Patchbay's mods in the Mods tab"), on -> {
                 I18n.remember("showPatchbayMods", String.valueOf(on));
                 modsPanel.patchbayChanged();
             });
-        JPanel bundledRow = Theme.row(10, showBundled, Theme.label(t("Pokazuj mody Patchbay w zakładce Mody", "Show Patchbay's mods in the Mods tab"), Theme.text(13f), Theme.TEXT),
-            Theme.label(t("frameworki, które przyszły z Patchbay; inne mody ich potrzebują", "frameworks that came with Patchbay; other mods need them"), Theme.text(12f), Theme.MUTED));
+        JPanel bundledRow = Theme.row(10, showBundled, Theme.label(t("Show Patchbay's mods in the Mods tab"), Theme.text(13f), Theme.TEXT),
+            Theme.label(t("frameworks that came with Patchbay; other mods need them"), Theme.text(12f), Theme.MUTED));
         bundledRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         v.add(Box.createVerticalStrut(12));
         v.add(bundledRow);
@@ -1073,8 +1068,8 @@ public final class PatchbayLauncher {
         return Theme.page("Patchbay", installedLabel, null, scroll, null, null);
     }
 
-    /** The languages in the Settings list, in this order: English first, Polish last. */
-    private static final String[] LANGUAGE_CODES = { "en", "de", "fr", "pl" }, LANGUAGE_NAMES = { "English", "Deutsch", "Français", "Polski" };
+    /** The languages in the Settings list, in this order: English first. */
+    private static final String[] LANGUAGE_CODES = { "en", "de", "fr" }, LANGUAGE_NAMES = { "English", "Deutsch", "Français" };
 
     /** The launcher's own settings, opened from the bottom bar: language, the settings backup, the data folder, and whose project this is. */
     private JComponent settingsPage() {
@@ -1082,38 +1077,36 @@ public final class PatchbayLauncher {
         col.setOpaque(false);
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
 
-        languageBox.addItem(t("Język systemu", "System language"));
+        languageBox.addItem(t("System language"));
         for (String name : LANGUAGE_NAMES) languageBox.addItem(name);
         languageBox.setSelectedIndex(Arrays.asList(LANGUAGE_CODES).indexOf(I18n.choice()) + 1);
         languageBox.addActionListener(e -> languageChosen()); // only after the list is filled: filling it fires events
         languageBox.setPreferredSize(new Dimension(190, 32));
-        languageBox.getAccessibleContext().setAccessibleName(t("Język", "Language"));
-        JPanel language = Theme.row(10, Theme.label(t("Język", "Language"), Theme.text(13f), Theme.MUTED), languageBox);
+        languageBox.getAccessibleContext().setAccessibleName(t("Language"));
+        JPanel language = Theme.row(10, Theme.label(t("Language"), Theme.text(13f), Theme.MUTED), languageBox);
         col.add(section(null, null, language));
         col.add(Box.createVerticalStrut(12));
 
         col.add(backupSection());
         col.add(Box.createVerticalStrut(12));
 
-        JButton folder = Theme.button(t("Pokaż folder z danymi", "Show the data folder"), "secondary");
+        JButton folder = Theme.button(t("Show the data folder"), "secondary");
         folder.addActionListener(e -> {
             try { Files.createDirectories(data()); } catch (Exception ignored) { }
             Platform.open(data().toString());
         });
         JPanel files = new JPanel(new BorderLayout(12, 0));
         files.setOpaque(false);
-        files.add(Theme.wrapped(t("Folder z danymi Launchera: zainstalowane wersje Patchbay, ustawienia i logi.",
-            "The launcher's data folder: the installed Patchbay versions, settings and logs."), 420, Theme.MUTED, 13f), BorderLayout.CENTER);
+        files.add(Theme.wrapped(t("The launcher's data folder: the installed Patchbay versions, settings and logs."), 420, Theme.MUTED, 13f), BorderLayout.CENTER);
         files.add(Theme.row(8, dockButton, folder), BorderLayout.EAST);
         col.add(section(null, null, files));
         col.add(Box.createVerticalStrut(12));
 
-        JButton clear = Theme.button(t("Wyczyść pamięć GitHub", "Clear the GitHub memory"), "secondary");
+        JButton clear = Theme.button(t("Clear the GitHub memory"), "secondary");
         clear.addActionListener(e -> clearGitHubMemory(clear));
         JPanel memory = new JPanel(new BorderLayout(12, 0));
         memory.setOpaque(false);
-        memory.add(Theme.wrapped(t("Launcher pamięta listy pobrane z GitHuba, żeby oszczędzać zapytania. Jeśli pokazuje coś, czego w repozytorium już nie ma, wyczyść pamięć: wszystko zostanie pobrane od nowa. Zainstalowane mody, urządzenia i motywy zostają.",
-            "The launcher keeps the lists it got from GitHub to save requests. If it shows something its repository no longer has, clear this memory: everything is fetched again. Installed mods, devices and themes stay."),
+        memory.add(Theme.wrapped(t("The launcher keeps the lists it got from GitHub to save requests. If it shows something its repository no longer has, clear this memory: everything is fetched again. Installed mods, devices and themes stay."),
             420, Theme.MUTED, 13f), BorderLayout.CENTER);
         memory.add(Theme.row(8, clear), BorderLayout.EAST);
         col.add(section(null, null, memory));
@@ -1132,7 +1125,7 @@ public final class PatchbayLauncher {
         scroll.getViewport().setOpaque(false);
         scroll.setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        return Theme.page(t("Ustawienia", "Settings"), Theme.label("Patchbay Launcher " + VERSION, Theme.mono(12f), Theme.MUTED), null, scroll, null, null);
+        return Theme.page(t("Settings"), Theme.label("Patchbay Launcher " + VERSION, Theme.mono(12f), Theme.MUTED), null, scroll, null, null);
     }
 
     /** Deletes what the launcher kept from GitHub (lists, ETags, mod details) and fetches everything again. */
@@ -1145,7 +1138,7 @@ public final class PatchbayLauncher {
             return;
         }
         sourcesPanel.refreshOnline(); // reads the sources again, then Patchbay, Mods, Devices and Themes
-        button.setText(t("Wyczyszczono", "Cleared"));
+        button.setText(t("Cleared"));
     }
 
     /** The launcher's own GitHub page, where its problems are reported (not Patchbay's). */
@@ -1156,16 +1149,15 @@ public final class PatchbayLauncher {
     /** Who makes the launcher and where to report problems with it, so they don't go to Patchbay's authors. */
     /** Who makes the launcher and where to report its problems: shown on hovering the two buttons in the bottom bar. */
     static String aboutText() {
-        return t("Patchbay Launcher to nieoficjalny projekt, który tworzy i wspiera Marius R. Nie jest częścią Patchbay: problemy z Launcherem zgłaszaj na jego stronie na GitHubie, a nie autorom Patchbay.",
-            "Patchbay Launcher is an unofficial project made and supported by Marius R. It is not part of Patchbay: please report problems with the launcher on its GitHub page, not to the authors of Patchbay.");
+        return t("Patchbay Launcher is an unofficial project made and supported by Marius R. It is not part of Patchbay: please report problems with the launcher on its GitHub page, not to the authors of Patchbay.");
     }
 
     /** "Report a problem" and "Project page", small, for the bottom bar; hovering either explains whose project this is. */
     private JComponent[] aboutButtons() {
         String tip = "<html><div style='width:300px'>" + aboutText() + "</div></html>";
-        JButton report = Theme.button(t("Zgłoś problem", "Report a problem"), "secondary");
+        JButton report = Theme.button(t("Report a problem"), "secondary");
         report.addActionListener(e -> reportProblem());
-        JButton page = Theme.button(t("Strona projektu", "Project page"), "secondary");
+        JButton page = Theme.button(t("Project page"), "secondary");
         page.addActionListener(e -> browse(PROJECT));
         for (JButton b : new JButton[] { report, page }) {
             b.putClientProperty("small", true);
@@ -1306,9 +1298,9 @@ public final class PatchbayLauncher {
     private void refreshLocal() {
         String cur = currentVersion();
         installedLabel.setText((cur == null
-            ? t("Patchbay nie jest jeszcze zainstalowany.", "Patchbay isn't installed yet.")
-            : t("Zainstalowana wersja: ", "Installed version: ") + cur)
-            + " · " + t("Źródło: ", "Source: ") + Sources.patchbay().repo());
+            ? t("Patchbay isn't installed yet.")
+            : t("Installed version: ") + cur)
+            + " · " + t("Source: ") + Sources.patchbay().repo());
         activeLabel.setText(cur == null ? " " : "BML " + cur);
         refreshButtons();
     }
@@ -1322,10 +1314,10 @@ public final class PatchbayLauncher {
         restoreButton.setEnabled(!busy);
         versionBox.setEnabled(!busy && versionBox.getItemCount() > 0);
         languageBox.setEnabled(!busy);
-        if (sel == null || cur == null) installButton.setText(t("Zainstaluj", "Install"));
-        else if (sel.equals(cur)) installButton.setText(t("Zainstalowana", "Installed"));
-        else if (compareVersions(sel, cur) > 0) installButton.setText(t("Aktualizuj", "Update"));
-        else installButton.setText(t("Przełącz na tę wersję", "Switch to this version"));
+        if (sel == null || cur == null) installButton.setText(t("Install"));
+        else if (sel.equals(cur)) installButton.setText(t("Installed"));
+        else if (compareVersions(sel, cur) > 0) installButton.setText(t("Update"));
+        else installButton.setText(t("Switch to this version"));
     }
 
     private void setBusy(boolean b, String status) {
@@ -1338,7 +1330,7 @@ public final class PatchbayLauncher {
     }
 
     private void checkReleases() {
-        setBusy(true, t("Sprawdzanie aktualizacji…", "Checking for updates…"));
+        setBusy(true, t("Checking for updates…"));
         bar.setIndeterminate(true);
         new Thread(() -> {
             try {
@@ -1346,7 +1338,7 @@ public final class PatchbayLauncher {
                 SwingUtilities.invokeLater(() -> releasesLoaded(list));
             } catch (IOException ex) {
                 SwingUtilities.invokeLater(() -> {
-                    latestLabel.setText(t("Nie udało się sprawdzić aktualizacji.", "Couldn't check for updates."));
+                    latestLabel.setText(t("Couldn't check for updates."));
                     versionBox.removeAllItems();
                     for (String v : installedVersions()) versionBox.addItem(v);
                     setBusy(false, ex.getMessage());
@@ -1363,7 +1355,7 @@ public final class PatchbayLauncher {
         String newest = list.get(0).version(), cur = currentVersion();
         versionBox.setSelectedItem(newest);
         if (showUpdate() && cur != null)
-            notifyUser(t("Dostępna jest nowa wersja Patchbay: ", "A new Patchbay version is available: ") + newest);
+            notifyUser(t("A new Patchbay version is available: ") + newest);
         setBusy(false, "");
     }
 
@@ -1373,15 +1365,14 @@ public final class PatchbayLauncher {
         if (cur == null) return;
         if (bitwigRunning() || patchbayRunning()) {
             JOptionPane.showMessageDialog(frame,
-                t("Zamknij Bitwig Studio i okno Patchbay, a potem spróbuj ponownie.",
-                  "Quit Bitwig Studio and the Patchbay window, then try again."),
+                t("Quit Bitwig Studio and the Patchbay window, then try again."),
                 "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
             return;
         }
         Release release = releases.stream().filter(r -> r.version().equals(cur)).findFirst().orElse(null);
         if (release == null) {
-            JOptionPane.showMessageDialog(frame, t("Nie udało się znaleźć wersji ", "Couldn't find version ") + cur
-                + t(" na GitHubie. Sprawdź połączenie i kliknij Odśwież.", " on GitHub. Check the connection and click Refresh."),
+            JOptionPane.showMessageDialog(frame, t("Couldn't find version ") + cur
+                + t(" on GitHub. Check the connection and click Refresh."),
                 "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1393,7 +1384,7 @@ public final class PatchbayLauncher {
                 download(release.url(), zip, (done, total) -> SwingUtilities.invokeLater(() -> {
                     if (total > 0) bar.setValue((int) (done * 1000 / total));
                     else bar.setIndeterminate(true);
-                    statusLabel.setText(t("Pobieranie ", "Downloading ") + cur + ": " + done / 1_000_000 + " MB"
+                    statusLabel.setText(t("Downloading ") + cur + ": " + done / 1_000_000 + " MB"
                         + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
                 }));
                 SwingUtilities.invokeLater(() -> bar.setIndeterminate(true));
@@ -1403,11 +1394,11 @@ public final class PatchbayLauncher {
                 try (Stream<Path> s = Files.list(tmp)) {
                     for (Path p : s.toList()) if (Files.isDirectory(p.resolve("mods"))) fresh = p;
                 }
-                if (fresh == null) throw new IOException(t("W archiwum nie ma folderu mods.", "The archive has no mods folder."));
+                if (fresh == null) throw new IOException(t("The archive has no mods folder."));
                 List<String> copied = copyMissingBundled(fresh, folderOf(cur));
                 for (String id : copied) Mods.setEnabled(id, true);
                 SwingUtilities.invokeLater(() -> {
-                    setBusy(false, t("Przywrócono modów Patchbay: ", "Patchbay's mods restored: ") + copied.size());
+                    setBusy(false, t("Patchbay's mods restored: ") + copied.size());
                     modsPanel.patchbayChanged();
                     themesPanel.patchbayChanged();
                 });
@@ -1432,8 +1423,7 @@ public final class PatchbayLauncher {
         if (sel == null) return;
         if (bitwigRunning() || patchbayRunning()) {
             JOptionPane.showMessageDialog(frame,
-                t("Zamknij Bitwig Studio i okno Patchbay, a potem spróbuj ponownie.",
-                  "Quit Bitwig Studio and the Patchbay window, then try again."),
+                t("Quit Bitwig Studio and the Patchbay window, then try again."),
                 "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
             return;
         }
@@ -1448,7 +1438,7 @@ public final class PatchbayLauncher {
                     download(release.url(), zip, (done, total) -> SwingUtilities.invokeLater(() -> {
                         if (total > 0) bar.setValue((int) (done * 1000 / total));
                         else bar.setIndeterminate(true);
-                        statusLabel.setText(t("Pobieranie ", "Downloading ") + sel + ": " + done / 1_000_000 + " MB"
+                        statusLabel.setText(t("Downloading ") + sel + ": " + done / 1_000_000 + " MB"
                             + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
                     }));
                 }
@@ -1456,7 +1446,7 @@ public final class PatchbayLauncher {
                 installZip(zip, sel, s -> SwingUtilities.invokeLater(() -> statusLabel.setText(s)));
                 Files.deleteIfExists(zip);
                 SwingUtilities.invokeLater(() -> {
-                    setBusy(false, t("Gotowe. Aktywna wersja: ", "Done. Active version: ") + sel);
+                    setBusy(false, t("Done. Active version: ") + sel);
                     refreshLocal();
                     releasesLoadedKeepStatus();
                     modsPanel.patchbayChanged();
@@ -1481,11 +1471,11 @@ public final class PatchbayLauncher {
     private boolean showUpdate() {
         String newest = releases.get(0).version(), cur = currentVersion();
         boolean update = cur != null && compareVersions(newest, cur) > 0;
-        if (cur == null) latestLabel.setText(t("Najnowsza wersja: ", "Latest version: ") + newest);
+        if (cur == null) latestLabel.setText(t("Latest version: ") + newest);
         else if (update) latestLabel.setText("<html>" + Theme.UpdateBar.title(1) + " <font color='" + Theme.hex(Theme.MUTED) + "'>· " + cur + " → " + newest + "</font></html>");
-        else latestLabel.setText(t("Masz najnowszą wersję.", "You have the latest version."));
+        else latestLabel.setText(t("You have the latest version."));
         patchbayCount.set(update ? 1 : 0);
-        carryLabel.setText(update ? t("Mody i motywy przejdą do nowej wersji.", "Mods and themes move to the new version.") : " ");
+        carryLabel.setText(update ? t("Mods and themes move to the new version.") : " ");
         patchbayUpdate = update;
         patchbayTabBadge();
         return update;
@@ -1514,7 +1504,7 @@ public final class PatchbayLauncher {
         launcherLink.setFont(Theme.text(11f));
         launcherLink.setForeground(Theme.ACCENT);
         launcherLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        launcherLink.setToolTipText(t("Co nowego i aktualizacja Launchera", "What's new, and updating the launcher"));
+        launcherLink.setToolTipText(t("What's new, and updating the launcher"));
         launcherLink.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { showLauncherPage(); }
         });
@@ -1537,13 +1527,13 @@ public final class PatchbayLauncher {
         launcherLatest = r;
         fillLauncherPage();
         if (!SelfUpdate.newer(r)) return;
-        launcherLink.setText(t("Nowa wersja ", "New version ") + r.version());
-        launcherLink.getAccessibleContext().setAccessibleName(t("Nowa wersja Patchbay Launcher: ", "New Patchbay Launcher version: ") + r.version());
+        launcherLink.setText(t("New version ") + r.version());
+        launcherLink.getAccessibleContext().setAccessibleName(t("New Patchbay Launcher version: ") + r.version());
         launcherLink.setVisible(true);
         launcherLink.getParent().revalidate();
         if (!r.version().equals(I18n.setting("launcherNotified"))) {
             I18n.remember("launcherNotified", r.version());
-            notifyUser(t("Dostępna jest nowa wersja Patchbay Launcher: ", "A new Patchbay Launcher version is available: ") + r.version());
+            notifyUser(t("A new Patchbay Launcher version is available: ") + r.version());
         }
     }
 
@@ -1566,26 +1556,25 @@ public final class PatchbayLauncher {
         if (launcherUpdating) return;
         SelfUpdate.Release r = launcherLatest;
         boolean newer = SelfUpdate.newer(r);
-        JLabel state = newer ? Theme.label(VERSION + " · " + t("dostępna jest nowa wersja ", "a new version is available: ") + r.version(), Theme.mono(12f), Theme.ACCENT)
-            : Theme.label(VERSION + " · " + (r != null ? t("masz najnowszą wersję", "you have the newest version")
-                : t("nie udało się sprawdzić, czy jest nowa wersja", "couldn't check for a new version")), Theme.mono(12f), Theme.MUTED);
+        JLabel state = newer ? Theme.label(VERSION + " · " + t("a new version is available: ") + r.version(), Theme.mono(12f), Theme.ACCENT)
+            : Theme.label(VERSION + " · " + (r != null ? t("you have the newest version")
+                : t("couldn't check for a new version")), Theme.mono(12f), Theme.MUTED);
 
-        JButton page = Theme.button(t("Strona wydania", "Release page"), "secondary");
+        JButton page = Theme.button(t("Release page"), "secondary");
         page.addActionListener(e -> browse(r != null && r.page() != null ? r.page() : PROJECT + "/releases"));
         JComponent actions = Theme.row(8, page);
         JLabel status = Theme.label(" ", Theme.text(12f), Theme.MUTED);
         if (newer) {
-            JButton update = Theme.button(t("Aktualizuj", "Update"), "primary");
+            JButton update = Theme.button(t("Update"), "primary");
             update.addActionListener(e -> updateLauncher(r, status, update));
             actions = Theme.row(8, page, update);
-            status.setText(t("Launcher zamknie się na chwilę i uruchomi ponownie. Patchbay, mody i ustawienia zostają bez zmian.",
-                "The launcher closes for a moment and starts again. Patchbay, mods and settings stay as they are."));
+            status.setText(t("The launcher closes for a moment and starts again. Patchbay, mods and settings stay as they are."));
         }
 
         JPanel notes = new JPanel(new BorderLayout());
         notes.setOpaque(false);
         notes.add(whatsNew(r != null && (newer || r.version().equals(VERSION)) ? r.notes() : null), BorderLayout.CENTER);
-        JPanel left = section(Theme.label(t("Co nowego w ", "What's new in ") + (newer ? r.version() : VERSION), Theme.bold(13f), Theme.TEXT), null, notes);
+        JPanel left = section(Theme.label(t("What's new in ") + (newer ? r.version() : VERSION), Theme.bold(13f), Theme.TEXT), null, notes);
 
         JTextArea info = new JTextArea("…");
         info.setFont(Theme.mono(11f));
@@ -1594,11 +1583,11 @@ public final class PatchbayLauncher {
         info.setForeground(Theme.TEXT);
         info.setLineWrap(true);
         info.setWrapStyleWord(true);
-        JButton copy = Theme.button(t("Kopiuj", "Copy"), "secondary");
+        JButton copy = Theme.button(t("Copy"), "secondary");
         copy.setEnabled(false);
         copy.addActionListener(e -> {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(info.getText()), null);
-            copy.setText(t("Skopiowano", "Copied"));
+            copy.setText(t("Copied"));
         });
         new Thread(() -> {
             String text = SystemInfo.text();
@@ -1607,13 +1596,12 @@ public final class PatchbayLauncher {
         JPanel infoBody = new JPanel(new BorderLayout(0, 8));
         infoBody.setOpaque(false);
         infoBody.add(info, BorderLayout.CENTER);
-        infoBody.add(Theme.wrapped(t("Wklej to do zgłoszenia problemu. Same wersje i nazwy, bez danych osobistych.",
-            "Paste this into a problem report. Versions and names only, nothing personal."), 380, Theme.MUTED, 12f), BorderLayout.SOUTH);
+        infoBody.add(Theme.wrapped(t("Paste this into a problem report. Versions and names only, nothing personal."), 380, Theme.MUTED, 12f), BorderLayout.SOUTH);
 
         JPanel right = new JPanel();
         right.setOpaque(false);
         right.setLayout(new BoxLayout(right, BoxLayout.Y_AXIS));
-        right.add(section(Theme.label(t("Informacje o systemie", "System information"), Theme.bold(13f), Theme.TEXT), copy, infoBody));
+        right.add(section(Theme.label(t("System information"), Theme.bold(13f), Theme.TEXT), copy, infoBody));
         JPanel rightTop = new JPanel(new BorderLayout());
         rightTop.setOpaque(false);
         rightTop.add(right, BorderLayout.NORTH);
@@ -1632,12 +1620,11 @@ public final class PatchbayLauncher {
     private void reportFailedUpdate() {
         String why = SelfUpdate.takeFailure();
         if (why == null) return;
-        Object[] choice = { t("Strona wydania", "Release page"), "OK" };
+        Object[] choice = { t("Release page"), "OK" };
         int pick = JOptionPane.showOptionDialog(frame, Theme.message(
-            t("Nie udało się zainstalować nowej wersji Launchera, więc działa dalej ta sama (", "The new launcher version couldn't be put in place, so this one is still running (")
-            + VERSION + t("). Pobierz nową wersję ze strony wydania i zastąp nią folder Launchera; ustawienia, Patchbay i mody zostaną.",
-                "). Get the new version from the release page and replace the launcher's folder with it; settings, Patchbay and mods stay.")
-            + "\n\n" + t("Szczegóły: ", "Details: ") + why),
+            t("The new launcher version couldn't be put in place, so this one is still running (")
+            + VERSION + t("). Get the new version from the release page and replace the launcher's folder with it; settings, Patchbay and mods stay.")
+            + "\n\n" + t("Details: ") + why),
             "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, choice, choice[0]);
         if (pick == 0) Platform.open(PROJECT + "/releases/latest");
     }
@@ -1661,7 +1648,7 @@ public final class PatchbayLauncher {
     private static JComponent whatsNew(String releaseNotes) {
         String notes = SelfUpdate.whatsNewHtml(releaseNotes != null ? releaseNotes : bundledNotes());
         JEditorPane text = new JEditorPane("text/html", "<html><body style='font-family:" + Theme.text(13f).getFamily() + "; font-size:13pt; color:"
-            + Theme.hex(Theme.TEXT) + ";'>" + (notes != null ? notes : "<p>" + t("Opis zmian jest na stronie wydania.", "The changes are described on the release page.") + "</p>")
+            + Theme.hex(Theme.TEXT) + ";'>" + (notes != null ? notes : "<p>" + t("The changes are described on the release page.") + "</p>")
             + "</body></html>");
         text.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         text.setFont(Theme.text(13f));
@@ -1680,8 +1667,7 @@ public final class PatchbayLauncher {
     private void updateLauncher(SelfUpdate.Release r, JLabel status, JButton update) {
         Path root = SelfUpdate.installRoot();
         if (root == null) {
-            status.setText(t("Ta kopia nie może się zaktualizować sama: pobierz nową wersję ze strony wydania.",
-                "This copy can't update itself: get the new version from the release page."));
+            status.setText(t("This copy can't update itself: get the new version from the release page."));
             browse(r.page() != null ? r.page() : PROJECT + "/releases");
             return;
         }
@@ -1691,7 +1677,7 @@ public final class PatchbayLauncher {
             try {
                 SelfUpdate.prepare(r, root, line -> SwingUtilities.invokeLater(() -> status.setText(line)));
                 SwingUtilities.invokeLater(() -> {
-                    status.setText(t("Uruchamianie nowej wersji…", "Starting the new version…"));
+                    status.setText(t("Starting the new version…"));
                     javax.swing.Timer quit = new javax.swing.Timer(600, e -> System.exit(0));
                     quit.setRepeats(false);
                     quit.start();
@@ -1709,11 +1695,11 @@ public final class PatchbayLauncher {
 
     private void start() {
         if (patchbayRunning()) {
-            JOptionPane.showMessageDialog(frame, t("Patchbay jest już uruchomiony.", "Patchbay is already running."),
+            JOptionPane.showMessageDialog(frame, t("Patchbay is already running."),
                 "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        setBusy(true, t("Sprawdzanie wersji Bitwiga…", "Checking the Bitwig version…"));
+        setBusy(true, t("Checking the Bitwig version…"));
         new Thread(() -> {
             String bitwig = Platform.bitwigVersion(), cur = currentVersion();
             Path root = cur == null ? null : folderOf(cur);
@@ -1732,12 +1718,11 @@ public final class PatchbayLauncher {
      */
     private boolean startAnyway(String bitwig, String patchbay, List<String> covered) {
         String list = covered.size() <= 6 ? String.join(", ", covered) : String.join(", ", covered.subList(0, 5)) + " … " + covered.get(covered.size() - 1);
-        String message = "<html><body style='width:420px'><p><b>Patchbay " + patchbay + t(" nie obsługuje Twojego Bitwiga ", " doesn't support your Bitwig ") + bitwig + ".</b></p><br>"
-            + "<p>" + t("Obsługiwane wersje Bitwiga (", "Supported Bitwig versions (") + Compat.platformName(Platform.suffix()) + "): " + list + "</p><br><p>"
-            + t("Z tym Bitwigiem Patchbay się nie uruchomi (zakończy się błędem „exit code 1”). Sprawdź w sekcji Patchbay, czy jest nowsza wersja, albo zainstaluj obsługiwaną wersję Bitwiga.",
-                "Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Check the Patchbay section for a newer version, or install a supported Bitwig version.")
+        String message = "<html><body style='width:420px'><p><b>Patchbay " + patchbay + t(" doesn't support your Bitwig ") + bitwig + ".</b></p><br>"
+            + "<p>" + t("Supported Bitwig versions (") + Compat.platformName(Platform.suffix()) + "): " + list + "</p><br><p>"
+            + t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Check the Patchbay section for a newer version, or install a supported Bitwig version.")
             + "</p></body></html>";
-        String cancel = t("Anuluj", "Cancel"), anyway = t("Uruchom mimo to", "Start anyway");
+        String cancel = t("Cancel"), anyway = t("Start anyway");
         int pick = JOptionPane.showOptionDialog(frame, message, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
             null, new String[] { anyway, cancel }, cancel);
         return pick == 0;
@@ -1746,7 +1731,7 @@ public final class PatchbayLauncher {
     private void launch() {
         try {
             startPatchbay();
-            setBusy(true, t("Uruchamianie Patchbay…", "Starting Patchbay…"));
+            setBusy(true, t("Starting Patchbay…"));
             javax.swing.Timer quit = new javax.swing.Timer(2500, e -> System.exit(0));
             quit.setRepeats(false);
             quit.start();
@@ -1807,11 +1792,11 @@ public final class PatchbayLauncher {
             // the window below still shows the details
         }
         if (GraphicsEnvironment.isHeadless()) { System.exit(1); return; }
-        String copy = t("Skopiuj szczegóły", "Copy the details"), folder = t("Pokaż folder z logami", "Show the log folder"), close = t("Zamknij", "Close");
+        String copy = t("Copy the details"), folder = t("Show the log folder"), close = t("Close");
         String first = t.toString();
-        String message = t("Patchbay Launcher nie mógł się uruchomić.", "Patchbay Launcher couldn't start.") + "\n\n"
+        String message = t("Patchbay Launcher couldn't start.") + "\n\n"
             + (first.length() > 300 ? first.substring(0, 300) + "…" : first) + "\n\n"
-            + t("Szczegóły są w pliku: ", "The details are in the file: ") + log;
+            + t("The details are in the file: ") + log;
         while (true) {
             int pick = JOptionPane.showOptionDialog(null, message, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.ERROR_MESSAGE,
                 null, new String[] { copy, folder, close }, close);
@@ -1874,7 +1859,7 @@ public final class PatchbayLauncher {
                 check(entry.contains("Exec=\"/home/a b/x\\\\$y/patchbay-launcher\"") && entry.contains("StartupWMClass=PatchbayLauncher"),
                     "Linux: menu entry quotes the script's path");
             }
-            check(I18n.CODES.size() == 4 && I18n.needs("A", "b", "1.0", null).contains("b"), "four languages, requirement note built");
+            check(I18n.CODES.equals(java.util.List.of("en", "de", "fr")) && I18n.needs("A", "b", "1.0", null).contains("b"), "three languages, requirement note built");
             Path trees = Files.createTempDirectory("trees");
             Files.writeString(trees.resolve("a_folders.tree.json"), "{\"tree\":[{\"path\":\"one/mod.json\"},{\"path\":\"src/two/mod.json\"}]}");
             Files.writeString(trees.resolve("a_elsewhere.tree.json"), "{\"tree\":[{\"path\":\"src/two/mod.json\"},{\"path\":\"README.md\"}]}");

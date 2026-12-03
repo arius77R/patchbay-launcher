@@ -9,14 +9,14 @@ import java.util.List;
 
 /**
  * The guide (Instrukcja): how to use this version, built into the launcher so it works offline and fits the
- * version in hand, in the launcher's language (Polish, English, German or French).
+ * version in hand, in the launcher's language (English, German or French).
  */
 final class Guide {
     private Guide() { }
 
     /** The guide's text (a small Markdown: ## headings, paragraphs, - and 1. lists, | tables |, **bold**, `code`, [links](url)). */
     static String markdown() {
-        String lang = List.of("pl", "de", "fr").contains(I18n.lang()) ? I18n.lang() : "en";
+        String lang = List.of("de", "fr").contains(I18n.lang()) ? I18n.lang() : "en";
         try (InputStream in = Guide.class.getResourceAsStream("/guide/guide-" + lang + ".md")) {
             return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException unreadable) {
@@ -36,7 +36,7 @@ final class Guide {
         text.setCaretPosition(0);
         JScrollPane scroll = Theme.scrolling(text); // follows the window's width, so the lines wrap
         SwingUtilities.invokeLater(() -> scroll.getVerticalScrollBar().setValue(0));
-        return Theme.page(PatchbayLauncher.t("Instrukcja", "Guide"), Theme.label("Patchbay Launcher " + PatchbayLauncher.VERSION, Theme.mono(12f), Theme.MUTED),
+        return Theme.page(PatchbayLauncher.t("Guide"), Theme.label("Patchbay Launcher " + PatchbayLauncher.VERSION, Theme.mono(12f), Theme.MUTED),
             null, scroll, null, null);
     }
 

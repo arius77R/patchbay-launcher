@@ -1,6 +1,6 @@
 # Patchbay Launcher guide
 
-The same guide is in the launcher (Guide button on the bottom bar), in English, Polish, German and French.
+The same guide is in the launcher (Guide button on the bottom bar), in English, German and French.
 
 Patchbay Launcher installs and starts Patchbay (BML) and gets mods, devices and themes for Bitwig Studio, with no Terminal. It sorts the lists into categories and favourites, lets you switch things off and uninstall them, adds new Sources and warns about mods their authors removed or withdrew.
 

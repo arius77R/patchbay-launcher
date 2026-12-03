@@ -10,21 +10,21 @@ import java.util.Map;
 import java.util.Properties;
 
 /**
- * Interface languages: Polish, English, German, French. The language follows the system unless
+ * Interface languages: English, German, French. The language follows the system unless
  * the user picks one; the pick is kept in settings.properties in the launcher's folder.
- * Polish and English texts are written at the call site (PatchbayLauncher.t); German and French
+ * English texts are written at the call site (PatchbayLauncher.t); German and French
  * are looked up here by the English text, and fall back to English when a text is missing.
  */
 final class I18n {
     private I18n() { }
 
-    static final List<String> CODES = List.of("pl", "en", "de", "fr");
+    static final List<String> CODES = List.of("en", "de", "fr");
     static final String AUTO = "auto";
     private static String lang;
 
     static Path settingsFile() { return PatchbayLauncher.data().resolve("settings.properties"); }
 
-    /** The user's pick: auto, pl, en, de or fr. */
+    /** The user's pick: auto, en, de or fr. */
     static String choice() {
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(settingsFile())) {
@@ -83,9 +83,8 @@ final class I18n {
         return lang;
     }
 
-    static String t(String pl, String en) {
+    static String t(String en) {
         return switch (lang()) {
-            case "pl" -> pl;
             case "de" -> other(en, 0);
             case "fr" -> other(en, 1);
             default -> en;
@@ -574,8 +573,6 @@ final class I18n {
     static String needs(String mod, String id, String minVersion, String installedVersion) {
         boolean min = minVersion != null, absent = installedVersion == null;
         return switch (lang()) {
-            case "pl" -> mod + " wymaga „" + id + "”" + (min ? " w wersji co najmniej " + minVersion : "")
-                + (absent ? ", którego nie ma w tej instalacji." : "; zainstalowana jest " + installedVersion + ". Zaktualizuj Patchbay.");
             case "de" -> mod + " benötigt „" + id + "“" + (min ? " in Version " + minVersion + " oder neuer" : "")
                 + (absent ? ", das in dieser Installation fehlt." : "; installiert ist " + installedVersion + ". Aktualisiere Patchbay.");
             case "fr" -> mod + " nécessite « " + id + " »" + (min ? " en version " + minVersion + " ou plus récente" : "")
