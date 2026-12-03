@@ -1037,7 +1037,7 @@ public final class Theme {
      * with a status line on the left and actions on the right. Any part may be null.
      */
     /**
-     * A section with a list, the same on every such tab: the title with the counts at the right of its line,
+     * A section with a list, the same on every such tab: the counts at the right of the first line (no title: the tab names it),
      * an optional strip under it, the list beside its details (see split with tools), and the foot.
      */
     static JPanel listPage(String title, JLabel stats, JComponent strip, JComponent body, JComponent footLeft, JComponent footRight) {
@@ -1045,8 +1045,7 @@ public final class Theme {
         stats.setHorizontalAlignment(SwingConstants.RIGHT);
         JPanel titleLine = new JPanel(new BorderLayout(16, 0));
         titleLine.setOpaque(false);
-        titleLine.add(label(title, bold(20f), TEXT), BorderLayout.WEST);
-        titleLine.add(stats, BorderLayout.CENTER);
+        titleLine.add(stats, BorderLayout.CENTER); // no title: the Mods / Devices / Themes tab above already names the page
         JPanel top = new JPanel(new BorderLayout(0, 10));
         top.setOpaque(false);
         top.add(titleLine, BorderLayout.NORTH);
@@ -1056,7 +1055,7 @@ public final class Theme {
         all.add(top, BorderLayout.NORTH);
         all.add(body, BorderLayout.CENTER);
         JPanel p = page(title, null, null, all, footLeft, footRight);
-        // page() adds its own title line: this layout has the title in its first row instead
+        // page() adds its own title line: this layout has only the counts in its first row
         p.remove(((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.NORTH));
         ((JComponent) ((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.CENTER)).setBorder(
             new EmptyBorder(16, 18, footLeft == null && footRight == null ? 18 : 0, 18));
