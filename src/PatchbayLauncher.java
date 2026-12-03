@@ -1063,8 +1063,7 @@ public final class PatchbayLauncher {
     private JDialog settings;
 
     /**
-     * Settings, in a window over the launcher: Look, Interface size (not on a Mac, where the system scales) and Language
-     * first, then the other settings.
+     * Settings, in a window over the launcher: Look and Language first, then the other settings.
      */
     private void showSettings() {
         if (settings != null && settings.isShowing()) { settings.toFront(); return; }
@@ -1080,10 +1079,6 @@ public final class PatchbayLauncher {
         col.setOpaque(false);
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.add(settingsRow(t("Look"), looks()));
-        if (!Platform.MAC) {
-            col.add(Box.createVerticalStrut(22));
-            col.add(settingsRow(t("Interface size"), sizes()));
-        }
         col.add(Box.createVerticalStrut(22));
         col.add(settingsRow(t("Language"), languageBox));
         col.add(Box.createVerticalStrut(18));
@@ -1265,37 +1260,7 @@ public final class PatchbayLauncher {
         return row;
     }
 
-    /** The interface sizes besides the system's own (100 %), as sun.java2d.uiScale takes them. */
-    private static final List<String> SIZES = List.of("0.75", "0.9", "1.25", "1.5");
-
-    /** Interface size: the window smaller or larger than the system makes it (Windows and Linux); kept in the settings, used at the next start. */
-    private static JComponent sizes() {
-        JPanel col = new JPanel();
-        col.setOpaque(false);
-        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
-        JPanel strip = Theme.tabStrip(t("Interface size"));
-        String kept = String.valueOf(I18n.setting("interfaceSize"));
-        String[][] steps = { { "0.75", "75 %" }, { "0.9", "90 %" }, { "", "100 %" }, { "1.25", "125 %" }, { "1.5", "150 %" } };
-        List<JButton> keys = new ArrayList<>();
-        for (String[] step : steps) {
-            JButton b = Theme.button(step[1], "nav");
-            b.setFont(Theme.mono(12f));
-            b.putClientProperty("current", step[0].equals(kept) || step[0].isEmpty() && !SIZES.contains(kept));
-            b.addActionListener(e -> {
-                I18n.remember("interfaceSize", step[0]);
-                for (JButton k : keys) { k.putClientProperty("current", k == b); k.repaint(); }
-            });
-            keys.add(b);
-            strip.add(b);
-        }
-        strip.setAlignmentX(Component.LEFT_ALIGNMENT);
-        col.add(strip);
-        col.add(Box.createVerticalStrut(6));
-        col.add(Theme.label(t("Takes effect after a restart."), Theme.text(12f), Theme.MUTED));
-        return col;
-    }
-
-    /** Everything else in Settings, under Look, Interface size and Language: backup, the data folder, the GitHub memory, who makes the launcher. */
+    /** Everything else in Settings, under Look and Language: backup, the data folder, the GitHub memory, who makes the launcher. */
     private JComponent otherSettings() {
         JPanel col = new JPanel();
         col.setOpaque(false);
@@ -1969,9 +1934,6 @@ public final class PatchbayLauncher {
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("--selftest")) { SelfTest.run(args); return; }
-        // Interface size from Settings (Windows and Linux): before anything starts the toolkit, which fixes the scale
-        String size = I18n.setting("interfaceSize");
-        if (!Platform.MAC && size != null && SIZES.contains(size)) System.setProperty("sun.java2d.uiScale", size);
         if (Platform.MAC) {
             System.setProperty("apple.awt.application.name", "Patchbay Launcher");
             System.setProperty("apple.awt.application.appearance", Theme.chosenLook().dark() ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");

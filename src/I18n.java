@@ -500,7 +500,6 @@ final class I18n {
         add("Close", "Schließen", "Fermer");
         add("Look", "Aussehen", "Apparence");
         add("Filter", "Filter", "Filtre");
-        add("Interface size", "Größe der Oberfläche", "Taille de l'interface");
         add("Modern dark", "Modern dunkel", "Moderne sombre");
         add("Modern light", "Modern hell", "Moderne clair");
         add("default", "Standard", "par défaut");
@@ -513,7 +512,6 @@ final class I18n {
             "L'interrupteur de la barre du bas passe de sombre à clair.");
         add("Style", "Stil", "Style");
         add("Colour", "Farbe", "Couleur");
-        add("Takes effect after a restart.", "Gilt nach einem Neustart.", "Prend effet après un redémarrage.");
         add("Patchbay Launcher couldn't start.", "Patchbay Launcher konnte nicht gestartet werden.", "Patchbay Launcher n'a pas pu démarrer.");
         add("Copy the details", "Details kopieren", "Copier les détails");
         add("Show the log folder", "Log-Ordner anzeigen", "Afficher le dossier des journaux");
