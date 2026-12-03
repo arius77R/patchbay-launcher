@@ -75,6 +75,10 @@ Full rules, the list of categories, a checklist and a ready-made prompt for an A
 
 The launcher bundles [Inter](https://rsms.me/inter/) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License 1.1 (`res/fonts/`).
 
+## Classic Look
+
+The Classic look on Windows (Windows Classic, Luna and Aero, light and dark, with a colour choice) is [Classic Look](https://github.com/asanielofficial/Classic-Look) by asanielofficial, used with his permission: the palettes in `res/themes.json` and its drawing recipes, ported to Swing in `src/ClassicLook.java`.
+
 ## Building
 
 Requires JDK 21. MinGW-w64 (`x86_64-w64-mingw32-gcc`) is optional, for the Windows `.exe`.

@@ -1,0 +1,331 @@
+import javax.swing.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.plaf.ComponentUI;
+import javax.swing.plaf.basic.BasicProgressBarUI;
+import javax.swing.plaf.basic.BasicScrollBarUI;
+import java.awt.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+
+/**
+ * Classic Look by asanielofficial (github.com/asanielofficial/Classic-Look), used in Patchbay Launcher with its
+ * author's permission: the palettes of its themes.json (Windows Classic, Luna, Aero; light and dark), the Color
+ * setting and the drawing recipes of its THEMING.md, ported to Swing in his fork of this launcher. Everything is
+ * built from edge() and raised(). Offered on Windows only, as the Classic look (Theme.Look.CLASSIC).
+ */
+final class ClassicLook {
+    private ClassicLook() { }
+
+    enum Style { BEVEL, LUNA, AERO }
+
+    /** An id with the name shown for it. */
+    record Choice(String id, String name) { @Override public String toString() { return name; } }
+
+    static final class Palette {
+        Style style;
+        boolean dark;
+        private final Map<String, Color> tokens = new LinkedHashMap<>();
+        Color get(String token) { return tokens.get(token); }
+        void set(String token, Color c) { tokens.put(token, c); }
+        Palette copy() { Palette p = new Palette(); p.style = style; p.dark = dark; p.tokens.putAll(tokens); return p; }
+    }
+
+    // ---------- themes.json ----------
+
+    private static final Map<String, Object> FILE = load();
+
+    private static Map<String, Object> load() {
+        try (InputStream in = ClassicLook.class.getResourceAsStream("/themes.json")) {
+            if (in == null) throw new IllegalStateException("themes.json is missing from the launcher");
+            return Mods.Json.object(Mods.Json.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8)));
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private static List<Choice> choices(String key) {
+        List<Choice> out = new ArrayList<>();
+        for (Object o : Mods.Json.array(FILE.get(key))) {
+            Map<String, Object> m = Mods.Json.object(o);
+            out.add(new Choice(Mods.Json.text(m, "id"), Mods.Json.text(m, "name")));
+        }
+        return out;
+    }
+
+    static List<Choice> themes() { return choices("themes"); }
+
+    static List<Choice> colours() {
+        List<Choice> out = choices("colours");
+        out.add(0, new Choice("default", "Default"));
+        return out;
+    }
+
+    private static Map<String, Object> entry(String key, String id) {
+        for (Object o : Mods.Json.array(FILE.get(key))) {
+            Map<String, Object> m = Mods.Json.object(o);
+            if (Mods.Json.text(m, "id").equals(id)) return m;
+        }
+        return null;
+    }
+
+    /** An unknown theme id falls back to classic, an unknown colour to default. */
+    static String themeId(String id) { return entry("themes", id) != null ? id : "classic"; }
+    static String colourId(String id) { return entry("colours", id) != null ? id : "default"; }
+
+    static Palette palette(String theme, boolean dark, String colour) {
+        Map<String, Object> t = entry("themes", themeId(theme));
+        Palette p = new Palette();
+        p.style = switch (Mods.Json.text(t, "style")) { case "luna" -> Style.LUNA; case "aero" -> Style.AERO; default -> Style.BEVEL; };
+        for (Map.Entry<String, Object> e : Mods.Json.object(t.get(dark ? "dark" : "light")).entrySet())
+            p.set(e.getKey(), Color.decode(String.valueOf(e.getValue())));
+        p.dark = dark;
+        // the fixed values of the recipes
+        p.tokens.putIfAbsent("buttonOutline", p.style == Style.LUNA ? new Color(dark ? 0x6d8fc2 : 0x24518f) : p.get("dark"));
+        p.tokens.putIfAbsent("hoverTop", new Color(dark ? 0x40637f : 0xeaf6fd));
+        p.tokens.putIfAbsent("hoverBottom", new Color(dark ? 0x27465f : 0xa7d9f5));
+        p.tokens.putIfAbsent("tooltip", dark ? p.get("window") : new Color(0xffffe1));
+        p.tokens.putIfAbsent("tooltipText", p.get("text"));
+        p.tokens.putIfAbsent("tooltipOutline", dark ? p.get("border") : Color.BLACK);
+        Map<String, Object> c = entry("colours", colour);
+        return c == null ? p : withColour(p, Color.decode(Mods.Json.text(c, "value")));
+    }
+
+    private static Palette withColour(Palette original, Color colour) {
+        Palette p = original.copy();
+        p.set("selection", colour);
+        p.set("selectionText", contrast(colour, Color.WHITE) >= contrast(colour, Color.BLACK) ? Color.WHITE : Color.BLACK);
+        p.set("wave", p.dark ? brighter(colour, .5f) : colour);
+        float[] hsb = Color.RGBtoHSB(colour.getRed(), colour.getGreen(), colour.getBlue(), null);
+        float strength = Math.min(1f, hsb[1] * 2f);
+        List<String> tinted = new ArrayList<>(List.of("title1", "title2", "border"));
+        if (p.style != Style.BEVEL) tinted.add("buttonOutline");
+        if (p.style == Style.AERO) tinted.addAll(List.of("hover", "hoverTop", "hoverBottom"));
+        for (String key : tinted) p.set(key, tint(original.get(key), hsb[0], strength));
+        Color title = p.get("titleText");
+        if (Math.min(contrast(title, p.get("title1")), contrast(title, p.get("title2"))) < 3) {
+            double white = Math.min(contrast(Color.WHITE, p.get("title1")), contrast(Color.WHITE, p.get("title2")));
+            double black = Math.min(contrast(Color.BLACK, p.get("title1")), contrast(Color.BLACK, p.get("title2")));
+            p.set("titleText", white >= black ? Color.WHITE : Color.BLACK);
+        }
+        return p;
+    }
+
+    /** c in another hue at the same luminance, so it is as light to the eye as before. */
+    private static Color tint(Color c, float hue, float strength) {
+        float saturation = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null)[1] * strength;
+        double target = luminance(c);
+        boolean fade = luminance(Color.getHSBColor(hue, saturation, 1f)) < target;
+        float low = 0f, high = 1f;
+        for (int i = 0; i < 16; i++) {
+            float mid = (low + high) / 2;
+            Color trial = fade ? Color.getHSBColor(hue, saturation * (1 - mid), 1f) : Color.getHSBColor(hue, saturation, mid);
+            if (luminance(trial) < target) low = mid; else high = mid;
+        }
+        float x = (low + high) / 2;
+        return fade ? Color.getHSBColor(hue, saturation * (1 - x), 1f) : Color.getHSBColor(hue, saturation, x);
+    }
+
+    // ---------- colour arithmetic ----------
+
+    static double luminance(Color c) { return 0.2126 * linear(c.getRed()) + 0.7152 * linear(c.getGreen()) + 0.0722 * linear(c.getBlue()); }
+
+    private static double linear(int v) {
+        double x = v / 255.0;
+        return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+    }
+
+    static double contrast(Color a, Color b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    static Color darker(Color c, float a) {
+        return new Color(Math.round(c.getRed() / (1 + a)), Math.round(c.getGreen() / (1 + a)), Math.round(c.getBlue() / (1 + a)));
+    }
+
+    static Color brighter(Color c, float a) {
+        return new Color(Math.round(255 - (255 - c.getRed()) / (1 + a)), Math.round(255 - (255 - c.getGreen()) / (1 + a)),
+            Math.round(255 - (255 - c.getBlue()) / (1 + a)));
+    }
+
+    /** a with share t of b. */
+    static Color mix(Color a, Color b, float t) {
+        return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t), Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
+            Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    // ---------- the current palette and the two primitives ----------
+
+    static Palette pal;
+    static Color c(String token) { return pal.get(token); }
+    static boolean bevel() { return pal.style == Style.BEVEL; }
+
+    private static void ring(Graphics g, int x, int y, int w, int h, Color topLeft, Color bottomRight) {
+        g.setColor(topLeft);
+        g.fillRect(x, y, w - 1, 1);
+        g.fillRect(x, y, 1, h - 1);
+        g.setColor(bottomRight);
+        g.fillRect(x, y + h - 1, w, 1);
+        g.fillRect(x + w - 1, y, 1, h);
+    }
+
+    /** The edge of a field (sunken) or of a menu, frame or header cell (raised). */
+    static void edge(Graphics g, int x, int y, int w, int h, boolean sunken) {
+        if (bevel()) {
+            ring(g, x, y, w, h, c(sunken ? "shadow" : "edge"), c(sunken ? "edge" : "dark"));
+            ring(g, x + 1, y + 1, w - 2, h - 2, c(sunken ? "dark" : "light"), c(sunken ? "light" : "shadow"));
+        } else {
+            Color line = c(sunken ? "border" : "shadow");
+            ring(g, x, y, w, h, line, line);
+        }
+    }
+
+    /** The surface of a button or a thumb. */
+    static void raised(Graphics g, int x, int y, int w, int h, boolean pressed, boolean hovered) {
+        if (bevel()) {
+            g.setColor(c("face"));
+            g.fillRect(x, y, w, h);
+            edge(g, x, y, w, h, pressed);
+            return;
+        }
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        boolean aero = pal.style == Style.AERO, hot = aero && hovered;
+        Color top = c("buttonTop"), bottom = c("buttonBottom");
+        if (hot) { top = c("hoverTop"); bottom = c("hoverBottom"); }
+        else if (pressed) { top = darker(c("buttonBottom"), .08f); bottom = darker(c("buttonTop"), .08f); }
+        if (aero && !pressed) // the glass split
+            g2.setPaint(new LinearGradientPaint(x, y, x, y + h, new float[] { 0f, .48f, .52f, 1f },
+                new Color[] { top, darker(top, .03f), brighter(bottom, .05f), bottom }));
+        else g2.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
+        g2.fillRoundRect(x, y, w, h, 6, 6);
+        g2.setColor(hot ? c("hover") : c("buttonOutline"));
+        g2.drawRoundRect(x, y, w - 1, h - 1, 6, 6);
+        if (pal.style == Style.LUNA && hovered) {
+            g2.setColor(c("hover"));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.draw(new java.awt.geom.RoundRectangle2D.Float(x + 1.75f, y + 1.75f, w - 3.5f, h - 3.5f, 4, 4));
+        }
+        g2.dispose();
+    }
+
+    /** The keyboard focus, which the recipes leave to each project: the dotted line of old. */
+    static void focus(Graphics g, int x, int y, int w, int h) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setColor(c("text"));
+        g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] { 1f, 1f }, 0f));
+        g2.drawRect(x, y, w - 1, h - 1);
+        g2.dispose();
+    }
+
+    /** The title bar's gradient: left to right in bevel, top to bottom otherwise, with aero's sheen. */
+    static void titleBar(Graphics g, int x, int y, int w, int h) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setPaint(bevel() ? new GradientPaint(x, y, c("title1"), x + w, y, c("title2"))
+            : new GradientPaint(x, y, c("title1"), x, y + h, c("title2")));
+        g2.fillRect(x, y, w, h);
+        if (pal.style == Style.AERO) {
+            g2.setColor(new Color(255, 255, 255, pal.dark ? 20 : 89));
+            g2.fillRect(x, y, w, h / 2);
+        }
+        g2.dispose();
+    }
+
+    /** A tick in a 13 x 13 box. */
+    static void checkBox(Graphics g, int x, int y, boolean on, boolean enabled) {
+        g.setColor(c("window"));
+        g.fillRect(x, y, 13, 13);
+        edge(g, x, y, 13, 13, true);
+        if (!on) return;
+        g.setColor(enabled ? c("text") : mix(c("text"), c("window"), .5f));
+        for (int i = 0; i < 7; i++) g.fillRect(x + 3 + i, y + (i < 3 ? 5 + i : 9 - i), 1, 3);
+    }
+
+    // ---------- borders and component looks ----------
+
+    /** A sunken or raised edge around a component, with room inside. */
+    static final class Edge extends AbstractBorder {
+        private final boolean sunken;
+        private final Insets pad;
+        Edge(boolean sunken, int top, int left, int bottom, int right) { this.sunken = sunken; pad = new Insets(top, left, bottom, right); }
+        @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) { edge(g, x, y, w, h, sunken); }
+        @Override public Insets getBorderInsets(Component c) { return (Insets) pad.clone(); }
+        @Override public Insets getBorderInsets(Component c, Insets i) { i.set(pad.top, pad.left, pad.bottom, pad.right); return i; }
+    }
+
+    /** 16 wide, with arrow buttons, a light track and a raised thumb. */
+    public static final class ScrollBar extends BasicScrollBarUI {
+        public static ComponentUI createUI(JComponent c) { return new ScrollBar(); }
+
+        @Override protected JButton createDecreaseButton(int o) { return arrow(o); }
+        @Override protected JButton createIncreaseButton(int o) { return arrow(o); }
+
+        private static JButton arrow(int direction) {
+            JButton b = new JButton() {
+                @Override public void updateUI() { setUI(new javax.swing.plaf.basic.BasicButtonUI()); }
+                @Override protected void paintComponent(Graphics g) {
+                    boolean down = getModel().isPressed();
+                    raised(g, 0, 0, getWidth(), getHeight(), down, getModel().isRollover());
+                    triangle(g, getWidth() / 2 + (down ? 1 : 0), getHeight() / 2 + (down ? 1 : 0), direction, c("text"));
+                }
+            };
+            b.setPreferredSize(new Dimension(16, 16));
+            b.setBorderPainted(false);
+            b.setFocusable(false);
+            b.setRolloverEnabled(true);
+            return b;
+        }
+
+        @Override public Dimension getPreferredSize(JComponent c) {
+            return scrollbar.getOrientation() == JScrollBar.VERTICAL ? new Dimension(16, 64) : new Dimension(64, 16);
+        }
+        @Override protected Dimension getMinimumThumbSize() { return new Dimension(16, 16); }
+        @Override protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
+            g.setColor(c("light"));
+            g.fillRect(r.x, r.y, r.width, r.height);
+        }
+        @Override protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
+            if (!r.isEmpty()) raised(g, r.x, r.y, r.width, r.height, false, isThumbRollover());
+        }
+    }
+
+    /** A small solid arrow pointing in a SwingConstants direction. */
+    static void triangle(Graphics g, int cx, int cy, int direction, Color colour) {
+        g.setColor(colour);
+        for (int i = 0; i < 4; i++) {
+            switch (direction) {
+                case SwingConstants.NORTH -> g.fillRect(cx - i, cy - 2 + i, 2 * i + 1, 1);
+                case SwingConstants.SOUTH -> g.fillRect(cx - i, cy + 2 - i, 2 * i + 1, 1);
+                case SwingConstants.WEST -> g.fillRect(cx - 2 + i, cy - i, 1, 2 * i + 1);
+                default -> g.fillRect(cx + 2 - i, cy - i, 1, 2 * i + 1);
+            }
+        }
+    }
+
+    /** A sunken trough with selection blocks 8 wide, 2 apart. */
+    public static final class Progress extends BasicProgressBarUI {
+        public static ComponentUI createUI(JComponent c) { return new Progress(); }
+        @Override public void paint(Graphics g, JComponent c) {
+            int w = c.getWidth(), h = c.getHeight();
+            if (progressBar.isIndeterminate()) {
+                Rectangle box = getBox(new Rectangle());
+                blocks(g, w, h, box == null ? 0 : box.x, box == null ? 0 : box.x + box.width);
+            } else blocks(g, w, h, 0, (int) Math.round(w * progressBar.getPercentComplete()));
+        }
+    }
+
+    /** The progress recipe for a trough w x h, filled between from and to. */
+    static void blocks(Graphics g, int w, int h, int from, int to) {
+        g.setColor(c("face"));
+        g.fillRect(0, 0, w, h);
+        edge(g, 0, 0, w, h, true);
+        g.setColor(c("selection"));
+        for (int x = 3; x < w - 3; x += 10)
+            if (x >= from && x < to) g.fillRect(x, 3, Math.min(8, w - 3 - x), h - 6);
+    }
+}

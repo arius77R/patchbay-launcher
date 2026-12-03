@@ -868,6 +868,7 @@ final class Sources {
                 text.add(note);
             }
             row.add(text, BorderLayout.CENTER);
+            if (selected) Theme.inkLabels(text);
             row.getAccessibleContext().setAccessibleName(x.repo());
             java.awt.event.MouseAdapter pick = new java.awt.event.MouseAdapter() {
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) { pick(x, inFound); }
@@ -1059,6 +1060,7 @@ final class Sources {
             meta.setAlignmentX(LEFT_ALIGNMENT);
             text.add(meta);
             row.add(text, BorderLayout.CENTER);
+            if (selected) Theme.inkLabels(text);
             JButton edit = Theme.button(PatchbayLauncher.t("Edit"), "secondary");
             edit.putClientProperty("small", true);
             edit.setFont(Theme.text(12f));

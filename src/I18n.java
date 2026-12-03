@@ -505,12 +505,14 @@ final class I18n {
         add("Modern light", "Modern hell", "Moderne clair");
         add("default", "Standard", "par défaut");
         add("Classic (Windows)", "Klassisch (Windows)", "Classique (Windows)");
-        add("Classic is listed on Windows only. With Classic on, the dark / light switch on the bottom bar is hidden.",
-            "Klassisch gibt es nur unter Windows. Mit Klassisch ist der Hell-/Dunkel-Schalter in der unteren Leiste ausgeblendet.",
-            "Classique n'existe que sous Windows. Avec Classique, l'interrupteur clair / sombre de la barre du bas est masqué.");
-        add("The switch on the bottom bar flips Modern dark and light.",
-            "Der Schalter in der unteren Leiste wechselt zwischen Modern dunkel und hell.",
-            "L'interrupteur de la barre du bas passe de Moderne sombre à clair.");
+        add("Classic is listed on Windows only. Classic Look by asanielofficial, used with his permission.",
+            "Klassisch gibt es nur unter Windows. Classic Look von asanielofficial, mit seiner Erlaubnis verwendet.",
+            "Classique n'existe que sous Windows. Classic Look par asanielofficial, utilisé avec sa permission.");
+        add("The switch on the bottom bar flips dark and light.",
+            "Der Schalter in der unteren Leiste wechselt zwischen dunkel und hell.",
+            "L'interrupteur de la barre du bas passe de sombre à clair.");
+        add("Style", "Stil", "Style");
+        add("Colour", "Farbe", "Couleur");
         add("Takes effect after a restart.", "Gilt nach einem Neustart.", "Prend effet après un redémarrage.");
         add("Patchbay Launcher couldn't start.", "Patchbay Launcher konnte nicht gestartet werden.", "Patchbay Launcher n'a pas pu démarrer.");
         add("Copy the details", "Details kopieren", "Copier les détails");
