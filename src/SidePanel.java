@@ -203,7 +203,8 @@ final class SidePanel extends JPanel {
                 g2.setColor(on ? Theme.CONTROL_HOVER : Theme.CONTROL);
                 g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
             }
-            entry.icon().paintIcon(this, g2, 8, (getHeight() - entry.icon().getIconHeight()) / 2);
+            Icon mark = on && Theme.SELECT_INK != null ? swatch(Theme.SELECT_INK) : entry.icon(); // white on Classic's dark blue
+            mark.paintIcon(this, g2, 8, (getHeight() - mark.getIconHeight()) / 2);
             g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
             FontMetrics fm = g2.getFontMetrics();
             int base = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;

@@ -614,7 +614,7 @@ final class Themes {
         void reload() {
             if (busy) return;
             loaded = true;
-            setBusy(true, PatchbayLauncher.t("Loading the theme list…"));
+            loading(PatchbayLauncher.t("Loading the theme list…"));
             new Thread(() -> {
                 try {
                     List<String> failed = new ArrayList<>();
@@ -688,10 +688,19 @@ final class Themes {
             checkAllButton.setEnabled(ready && !tickable.isEmpty());
             installButton.setText(PatchbayLauncher.t("Install ticked (") + toInstall + ")");
             installButton.setEnabled(ready && toInstall > 0);
-            removeButton.setEnabled(ready && ticked.stream().anyMatch(r -> r.rank() != 2));
+            boolean mine = ticked.stream().anyMatch(r -> r.rank() != 2);
+            removeButton.setEnabled(ready && mine);
+            removeButton.setVisible(mine); // only while installed themes are ticked, as in Mods and Devices
             folderButton.setEnabled(components() != null);
             addFileButton.setEnabled(ready);
             refreshButton.setEnabled(!busy);
+        }
+
+        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        private void loading(String text) {
+            busy = true;
+            status.setText(text);
+            refreshButtons();
         }
 
         private void setBusy(boolean b, String text) {

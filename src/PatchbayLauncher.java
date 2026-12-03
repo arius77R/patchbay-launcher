@@ -2042,6 +2042,12 @@ public final class PatchbayLauncher {
                 check(entry.contains("Exec=\"/home/a b/x\\\\$y/patchbay-launcher\"") && entry.contains("StartupWMClass=PatchbayLauncher"),
                     "Linux: menu entry quotes the script's path");
             }
+            Sources.authorSeen("t/a", "mod:x", "MariusR");
+            Sources.authorSeen("t/a", "mod:y", "MariusR");
+            Sources.authorSeen("t/a", "device:z", "Someone");
+            Sources.authorSeen("t/a", "mod:x", "MariusR"); // the same mod read again counts once
+            check("MariusR".equals(Sources.authorOf("t/a")) && Sources.authorOf("t/none") == null,
+                "a source's author: the one most of its mods and devices name; none until one is read");
             I18n.remember("look", "");
             I18n.remember("appearance", "light");
             boolean oldLight = Theme.chosenLook() == Theme.Look.MODERN_LIGHT;

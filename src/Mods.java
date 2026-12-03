@@ -1268,6 +1268,7 @@ final class Mods {
                     if (info == null) info = fetchInfo(a);
                     if (info == null) continue;
                     infos.put(a.id(), info);
+                    Sources.authorSeen(a.repo(), "mod:" + a.id(), info.author());
                     SwingUtilities.invokeLater(() -> {
                         for (int r = 0; r < rows.size(); r++) {
                             if (!rows.get(r).id().equals(a.id())) continue;
@@ -1290,7 +1291,7 @@ final class Mods {
                 setBusy(false, PatchbayLauncher.t("Install Patchbay in the Patchbay section first."));
                 return;
             }
-            setBusy(true, PatchbayLauncher.t("Loading the mod list…"));
+            loading(PatchbayLauncher.t("Loading the mod list…"));
             new Thread(() -> {
                 try {
                     String version = Compat.norm(Platform.bitwigVersion());
@@ -1463,6 +1464,13 @@ final class Mods {
             removeButton.setVisible(!mine.isEmpty());
             updateAllButton.setEnabled(ready && all.stream().anyMatch(r -> r.rank() == 0 && !unavailable(r)));
             refreshButton.setEnabled(!busy);
+        }
+
+        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        private void loading(String text) {
+            busy = true;
+            status.setText(text);
+            refreshButtons();
         }
 
         private void setBusy(boolean b, String text) {

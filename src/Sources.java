@@ -449,6 +449,24 @@ final class Sources {
     /** Devices and themes are files in the repository itself; Patchbay and mods come from releases. */
     static boolean inRepository(String group) { return group.equals(DEVICES) || group.equals(THEMES); }
 
+    /** Authors written in the files of each repository's mods and devices: repository → item → author. */
+    private static final Map<String, Map<String, String>> AUTHORS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A mod's or device's file names its author (item: "mod:<id>" or "device:<path>"). */
+    static void authorSeen(String repo, String item, String author) {
+        if (repo == null || author == null || author.isBlank()) return;
+        AUTHORS.computeIfAbsent(repo, r -> new java.util.concurrent.ConcurrentHashMap<>()).put(item, author.strip());
+    }
+
+    /** The author most of a repository's mods and devices name; null until one of them has been read. */
+    static String authorOf(String repo) {
+        Map<String, String> seen = AUTHORS.get(repo);
+        if (seen == null || seen.isEmpty()) return null;
+        Map<String, Long> count = new java.util.HashMap<>();
+        for (String a : seen.values()) count.merge(a, 1L, Long::sum);
+        return count.entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse(null);
+    }
+
     /** What GitHub says about a repository: who owns it, what it is, when it last changed. */
     record RepoInfo(String owner, String description, String changed, int stars, String license) { }
 
@@ -918,7 +936,9 @@ final class Sources {
                 : held.list() ? PatchbayLauncher.t("a list: ") + count + PatchbayLauncher.t(" theme repositories")
                 : groupName(x.group()) + ": " + count;
             List<String[]> facts = new ArrayList<>();
-            facts.add(new String[] { PatchbayLauncher.t("Author"), info != null ? info.owner() : x.repo().substring(0, x.repo().indexOf('/')) });
+            // the author its mods and devices name, once read; until then the GitHub account that owns it
+            String named = authorOf(x.repo());
+            facts.add(new String[] { PatchbayLauncher.t("Author"), named != null ? named : info != null ? info.owner() : x.repo().substring(0, x.repo().indexOf('/')) });
             facts.add(new String[] { PatchbayLauncher.t("Holds"), holds });
             if (info != null && info.changed() != null) facts.add(new String[] { PatchbayLauncher.t("Last change"), info.changed(), "mono" });
             if (info != null && info.license() != null && !"NOASSERTION".equals(info.license())) facts.add(new String[] { PatchbayLauncher.t("Licence"), info.license() });

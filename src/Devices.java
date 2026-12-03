@@ -130,7 +130,9 @@ final class Devices {
     /** The device's author: its maker from the file once known, else the account its source belongs to. */
     static String authorOf(Item i) {
         String c = i.sha() == null ? null : CREATORS.get(i.sha());
-        return c == null || c.isEmpty() ? Theme.owner(i.repo()) : c;
+        if (c == null || c.isEmpty()) return Theme.owner(i.repo());
+        Sources.authorSeen(i.repo(), "device:" + i.path(), c); // so the source's card names its author too
+        return c;
     }
 
     /** Reads the maker from the file's first kilobyte (raw files don't count against GitHub's limit); "" when it has none. */
@@ -608,7 +610,7 @@ final class Devices {
         void reload() {
             if (busy) return;
             loaded = true;
-            setBusy(true, PatchbayLauncher.t("Loading the device list…"));
+            loading(PatchbayLauncher.t("Loading the device list…"));
             new Thread(() -> {
                 try {
                     List<Item> listed = fetch();
@@ -777,6 +779,13 @@ final class Devices {
             removeButton.setVisible(!mine.isEmpty());
             refreshButton.setEnabled(!busy);
             buildBox.setEnabled(!busy && buildBox.getItemCount() > 0);
+        }
+
+        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        private void loading(String text) {
+            busy = true;
+            status.setText(text);
+            refreshButtons();
         }
 
         private void setBusy(boolean b, String text) {
