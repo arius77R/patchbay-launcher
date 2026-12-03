@@ -746,6 +746,9 @@ final class Mods {
         /** Each time the list changes: how many mods it shows (the count on the Mods tab). */
         void countTo(java.util.function.IntConsumer shown) { model.addTableModelListener(e -> shown.accept(model.getRowCount())); }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
+        /** Under the details, in line with the actions under the list: the pages of the item shown (release, project). */
+        private final JPanel pages = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+
         private final JButton installButton = Theme.button(" ", "primary");
         private final JButton switchButton = Theme.button(PatchbayLauncher.t("Switch off"), "secondary");
         private final JButton removeButton = Theme.button(PatchbayLauncher.t("Uninstall"), "danger");
@@ -812,6 +815,7 @@ final class Mods {
             table.getColumnModel().getColumn(6).setCellRenderer(Theme.pillCells());
             table.getColumnModel().moveColumn(3, 2); // the name first, then its category
             Theme.fitColumns(table, 150, 3, 4, 5); // category and versions as wide as they need: the names get the rest
+            Theme.keepNames(table, 2, 170, 4, 5); // a narrow window: the versions give way to the names (the details show them)
             table.getColumnModel().getColumn(6).setMinWidth(104); // a mark and "update"; a longer state ("not in sources") ends in "…"
             table.getColumnModel().getColumn(6).setMaxWidth(118);
             SidePanel.starClicks(table, 1, r -> rows.get(r).id(), favourites, "favouriteMods", this::refilter);
@@ -863,8 +867,8 @@ final class Mods {
             });
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
-                status, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), null,
-                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
+                status, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), pages,
+                onOff.keys(), progress); // ON / OFF under the categories; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Mods"), updateBar, body, null, null), BorderLayout.CENTER);
 
             installButton.addActionListener(e -> installRows(checkedRows().stream().filter(this::installable).toList()));
@@ -1044,6 +1048,10 @@ final class Mods {
         /** The side card: what the selected mod is, who wrote it, what it needs. */
         private void showSelected() {
             details.removeAll();
+            pages.removeAll();
+            pages.setOpaque(false);
+            pages.revalidate();
+            pages.repaint();
             JPanel col = new Theme.Column();
             int r = table.getSelectedRow();
             if (r < 0 || r >= rows.size()) {
@@ -1229,9 +1237,7 @@ final class Mods {
                 });
                 south.add(anyway);
             }
-            JPanel pages = new JPanel(new GridLayout(1, 0, 8, 0)); // Release page and Mod page side by side
-            pages.setOpaque(false);
-            if (row.available() != null && row.available().page() != null) {
+            if (row.available() != null && row.available().page() != null) { // Release page and Mod page under the details
                 JButton page = Theme.button(PatchbayLauncher.t("Release page"), "secondary");
                 String url = row.available().page();
                 page.addActionListener(e -> Platform.open(url));
@@ -1243,7 +1249,7 @@ final class Mods {
                 home.addActionListener(e -> Platform.open(info.homepage()));
                 pages.add(home);
             }
-            if (pages.getComponentCount() > 0) south.add(pages);
+            Theme.smallKeys(pages);
             if (south.getComponentCount() > 0) details.add(south, BorderLayout.SOUTH);
             details.revalidate();
             details.repaint();

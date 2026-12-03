@@ -482,6 +482,9 @@ final class Devices {
         /** Each time the list changes: how many devices it shows (the count on the Devices tab). */
         void countTo(java.util.function.IntConsumer shown) { model.addTableModelListener(e -> shown.accept(model.getRowCount())); }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
+        /** Under the details, in line with the actions under the list: the pages of the item shown (release, project). */
+        private final JPanel pages = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton installButton = Theme.button(" ", "primary");
         private final JButton switchButton = Theme.button(PatchbayLauncher.t("Switch off"), "secondary");
@@ -548,8 +551,8 @@ final class Devices {
             sortBox.setPreferredSize(new Dimension(110, 32));
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), buildBox, refreshButton, details,
-                status, Theme.row(8, switchButton, removeButton, folderButton, installButton), null,
-                SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
+                status, Theme.row(8, switchButton, removeButton, folderButton, installButton), pages,
+                onOff.keys(), progress); // ON / OFF under the categories; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Devices"), null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
@@ -785,6 +788,10 @@ final class Devices {
 
         private void showSelected() {
             details.removeAll();
+            pages.removeAll();
+            pages.setOpaque(false);
+            pages.revalidate();
+            pages.repaint();
             int r = table.getSelectedRow();
             JPanel col = new JPanel();
             col.setOpaque(false);
@@ -839,11 +846,8 @@ final class Devices {
             page.addActionListener(e -> {
                 Platform.open("https://github.com/" + item.repo());
             });
-            JPanel south = new JPanel(new GridLayout(0, 1, 0, 8));
-            south.setOpaque(false);
-            south.setBorder(new EmptyBorder(12, 0, 0, 0));
-            south.add(page);
-            details.add(south, BorderLayout.SOUTH);
+            pages.add(page); // under the details, in line with the actions under the list
+            Theme.smallKeys(pages);
             details.revalidate();
             details.repaint();
 

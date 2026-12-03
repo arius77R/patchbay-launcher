@@ -550,6 +550,9 @@ final class Themes {
         /** Each time the list changes: how many themes it shows (the count on the Themes tab). */
         void countTo(java.util.function.IntConsumer shown) { model.addTableModelListener(e -> shown.accept(model.getRowCount())); }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
+        /** Under the details, in line with the actions under the list: the pages of the item shown (release, project). */
+        private final JPanel pages = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton installButton = Theme.button(" ", "primary");
         private final JButton removeButton = Theme.button(PatchbayLauncher.t("Uninstall"), "danger");
@@ -584,7 +587,7 @@ final class Themes {
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
             JComponent body = Theme.split(Theme.row(8, addFileButton), checkAllButton, Theme.framed(table), null, refreshButton, details,
-                status, Theme.row(8, removeButton, folderButton, installButton), null, Theme.connectionKey(), progress);
+                status, Theme.row(8, removeButton, folderButton, installButton), pages, (JComponent) Box.createRigidArea(new Dimension(0, 28)), progress); // the row's height; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Themes"), null, body, null, null), BorderLayout.CENTER);
 
             checkAllButton.addActionListener(e -> checkAll());
@@ -700,6 +703,10 @@ final class Themes {
 
         private void showSelected() {
             details.removeAll();
+            pages.removeAll();
+            pages.setOpaque(false);
+            pages.revalidate();
+            pages.repaint();
             int r = table.getSelectedRow();
             JPanel col = new JPanel();
             col.setOpaque(false);
@@ -762,7 +769,8 @@ final class Themes {
                 JButton page = Theme.button(PatchbayLauncher.t("Project page"), "secondary");
                 page.addActionListener(e -> Platform.open("https://github.com/" + item.repo()
                     + (item.isFolder() ? "/tree/HEAD/" + item.folder().replace(" ", "%20") : "")));
-                south.add(page);
+                pages.add(page); // under the details, in line with the actions under the list
+                Theme.smallKeys(pages);
             }
             details.add(south, BorderLayout.SOUTH);
             details.revalidate();

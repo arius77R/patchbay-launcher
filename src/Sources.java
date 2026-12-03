@@ -618,7 +618,7 @@ final class Sources {
             both.add(viewCards, BorderLayout.CENTER);
             add(Theme.page(PatchbayLauncher.t("Sources"),
                 prose(Theme.label(PatchbayLauncher.t("GitHub repositories the launcher gets Patchbay, mods, devices and themes from."), Theme.text(13f), Theme.MUTED)),
-                null, both, Theme.row(0, Theme.connectionKey()), null), BorderLayout.CENTER);
+                null, both, null, null), BorderLayout.CENTER);
             showView("active");
             buildOnline();
             missingChanged = () -> { rebuild(); countUnseen(); };

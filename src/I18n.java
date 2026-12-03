@@ -286,8 +286,6 @@ final class I18n {
         add("Category", "Kategorie", "Catégorie");
         add("CATEGORIES", "KATEGORIEN", "CATÉGORIES");
         add("Favourites", "Favoriten", "Favoris");
-        add("Open the panel", "Leiste öffnen", "Ouvrir le panneau");
-        add("Fold the panel to icons", "Leiste auf Symbole einklappen", "Réduire le panneau aux icônes");
         add("Add to favourites", "Zu Favoriten hinzufügen", "Ajouter aux favoris");
         add("Remove from favourites", "Aus Favoriten entfernen", "Retirer des favoris");
         add("The files are deleted from Patchbay. To bring a theme back, install it again.", "Die Dateien werden aus Patchbay gelöscht. Um ein Theme zurückzuholen, installiere es erneut.", "Les fichiers sont supprimés de Patchbay. Pour récupérer un thème, réinstallez-le.");
@@ -501,6 +499,7 @@ final class I18n {
         add("The launcher's data folder: the installed Patchbay versions, settings and logs.", "Der Datenordner des Launchers: die installierten Patchbay-Versionen, Einstellungen und Protokolle.", "Le dossier de données du launcher : les versions de Patchbay installées, les réglages et les journaux.");
         add("Close", "Schließen", "Fermer");
         add("Look", "Aussehen", "Apparence");
+        add("Filter", "Filter", "Filtre");
         add("Interface size", "Größe der Oberfläche", "Taille de l'interface");
         add("Modern dark", "Modern dunkel", "Moderne sombre");
         add("Modern light", "Modern hell", "Moderne clair");

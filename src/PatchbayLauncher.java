@@ -204,7 +204,8 @@ public final class PatchbayLauncher {
         if (Files.isRegularFile(body) && Files.isRegularFile(tag)) c.setRequestProperty("If-None-Match", Files.readString(tag).trim());
         try {
             int status;
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            Connection.waiting(true);
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; } finally { Connection.waiting(false); }
             Connection.answered(c, status);
             if (status == 304) return Files.readString(body);
             if (status == 403 || status == 429) throw new RateLimited();
@@ -242,7 +243,8 @@ public final class PatchbayLauncher {
         HttpURLConnection c = open(url);
         try {
             int status;
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            Connection.waiting(true);
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; } finally { Connection.waiting(false); }
             Connection.answered(c, status);
             if (status != 200) throw new IOException(t("Download failed: HTTP ") + status);
             long total = c.getContentLengthLong(), done = 0;
@@ -679,7 +681,26 @@ public final class PatchbayLauncher {
         left.add(Box.createHorizontalStrut(6));
         left.add(discord);
         bar.add(left, BorderLayout.WEST);
-        bar.add(aboutLauncher(), BorderLayout.EAST);
+        JPanel right = new JPanel();
+        right.setOpaque(false);
+        right.setLayout(new BoxLayout(right, BoxLayout.X_AXIS));
+        JButton connection = Theme.connectionKey(); // GitHub: online, offline or at its limit, for the whole launcher
+        connection.putClientProperty("small", true);
+        connection.setFont(Theme.text(12f));
+        // while the launcher waits for GitHub: a running line beside the key, kept a moment so quick requests don't flicker it
+        Theme.Progress connecting = new Theme.Progress();
+        javax.swing.Timer settle = new javax.swing.Timer(600, e -> { if (!Connection.connecting()) connecting.stop(); });
+        settle.setRepeats(false);
+        Connection.onChange(() -> SwingUtilities.invokeLater(() -> {
+            if (Connection.connecting()) { if (!connecting.isVisible()) connecting.run(); settle.stop(); }
+            else settle.restart();
+        }));
+        right.add(connecting);
+        right.add(Box.createHorizontalStrut(10));
+        right.add(connection);
+        right.add(Box.createHorizontalStrut(12));
+        right.add(aboutLauncher());
+        bar.add(right, BorderLayout.EAST);
         return bar;
     }
 

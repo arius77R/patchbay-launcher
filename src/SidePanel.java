@@ -8,9 +8,7 @@ import java.util.function.Consumer;
 
 /**
  * The side panel beside a list (Mods, Devices): All, Favourites, then each category with its icon and how many
- * it holds. A click shows only that part of the list. « folds the panel down to its icons (each says its name
- * and count on hovering), » opens it again; the choice and the fold are remembered. When the list beside has
- * too little room, the panel folds to its icons by itself until there is room again.
+ * it holds. A click shows only that part of the list; the choice is remembered. The panel always keeps its width.
  */
 final class SidePanel extends JPanel {
     record Entry(String key, String label, Icon icon, int count) { }
@@ -32,45 +30,30 @@ final class SidePanel extends JPanel {
     }
 
     static final String ALL = "all", FAVOURITES = "favourites";
-    private static final int WIDE = 186, NARROW = 48, ROW = 32;
-    /** The width the list needs beside the open panel to show its names in full. */
-    private static final int ROOM = 620;
+    private static final int WIDE = 186, ROW = 32;
 
     private final String setting;
     private final Consumer<String> picked;
     private final JPanel items = new JPanel();
     private final JLabel heading = Theme.label(PatchbayLauncher.t("CATEGORIES"), Theme.bold(11f), Theme.MUTED);
-    private final JButton fold = Theme.button("«", "secondary");
-    /** narrow: folded by the user (remembered); tight: folded because the list has too little room; opened: unfolded by hand while tight. */
-    private boolean narrow, tight, opened;
     private String selected;
 
-    /** setting: the prefix the fold and the choice are remembered under; picked runs with the chosen key. */
+    /** setting: the prefix the choice is remembered under; picked runs with the chosen key. */
     SidePanel(String setting, Consumer<String> picked) {
         super(new BorderLayout());
         this.setting = setting;
         this.picked = picked;
-        narrow = "true".equals(I18n.setting(setting + "Narrow"));
         String kept = I18n.setting(setting + "Pick");
         selected = kept == null ? ALL : kept;
         setOpaque(false);
         items.setOpaque(false);
         items.setLayout(new BoxLayout(items, BoxLayout.Y_AXIS));
-        fold.setMargin(new Insets(2, 8, 2, 8));
-        fold.addActionListener(e -> {
-            if (folded() && !narrow) opened = true;
-            else if (folded()) narrow = false;
-            else { narrow = true; opened = false; }
-            I18n.remember(setting + "Narrow", Boolean.toString(narrow));
-            relayout();
-        });
         JPanel card = new Theme.Card(new BorderLayout(), Theme.FRAME);
         card.setBorder(new EmptyBorder(8, 6, 8, 6));
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.setBorder(new EmptyBorder(0, 6, 6, 0));
+        head.setBorder(new EmptyBorder(4, 6, 8, 0));
         head.add(heading, BorderLayout.CENTER);
-        head.add(fold, BorderLayout.EAST);
         card.add(head, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(items, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -79,29 +62,6 @@ final class SidePanel extends JPanel {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         card.add(scroll, BorderLayout.CENTER);
         add(card, BorderLayout.CENTER);
-        layoutHead();
-    }
-
-    private boolean folded() { return narrow || tight && !opened; }
-
-    private void layoutHead() {
-        heading.setVisible(!folded());
-        fold.setText(folded() ? "»" : "«");
-        fold.setToolTipText(folded() ? PatchbayLauncher.t("Open the panel") : PatchbayLauncher.t("Fold the panel to icons"));
-    }
-
-    private void relayout() {
-        layoutHead();
-        revalidate();
-        repaint();
-    }
-
-    /** The list beside has too little room for its names: the panel folds to its icons until there is room again. */
-    void setTight(boolean t) {
-        if (t == tight) return;
-        tight = t;
-        if (!t) opened = false;
-        relayout();
     }
 
     static String categoryKey(String category) { return "category:" + category; }
@@ -116,13 +76,13 @@ final class SidePanel extends JPanel {
     /**
      * A row over or under the panel and its list: first (Show, or the connection key) at the panel, the rest from the
      * list's left edge, so each control stands over what it filters. stretch: first as wide as the panel, else its own
-     * width. Folded to icons the panel is too narrow, so first keeps its own width and the rest follows it.
+     * width.
      */
     static JComponent over(SidePanel side, JComponent first, JComponent rest, boolean stretch) {
         JPanel row = new JPanel(new LayoutManager() {
-            private int column() { return side.folded() ? first.getPreferredSize().width : side.getPreferredSize().width; }
+            private int column() { return side.getPreferredSize().width; }
             private int firstWidth() { return stretch ? column() : Math.min(first.getPreferredSize().width, column()); }
-            private int gap() { return side.folded() ? 8 : 12; }
+            private int gap() { return 12; }
             @Override public void addLayoutComponent(String name, Component c) { }
             @Override public void removeLayoutComponent(Component c) { }
             @Override public Dimension preferredLayoutSize(Container c) {
@@ -152,9 +112,6 @@ final class SidePanel extends JPanel {
         both.setOpaque(false);
         both.add(side, BorderLayout.WEST);
         both.add(list, BorderLayout.CENTER);
-        both.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override public void componentResized(java.awt.event.ComponentEvent e) { side.setTight(both.getWidth() - WIDE - 12 < ROOM); }
-        });
         return both;
     }
 
@@ -180,7 +137,7 @@ final class SidePanel extends JPanel {
         });
     }
 
-    @Override public Dimension getPreferredSize() { return new Dimension(folded() ? NARROW + 12 : WIDE, super.getPreferredSize().height); }
+    @Override public Dimension getPreferredSize() { return new Dimension(WIDE, super.getPreferredSize().height); }
     @Override public Dimension getMinimumSize() { return getPreferredSize(); }
 
     /** The chosen key: ALL, FAVOURITES or a category's key. */
@@ -214,7 +171,7 @@ final class SidePanel extends JPanel {
         picked.accept(key);
     }
 
-    /** One line: the icon, the name and the count; only the icon while the panel is folded. */
+    /** One line: the mark, the name and the count. */
     private final class Item extends JPanel {
         private final Entry entry;
         private boolean over;
@@ -226,7 +183,6 @@ final class SidePanel extends JPanel {
             setMaximumSize(new Dimension(Integer.MAX_VALUE, ROW));
             setPreferredSize(new Dimension(10, ROW));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setToolTipText(entry.label() + " · " + entry.count());
             getAccessibleContext().setAccessibleName(entry.label() + ", " + entry.count());
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) { pick(entry.key()); }
@@ -244,24 +200,21 @@ final class SidePanel extends JPanel {
                 g2.setColor(on ? Theme.CONTROL_HOVER : Theme.CONTROL);
                 g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
             }
-            int iconX = folded() ? (getWidth() - entry.icon().getIconWidth()) / 2 : 8;
-            entry.icon().paintIcon(this, g2, iconX, (getHeight() - entry.icon().getIconHeight()) / 2);
-            if (!folded()) {
-                g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
-                FontMetrics fm = g2.getFontMetrics();
-                int base = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
-                String count = String.valueOf(entry.count());
-                g2.setFont(Theme.mono(11f));
-                int countW = g2.getFontMetrics().stringWidth(count);
-                g2.setColor(Theme.MUTED);
-                g2.drawString(count, getWidth() - 8 - countW, base);
-                g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
-                g2.setColor(Theme.TEXT);
-                int room = getWidth() - 8 - countW - 8 - 36;
-                String label = entry.label();
-                while (label.length() > 1 && fm.stringWidth(label) > room) label = label.substring(0, label.length() - 2) + "…";
-                g2.drawString(label, 36, base);
-            }
+            entry.icon().paintIcon(this, g2, 8, (getHeight() - entry.icon().getIconHeight()) / 2);
+            g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
+            FontMetrics fm = g2.getFontMetrics();
+            int base = (getHeight() + fm.getAscent() - fm.getDescent()) / 2;
+            String count = String.valueOf(entry.count());
+            g2.setFont(Theme.mono(11f));
+            int countW = g2.getFontMetrics().stringWidth(count);
+            g2.setColor(Theme.MUTED);
+            g2.drawString(count, getWidth() - 8 - countW, base);
+            g2.setFont(on ? Theme.bold(13f) : Theme.text(13f));
+            g2.setColor(Theme.TEXT);
+            int room = getWidth() - 8 - countW - 8 - 28;
+            String label = entry.label();
+            while (label.length() > 1 && fm.stringWidth(label) > room) label = label.substring(0, label.length() - 2) + "…";
+            g2.drawString(label, 28, base);
             g2.dispose();
         }
     }

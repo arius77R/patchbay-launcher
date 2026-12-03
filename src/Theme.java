@@ -394,7 +394,7 @@ public final class Theme {
             Graphics2D g2 = (Graphics2D) g;
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setColor(fg);
-            if (k.equals("nav") && on) g2.setFont(bold(13f));
+            if (k.equals("nav") && on) g2.setFont(bold(b.getFont().getSize2D()));
             FontMetrics fm = g2.getFontMetrics();
             String count = b.getClientProperty("count") instanceof String s ? s : null;
             int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0;
@@ -1115,7 +1115,7 @@ public final class Theme {
     /**
      * The list beside its details with a row of controls over each and a row under each, so the controls follow
      * the divider: over the list, tools at its left and atListEdge (Tick all) at its right edge; over the details,
-     * atEdge (Refresh) at the window's edge. Under the list, underLeft (the connection key, ON / OFF) at its left with the
+     * atEdge (Refresh) at the window's edge. Under the list, underLeft (ON / OFF) at its left with the
      * progress bar beside it while something runs, the status after them and listActions ending at the list's right edge; under the details, detailsActions
      * ending at the window's edge.
      */
@@ -1155,7 +1155,7 @@ public final class Theme {
         JPanel underList = new JPanel(new BorderLayout(12, 0));
         underList.setOpaque(false);
         if (status != null) underList.add(atTop(status, underLeft), BorderLayout.CENTER);
-        if (listActions != null) underList.add(atTop(listActions, underLeft), BorderLayout.EAST);
+        if (listActions != null) { smallKeys(listActions); underList.add(atTop(listActions, underLeft), BorderLayout.EAST); }
         underDetails.setOpaque(false);
         if (detailsActions != null) underDetails.add(atTop(detailsActions, underLeft), BorderLayout.EAST);
         underList.add(beside(underLeft, progress), BorderLayout.WEST);
@@ -1215,6 +1215,7 @@ public final class Theme {
                 for (String w : words) widest = Math.max(widest, fm.stringWidth(w));
                 return new Dimension(d.width + widest - fm.stringWidth(now), d.height);
             }
+            @Override public Dimension getMaximumSize() { return getPreferredSize(); }
         };
         b.putClientProperty("kind", "bare");
         b.updateUI();
@@ -1408,10 +1409,11 @@ public final class Theme {
     static final class OnOff {
         private final String key;
         private final Runnable changed;
-        private final JButton onKey = button("ON", "secondary"), offKey = button("OFF", "secondary");
+        private final JButton onKey = button("ON", "nav"), offKey = button("OFF", "nav");
         /** In My gear, beside the keys: a link to the same list in Browse, where the things to get are. */
         private final JLabel more = new JLabel(PatchbayLauncher.t("More to get in Browse →"));
-        private final JComponent row = row(8, onKey, offKey);
+        /** The two keys closed in one well, like the tabs over a list: a pressed one is lifted with an orange line. */
+        private final JPanel row = tabStrip(PatchbayLauncher.t("Filter"));
         private Runnable toBrowse;
         private boolean on, off;
 
@@ -1423,11 +1425,12 @@ public final class Theme {
             off = "off".equals(saved) || "both".equals(saved);
             onKey.setFocusable(false); // no ring after a click: the lamp alone shows the state
             offKey.setFocusable(false);
-            for (JButton k : new JButton[] { onKey, offKey }) { // small keys: a filter, not an action
+            for (JButton k : new JButton[] { onKey, offKey }) { // small keys in one well: a filter, not an action
                 k.putClientProperty("mini", true);
                 k.setFont(text(11f));
-                k.setBorder(new EmptyBorder(0, 7, 0, 8));
+                k.setBorder(new EmptyBorder(0, 9, 0, 10));
                 k.setIconTextGap(5);
+                row.add(k);
             }
             onKey.addActionListener(e -> set(!on, off));
             offKey.addActionListener(e -> set(on, !off));
@@ -1446,13 +1449,12 @@ public final class Theme {
         /** What the link beside the keys opens: the same list in Browse. */
         void toBrowse(Runnable open) {
             toBrowse = open;
-            more.setVisible(onKey.isVisible());
+            more.setVisible(row.isVisible());
         }
 
         /** In Browse the keys are hidden and filter nothing: it is for getting things, ON and OFF are for what is installed. */
         void browse(boolean inBrowse) {
-            onKey.setVisible(!inBrowse);
-            offKey.setVisible(!inBrowse);
+            row.setVisible(!inBrowse);
             more.setVisible(!inBrowse && toBrowse != null);
             row.revalidate();
             more.revalidate();
@@ -1479,7 +1481,9 @@ public final class Theme {
         JComponent link() { return more; }
 
         private void show() {
-            // pressed: an orange dot; not pressed: a quiet ring
+            // pressed: lifted, an orange dot and line; not pressed: a quiet ring
+            onKey.putClientProperty("current", on);
+            offKey.putClientProperty("current", off);
             onKey.setIcon(new Dot(on ? ACCENT : MUTED, on));
             offKey.setIcon(new Dot(off ? ACCENT : MUTED, off));
             onKey.setToolTipText(PatchbayLauncher.t(on ? "Shows only the switched-on ones. Click to take this filter off." : "Show only the switched-on ones."));
@@ -1669,6 +1673,7 @@ public final class Theme {
     static void fitColumns(JTable table, int max, int... columns) {
         Runnable fit = () -> {
             for (int c : columns) {
+                if (table.getClientProperty("dropped") instanceof java.util.Map<?, ?> dropped && dropped.containsKey(c)) continue;
                 javax.swing.table.TableColumn column = table.getColumnModel().getColumn(c);
                 TableCellRenderer head = column.getHeaderRenderer() != null ? column.getHeaderRenderer() : table.getTableHeader().getDefaultRenderer();
                 int width = head.getTableCellRendererComponent(table, column.getHeaderValue(), false, false, -1, c).getPreferredSize().width;
@@ -1683,8 +1688,37 @@ public final class Theme {
                 column.setPreferredWidth(width);
             }
         };
+        table.putClientProperty("fit", fit);
         table.getModel().addTableModelListener(e -> { if (e.getColumn() == javax.swing.event.TableModelEvent.ALL_COLUMNS) SwingUtilities.invokeLater(fit); });
         fit.run();
+    }
+
+    /**
+     * Names first: when the list is so narrow that the name column gets less than least, the drop columns (the
+     * versions, which the details show too) are hidden; they come back once there is room for them and the names.
+     */
+    static void keepNames(JTable table, int name, int least, int... drop) {
+        java.util.Map<Integer, Integer> dropped = new java.util.HashMap<>(); // column → its width before it was hidden
+        table.putClientProperty("dropped", dropped);
+        Runnable check = () -> {
+            int room = table.getColumnModel().getColumn(name).getWidth();
+            if (dropped.isEmpty() && room > 0 && room < least) {
+                for (int c : drop) {
+                    javax.swing.table.TableColumn column = table.getColumnModel().getColumn(c);
+                    dropped.put(c, column.getWidth());
+                    column.setMinWidth(0);
+                    column.setMaxWidth(0);
+                    column.setPreferredWidth(0);
+                }
+            } else if (!dropped.isEmpty() && room - dropped.values().stream().mapToInt(Integer::intValue).sum() >= least) {
+                dropped.clear();
+                if (table.getClientProperty("fit") instanceof Runnable fit) fit.run();
+            }
+        };
+        table.addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override public void componentResized(java.awt.event.ComponentEvent e) { SwingUtilities.invokeLater(check); }
+        });
+        table.getModel().addTableModelListener(e -> SwingUtilities.invokeLater(check));
     }
 
     /**
@@ -1909,6 +1943,17 @@ public final class Theme {
     }
 
     /** A scroll pane with a hairline frame, for tables and lists. */
+    /** The keys in a row under a list or its details, smaller than the ones over it: 28 px high, 12 px words. */
+    static void smallKeys(Container row) {
+        for (Component c : row.getComponents()) {
+            if (c instanceof AbstractButton b) {
+                b.putClientProperty("small", true);
+                b.setFont(b.getFont().deriveFont(12f));
+                b.setBorder(new EmptyBorder(0, 12, 0, 12));
+            } else if (c instanceof Container inner) smallKeys(inner);
+        }
+    }
+
     /** A list in its frame with a line at its foot, inside the frame at the right (the link to Browse). */
     static JComponent framed(JComponent inside, JComponent foot) {
         JScrollPane s = framed(inside);
