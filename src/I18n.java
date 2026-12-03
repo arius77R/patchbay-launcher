@@ -173,6 +173,7 @@ final class I18n {
         add("New Patchbay Launcher version: ", "Neue Patchbay-Launcher-Version: ", "Nouvelle version de Patchbay Launcher : ");
         add("What's new, and updating the launcher", "Neuerungen und Aktualisierung des Launchers", "Nouveautés et mise à jour du lanceur");
         add("What's new in ", "Neu in ", "Nouveautés de la version ");
+        add("Update to ", "Aktualisieren auf ", "Mettre à jour vers ");
         add("Version, what's new and system information", "Version, Neuerungen und Systeminformationen", "Version, nouveautés et informations système");
         add("Source list", "Quellenliste", "Liste des sources");
         add("Active", "Aktiv", "Actives");
@@ -310,7 +311,6 @@ final class I18n {
         add("Updates", "Updates", "Mises à jour");
         add("Incompatible", "Inkompatibel", "Incompatibles");
         add("incompatible", "inkompatibel", "incompatible");
-        add("compatible: {n} of {all}", "kompatibel: {n} von {all}", "compatibles : {n} sur {all}");
         add("Compatible with your Bitwig", "Kompatibel mit deinem Bitwig", "Compatible avec votre Bitwig");
         add("Not compatible with your Bitwig", "Nicht kompatibel mit deinem Bitwig", "Incompatible avec votre Bitwig");
         add("Your Bitwig:", "Dein Bitwig:", "Votre Bitwig :");
@@ -354,14 +354,7 @@ final class I18n {
         add("missing", "fehlt", "manquant");
         add("too old", "zu alt", "trop ancien");
         add("Install Patchbay in the Patchbay section first.", "Installiere zuerst Patchbay im Bereich Patchbay.", "Installez d'abord Patchbay dans la section Patchbay.");
-        add("In the catalogue: ", "Im Katalog: ", "Au catalogue : ");
-        add("installed: ", "installiert: ", "installés : ");
-        add("updates: ", "Updates: ", "mises à jour : ");
         add("Build", "Dateiversion", "Version des fichiers");
-        add("Listed: ", "Gelistet: ", "Listés : ");
-        add("downloaded: ", "geladen: ", "téléchargés : ");
-        add("Bitwig not detected", "Bitwig nicht erkannt", "Bitwig non détecté");
-        add("detected Bitwig ", "erkanntes Bitwig ", "Bitwig détecté ");
         add("Click a device in the list to see its panel and description.", "Klicke auf ein Gerät in der Liste, um sein Panel und seine Beschreibung zu sehen.", "Cliquez sur un périphérique de la liste pour voir son panneau et sa description.");
         add("Panel preview: ", "Panel-Vorschau: ", "Aperçu du panneau : ");
         add("Size", "Größe", "Taille");
@@ -450,8 +443,6 @@ final class I18n {
         add("active", "aktiv", "actif");
         add("Loading the theme list…", "Theme-Liste wird geladen…", "Chargement de la liste des thèmes…");
         add("Install Patchbay first.", "Installiere zuerst Patchbay.", "Installez d'abord Patchbay.");
-        add("no active theme", "kein aktives Theme", "aucun thème actif");
-        add("active: ", "aktiv: ", "actif : ");
         add("A theme changes Bitwig's colours. Click a theme in the list to see a preview.",
             "Ein Theme ändert die Farben von Bitwig. Klicke auf ein Theme in der Liste, um eine Vorschau zu sehen.",
             "Un thème change les couleurs de Bitwig. Cliquez sur un thème de la liste pour voir un aperçu.");
@@ -509,6 +500,20 @@ final class I18n {
         add("Settings", "Einstellungen", "Réglages");
         add("The launcher's data folder: the installed Patchbay versions, settings and logs.", "Der Datenordner des Launchers: die installierten Patchbay-Versionen, Einstellungen und Protokolle.", "Le dossier de données du launcher : les versions de Patchbay installées, les réglages et les journaux.");
         add("Close", "Schließen", "Fermer");
+        add("Look", "Aussehen", "Apparence");
+        add("Interface size", "Größe der Oberfläche", "Taille de l'interface");
+        add("Modern dark", "Modern dunkel", "Moderne sombre");
+        add("Modern light", "Modern hell", "Moderne clair");
+        add("default", "Standard", "par défaut");
+        add("Classic (Windows)", "Klassisch (Windows)", "Classique (Windows)");
+        add("coming later", "kommt später", "à venir");
+        add("Classic is listed on Windows only. The switch on the bottom bar flips Modern dark and light.",
+            "Klassisch gibt es nur unter Windows. Der Schalter in der unteren Leiste wechselt zwischen Modern dunkel und hell.",
+            "Classique n'existe que sous Windows. L'interrupteur de la barre du bas passe de Moderne sombre à clair.");
+        add("The switch on the bottom bar flips Modern dark and light.",
+            "Der Schalter in der unteren Leiste wechselt zwischen Modern dunkel und hell.",
+            "L'interrupteur de la barre du bas passe de Moderne sombre à clair.");
+        add("Takes effect after a restart.", "Gilt nach einem Neustart.", "Prend effet après un redémarrage.");
         add("Patchbay Launcher couldn't start.", "Patchbay Launcher konnte nicht gestartet werden.", "Patchbay Launcher n'a pas pu démarrer.");
         add("Copy the details", "Details kopieren", "Copier les détails");
         add("Show the log folder", "Log-Ordner anzeigen", "Afficher le dossier des journaux");

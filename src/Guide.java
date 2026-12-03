@@ -91,7 +91,7 @@ final class Guide {
     }
 
     private static String inline(String text) {
-        String accent = Theme.hex(Theme.ACCENT), strong = Theme.hex(Theme.TEXT);
+        String accent = Theme.hex(Theme.ACCENT_TEXT), strong = Theme.hex(Theme.TEXT);
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             .replaceAll("\\*\\*(.+?)\\*\\*", "<b><font color='" + strong + "'>$1</font></b>")
             .replaceAll("`(.+?)`", "<code>$1</code>")

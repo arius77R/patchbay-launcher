@@ -477,10 +477,10 @@ final class Devices {
             searchField.requestFocusInWindow();
             searchField.selectAll();
         }
-        private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
 
         /** The counts over the list (Bitwig, compatible, installed, updates), shown beside the tabs above the page. */
-        JLabel counts() { return subtitle; }
+        /** Each time the list changes: how many devices it shows (the count on the Devices tab). */
+        void countTo(java.util.function.IntConsumer shown) { model.addTableModelListener(e -> shown.accept(model.getRowCount())); }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton installButton = Theme.button(" ", "primary");
@@ -514,7 +514,8 @@ final class Devices {
             table.getColumnModel().getColumn(4).setMinWidth(130);
             table.getColumnModel().getColumn(4).setMaxWidth(140);
             Theme.typeColumn(table.getColumnModel().getColumn(2), categories::colour);
-            Theme.fitColumns(table, 150, 2); // as wide as the longest category: the names get the rest
+            table.getColumnModel().moveColumn(3, 2); // the name first, then its category
+            Theme.fitColumns(table, 150, 3); // as wide as the longest category: the names get the rest
             table.getColumnModel().getColumn(4).setCellRenderer(Theme.pillCells());
             SidePanel.starClicks(table, 1, r -> key(rows.get(r).item()), favourites, "favouriteDevices", this::rebuild);
             table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
@@ -545,11 +546,11 @@ final class Devices {
             try { sortBox.setSelectedIndex(Integer.parseInt(String.valueOf(I18n.setting("devicesSort")))); } catch (RuntimeException none) { sortBox.setSelectedIndex(0); }
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
             sortBox.setPreferredSize(new Dimension(110, 32));
-            JComponent tools = SidePanel.over(side, showBox, Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
+            JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), buildBox, refreshButton, details,
-                status, Theme.row(8, switchButton, removeButton), Theme.row(8, folderButton, installButton),
+                status, onOff.link(), Theme.row(8, switchButton, removeButton, folderButton, installButton),
                 SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
-            add(Theme.listPage(PatchbayLauncher.t("Devices"), subtitle, null, body, null, null), BorderLayout.CENTER);
+            add(Theme.listPage(PatchbayLauncher.t("Devices"), null, body, null, null), BorderLayout.CENTER);
 
             buildBox.addActionListener(e -> { if (!filling) rebuild(); });
             checkAllButton.addActionListener(e -> checkAll());
@@ -716,11 +717,6 @@ final class Devices {
                     for (Row r : allRows) canTick.add(key(r.item()));
                     checked.retainAll(canTick); // ticks in other categories stay; another build's go
                     model.fireTableDataChanged();
-                    long have = rows.stream().filter(r -> r.rank() != 2).count();
-                    subtitle.setText(PatchbayLauncher.t("Listed: ") + rows.size()
-                        + " · " + PatchbayLauncher.t("downloaded: ") + have
-                        + " · " + (bitwig == null ? PatchbayLauncher.t("Bitwig not detected")
-                            : PatchbayLauncher.t("detected Bitwig ") + bitwig));
                     refreshButtons();
                     SwingUtilities.invokeLater(this::askAboutGone);
                     String select = System.getProperty("launcher.select"); // offline test: show this device's details
@@ -741,7 +737,7 @@ final class Devices {
             for (Item i : found) count.merge(i.type(), 1, Integer::sum);
             List<SidePanel.Entry> parts = new ArrayList<>();
             for (Map.Entry<String, Integer> e : count.entrySet())
-                parts.add(new SidePanel.Entry(SidePanel.categoryKey(e.getKey()), e.getKey(), Categories.icon(Categories.deviceIcon(e.getKey()), categories.colour(e.getKey()), 20), e.getValue()));
+                parts.add(new SidePanel.Entry(SidePanel.categoryKey(e.getKey()), e.getKey(), SidePanel.swatch(categories.colour(e.getKey())), e.getValue()));
             side.show(SidePanel.top(found.size(), (int) found.stream().filter(i -> favourites.contains(key(i))).count()), parts);
         }
 
@@ -774,6 +770,8 @@ final class Devices {
             switchButton.setText(allOff ? PatchbayLauncher.t("Switch on") : PatchbayLauncher.t("Switch off"));
             switchButton.setEnabled(!busy && !mine.isEmpty());
             removeButton.setEnabled(!busy && !mine.isEmpty());
+            switchButton.setVisible(!mine.isEmpty()); // only while downloaded devices are ticked
+            removeButton.setVisible(!mine.isEmpty());
             refreshButton.setEnabled(!busy);
             buildBox.setEnabled(!busy && buildBox.getItemCount() > 0);
         }
@@ -805,8 +803,6 @@ final class Devices {
             col.add(preview);
             col.add(Box.createVerticalStrut(14));
             JLabel type = Theme.label(item.type(), Theme.text(13f), categories.colour(item.type()));
-            type.setIcon(Categories.icon(Categories.deviceIcon(item.type()), categories.colour(item.type()), 16));
-            type.setIconTextGap(6);
             type.setAlignmentX(LEFT_ALIGNMENT);
             col.add(type);
             col.add(Box.createVerticalStrut(4));

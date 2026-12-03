@@ -427,9 +427,6 @@ public final class PatchbayLauncher {
     private final Map<String, JButton> kindKeys = new LinkedHashMap<>();
     /** Mods, Devices or Themes: the list on screen under My gear or Browse. */
     private String shownKind = "mods";
-    /** Beside the Mods / Devices / Themes keys: the counts of the list shown. */
-    private final JPanel counts = new JPanel(new BorderLayout());
-
     /** The page My gear and Browse share: the row of Mods / Devices / Themes keys over the chosen list. */
     private JPanel libraryPage() {
         JPanel strip = Theme.tabStrip(t("Kind"));
@@ -440,6 +437,10 @@ public final class PatchbayLauncher {
             kindKeys.put(it[0], b);
             strip.add(b);
         }
+        // each tab carries the count of its list, as it is filtered now
+        modsPanel.countTo(n -> showCount("mods", n));
+        devicesPanel.countTo(n -> showCount("devices", n));
+        themesPanel.countTo(n -> showCount("themes", n));
         kindCards.setOpaque(false);
         modsPanel.browseLink(() -> select("browse:mods"));
         devicesPanel.browseLink(() -> select("browse:devices"));
@@ -450,8 +451,6 @@ public final class PatchbayLauncher {
         head.setOpaque(false);
         head.setBorder(new javax.swing.border.EmptyBorder(14, 18, 0, 18));
         head.add(strip, BorderLayout.WEST);
-        counts.setOpaque(false);
-        head.add(counts, BorderLayout.CENTER);
         JPanel page = new JPanel(new BorderLayout());
         page.setOpaque(false);
         page.add(head, BorderLayout.NORTH);
@@ -463,10 +462,6 @@ public final class PatchbayLauncher {
     private void showKind(String kind) {
         shownKind = kind;
         kinds.show(kindCards, kind);
-        counts.removeAll();
-        counts.add(Theme.counts(kind.equals("devices") ? devicesPanel.counts() : kind.equals("themes") ? themesPanel.counts() : modsPanel.counts()), BorderLayout.CENTER);
-        counts.revalidate();
-        counts.repaint();
         for (Map.Entry<String, JButton> e : kindKeys.entrySet()) {
             e.getValue().putClientProperty("current", e.getKey().equals(kind));
             e.getValue().repaint();
@@ -474,6 +469,14 @@ public final class PatchbayLauncher {
         if (shownTab.equals("gear") || shownTab.equals("browse")) I18n.remember(shownTab + "Kind", kind);
         if (kind.equals("devices")) devicesPanel.shown();
         if (kind.equals("themes")) themesPanel.shown();
+    }
+
+    /** The count beside a Mods / Devices / Themes tab: how many its list shows. */
+    private void showCount(String kind, int n) {
+        JButton b = kindKeys.get(kind);
+        b.putClientProperty("count", String.valueOf(n));
+        b.revalidate();
+        b.repaint();
     }
 
     private void select(String key) {
@@ -487,10 +490,8 @@ public final class PatchbayLauncher {
             e.getValue().putClientProperty("current", e.getKey().equals(key));
             e.getValue().repaint();
         }
-        settingsButton.putClientProperty("current", key.equals("settings"));
         guideButton.putClientProperty("current", key.equals("guide"));
         guideButton.repaint();
-        settingsButton.repaint();
         if (key.equals("patchbay")) refreshButtons(); // Restore Patchbay's mods shows when one was uninstalled in Mods
         if (library) {
             boolean browse = key.equals("browse");
@@ -644,37 +645,49 @@ public final class PatchbayLauncher {
         return bar;
     }
 
-    /** The thin bar along the bottom: the dark / light switch, Settings and the launcher's version on the left; Guide, Report a problem, Project page and Discord on the right, as icons named in their tooltips. */
+    /**
+     * The thin bar along the bottom: the dark / light switch, a line, then Settings, Guide, Report a problem, Project page
+     * and Discord as bare icons named in their tooltips; the launcher's version at the right.
+     */
     private JComponent bottomBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(Theme.TITLE);
-        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.HAIR), new EmptyBorder(5, 14, 5, 14)));
-        JButton discord = Theme.button("", "secondary");
-        iconOnly(discord, discordIcon(), "Discord", t("The launcher's channel on the Bitwig Discord"));
-        discord.addActionListener(e -> browse(DISCORD));
+        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE), new EmptyBorder(6, 16, 6, 16)));
         Theme.ModeSwitch mode = new Theme.ModeSwitch(!Theme.look().dark, t("Light appearance"),
             t("Dark appearance"), this::appearanceChosen);
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        JPanel left = new JPanel();
         left.setOpaque(false);
+        left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
         left.add(mode);
-        iconOnly(settingsButton, new GearIcon(), t("Settings"), null);
-        settingsButton.addActionListener(e -> select("settings"));
-        left.add(settingsButton);
-        left.add(aboutLauncher());
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        right.setOpaque(false);
-        iconOnly(guideButton, new BookIcon(), t("Guide"), t("How to use the launcher"));
+        JSeparator line = new JSeparator(SwingConstants.VERTICAL);
+        line.setForeground(Theme.LINE);
+        line.setMaximumSize(new Dimension(1, 20));
+        left.add(Box.createHorizontalStrut(8));
+        left.add(line);
+        left.add(Box.createHorizontalStrut(8));
+        iconOnly(settingsButton, BarIcon.SETTINGS, t("Settings"), null);
+        settingsButton.addActionListener(e -> showSettings());
+        iconOnly(guideButton, BarIcon.GUIDE, t("Guide"), t("How to use the launcher"));
         guideButton.addActionListener(e -> select("guide"));
-        right.add(guideButton);
-        for (JComponent b : aboutButtons()) right.add(b);
-        right.add(discord);
+        JButton discord = Theme.button("", "bare");
+        iconOnly(discord, BarIcon.DISCORD, "Discord", t("The launcher's channel on the Bitwig Discord"));
+        discord.addActionListener(e -> browse(DISCORD));
+        left.add(settingsButton);
+        left.add(Box.createHorizontalStrut(6));
+        left.add(guideButton);
+        for (JComponent b : aboutButtons()) { left.add(Box.createHorizontalStrut(6)); left.add(b); }
+        left.add(Box.createHorizontalStrut(6));
+        left.add(discord);
         bar.add(left, BorderLayout.WEST);
-        bar.add(right, BorderLayout.EAST);
+        bar.add(aboutLauncher(), BorderLayout.EAST);
         return bar;
     }
 
-    /** A small key on the bottom bar showing only its icon; the tooltip gives its name and, below, what it does. */
+    /** A key on the bottom bar showing only its icon, without a frame; the tooltip gives its name and, below, what it does. */
     private static void iconOnly(JButton b, Icon icon, String name, String about) {
+        b.putClientProperty("kind", "bare");
+        b.updateUI();
+        b.setBorder(new EmptyBorder(0, 8, 0, 8));
         b.putClientProperty("small", true);
         b.setText(null);
         b.setIcon(icon);
@@ -690,7 +703,7 @@ public final class PatchbayLauncher {
         version.setToolTipText(t("Version, what's new and system information"));
         version.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) { showLauncherPage(); }
-            @Override public void mouseEntered(java.awt.event.MouseEvent e) { version.setForeground(Theme.ACCENT); }
+            @Override public void mouseEntered(java.awt.event.MouseEvent e) { version.setForeground(Theme.ACCENT_TEXT); }
             @Override public void mouseExited(java.awt.event.MouseEvent e) { version.setForeground(Theme.MUTED); }
         });
         JPanel about = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -755,48 +768,71 @@ public final class PatchbayLauncher {
         next.keptBounds = frame.getBounds();
         next.keptState = state & ~Frame.ICONIFIED;
         next.keptTab = shownTab;
+        boolean settingsOpen = settings != null && settings.isShowing(); // a look or language picked there: open again over the new window
         frame.dispose();
         next.show();
+        if (settingsOpen) SwingUtilities.invokeLater(next::showSettings);
     }
 
-    /** Dark or light from the switch on the bottom bar: kept in the settings; the window is built again in the new look, like after a language change. */
+    /** Dark or light from the switch on the bottom bar. */
     private void appearanceChosen(boolean light) {
+        lookChosen(light ? Theme.Look.MODERN_LIGHT : Theme.Look.MODERN_DARK);
+    }
+
+    /** A look from Settings or the bottom bar: kept in the settings; the window is built again in it, like after a language change. */
+    private void lookChosen(Theme.Look l) {
+        if (l == Theme.look()) return;
         if (busy) {
             JOptionPane.showMessageDialog(frame, t("Wait until the launcher finishes what it is doing."),
                 "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        Theme.Look l = light ? Theme.Look.MODERN_LIGHT : Theme.Look.MODERN_DARK;
         Theme.choose(l);
         Theme.use(l);
         Theme.install();
         rebuild();
     }
 
-    /**
-     * The Discord button's picture: res/discord.png when that file is in the build (an image Mario supplies),
-     * otherwise the drawn speech bubble.
-     */
-    private static Icon discordIcon() {
-        return suppliedIcon("discord.png", new ChatIcon());
-    }
+    /** The bottom bar's icons, drawn as thin lines in a quiet colour: Settings, Guide, Report a problem, Project page, Discord. */
+    private enum BarIcon implements Icon {
+        SETTINGS, GUIDE, REPORT, PROJECT, DISCORD;
 
-    /** An image from the build's resources (res/<name>, supplied by Mario) at 18 px high; the drawn icon when it isn't there. */
-    private static Icon suppliedIcon(String name, Icon drawn) {
-        java.net.URL url = PatchbayLauncher.class.getResource("/" + name);
-        if (url == null) return drawn;
-        Image raw = new ImageIcon(url).getImage();
-        int h = 18, w = Math.max(1, Math.round(raw.getWidth(null) * h / (float) raw.getHeight(null)));
-        return new ImageIcon(new java.awt.image.BaseMultiResolutionImage(fit(raw, w, h), fit(raw, w * 2, h * 2)));
-    }
-
-    private static java.awt.image.BufferedImage fit(Image raw, int w, int h) {
-        java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g2 = out.createGraphics();
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g2.drawImage(raw, 0, 0, w, h, null);
-        g2.dispose();
-        return out;
+        @Override public int getIconWidth() { return 16; }
+        @Override public int getIconHeight() { return 16; }
+        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            g2.translate(x, y);
+            g2.setColor(c instanceof AbstractButton b && b.getModel().isRollover() ? Theme.TEXT : Theme.SOFT);
+            g2.setStroke(new BasicStroke(1.35f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
+            switch (this) {
+                case SETTINGS -> { // a hub with eight spokes
+                    g2.draw(new java.awt.geom.Ellipse2D.Float(5.7f, 5.7f, 4.6f, 4.6f));
+                    float[][] spokes = { { 8, 1.5f, 8, 3.5f }, { 8, 12.5f, 8, 14.5f }, { 1.5f, 8, 3.5f, 8 }, { 12.5f, 8, 14.5f, 8 },
+                        { 3.4f, 3.4f, 4.8f, 4.8f }, { 11.2f, 11.2f, 12.6f, 12.6f }, { 3.4f, 12.6f, 4.8f, 11.2f }, { 11.2f, 4.8f, 12.6f, 3.4f } };
+                    for (float[] l : spokes) p.append(new java.awt.geom.Line2D.Float(l[0], l[1], l[2], l[3]), false);
+                }
+                case GUIDE -> { // an open book
+                    p.moveTo(2, 3); p.lineTo(6.5f, 3); p.quadTo(8, 3, 8, 4.5f); p.lineTo(8, 13); p.quadTo(8, 11.5f, 6.5f, 11.5f); p.lineTo(2, 11.5f); p.closePath();
+                    p.moveTo(14, 3); p.lineTo(9.5f, 3); p.quadTo(8, 3, 8, 4.5f); p.moveTo(8, 13); p.quadTo(8, 11.5f, 9.5f, 11.5f); p.lineTo(14, 11.5f); p.lineTo(14, 3);
+                }
+                case REPORT -> { // a warning triangle
+                    p.moveTo(8, 2); p.lineTo(14.5f, 13.5f); p.lineTo(1.5f, 13.5f); p.closePath();
+                    p.moveTo(8, 6.5f); p.lineTo(8, 9.7f); p.moveTo(8, 11.6f); p.lineTo(8, 11.7f);
+                }
+                case PROJECT -> { // </>
+                    p.moveTo(5.5f, 4.5f); p.lineTo(2, 8); p.lineTo(5.5f, 11.5f);
+                    p.moveTo(10.5f, 4.5f); p.lineTo(14, 8); p.lineTo(10.5f, 11.5f);
+                }
+                case DISCORD -> { // a speech bubble
+                    p.moveTo(2.5f, 3); p.lineTo(13.5f, 3); p.lineTo(13.5f, 10.5f); p.lineTo(7, 10.5f); p.lineTo(4, 13); p.lineTo(4, 10.5f); p.lineTo(2.5f, 10.5f); p.closePath();
+                }
+            }
+            g2.draw(p);
+            g2.dispose();
+        }
     }
 
     /** An arrow into a tray, for "New version" in the top bar. */
@@ -812,119 +848,6 @@ public final class PatchbayLauncher {
             g2.drawLine(6, 1, 6, 8);
             g2.drawPolyline(new int[] { 3, 6, 9 }, new int[] { 5, 8, 5 }, 3);
             g2.drawPolyline(new int[] { 1, 1, 11, 11 }, new int[] { 8, 11, 11, 8 }, 4);
-            g2.dispose();
-        }
-    }
-
-    /** "</>" for the project's page (drawn; res/github.png replaces it when supplied). */
-    private static final class CodeIcon implements Icon {
-        @Override public int getIconWidth() { return 16; }
-        @Override public int getIconHeight() { return 16; }
-        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.translate(x, y);
-            g2.setColor(Theme.ACCENT);
-            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            java.awt.geom.Path2D left = new java.awt.geom.Path2D.Float(), right = new java.awt.geom.Path2D.Float();
-            left.moveTo(5, 4.5); left.lineTo(1.5, 8); left.lineTo(5, 11.5);
-            right.moveTo(11, 4.5); right.lineTo(14.5, 8); right.lineTo(11, 11.5);
-            g2.draw(left);
-            g2.draw(right);
-            g2.draw(new java.awt.geom.Line2D.Float(9.2f, 3.5f, 6.8f, 12.5f));
-            g2.dispose();
-        }
-    }
-
-    /** A cog, for Settings (drawn). */
-    private static final class GearIcon implements Icon {
-        @Override public int getIconWidth() { return 16; }
-        @Override public int getIconHeight() { return 16; }
-        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.translate(x + 8, y + 8);
-            g2.setColor(Theme.ACCENT);
-            java.awt.geom.Area cog = new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(-5.2f, -5.2f, 10.4f, 10.4f));
-            for (int i = 0; i < 8; i++) {
-                java.awt.geom.AffineTransform turn = java.awt.geom.AffineTransform.getRotateInstance(Math.PI / 4 * i);
-                cog.add(new java.awt.geom.Area(turn.createTransformedShape(new java.awt.geom.RoundRectangle2D.Float(-1.5f, -7.6f, 3f, 3.4f, 1f, 1f))));
-            }
-            cog.subtract(new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(-2.2f, -2.2f, 4.4f, 4.4f)));
-            g2.fill(cog);
-            g2.dispose();
-        }
-    }
-
-    /** An open book, for the guide (drawn). */
-    private static final class BookIcon implements Icon {
-        @Override public int getIconWidth() { return 16; }
-        @Override public int getIconHeight() { return 16; }
-        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.translate(x, y);
-            g2.setColor(Theme.ACCENT);
-            g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            java.awt.geom.Path2D.Float left = new java.awt.geom.Path2D.Float(), right = new java.awt.geom.Path2D.Float();
-            left.moveTo(8f, 4.2f); left.curveTo(6.2f, 2.8f, 3.6f, 2.8f, 1.6f, 3.4f); left.lineTo(1.6f, 13f); left.curveTo(3.6f, 12.4f, 6.2f, 12.4f, 8f, 13.8f);
-            right.moveTo(8f, 4.2f); right.curveTo(9.8f, 2.8f, 12.4f, 2.8f, 14.4f, 3.4f); right.lineTo(14.4f, 13f); right.curveTo(12.4f, 12.4f, 9.8f, 12.4f, 8f, 13.8f);
-            g2.draw(left);
-            g2.draw(right);
-            g2.draw(new java.awt.geom.Line2D.Float(8f, 4.2f, 8f, 13.8f));
-            g2.dispose();
-        }
-    }
-
-    /** A small beetle, for "Report a problem" (drawn). */
-    private static final class BugIcon implements Icon {
-        @Override public int getIconWidth() { return 16; }
-        @Override public int getIconHeight() { return 16; }
-        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            g2.translate(x, y);
-            g2.setColor(Theme.ACCENT);
-            g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            // legs: three on each side
-            for (float ly : new float[] { 7.5f, 10f, 12.5f }) {
-                float reach = ly == 10f ? 3.6f : 3f, tilt = ly == 7.5f ? -1.2f : ly == 12.5f ? 1.2f : 0f;
-                g2.draw(new java.awt.geom.Line2D.Float(5f, ly, 5f - reach, ly + tilt));
-                g2.draw(new java.awt.geom.Line2D.Float(11f, ly, 11f + reach, ly + tilt));
-            }
-            // antennae
-            g2.draw(new java.awt.geom.Line2D.Float(6.6f, 3.6f, 5f, 1.2f));
-            g2.draw(new java.awt.geom.Line2D.Float(9.4f, 3.6f, 11f, 1.2f));
-            // head and body
-            g2.fill(new java.awt.geom.Ellipse2D.Float(5.6f, 2.8f, 4.8f, 3.6f));
-            g2.fill(new java.awt.geom.Ellipse2D.Float(4.4f, 5.4f, 7.2f, 9.2f));
-            // the line down the back
-            g2.setColor(Theme.TITLE);
-            g2.setStroke(new BasicStroke(1f));
-            g2.draw(new java.awt.geom.Line2D.Float(8f, 7f, 8f, 13.6f));
-            g2.dispose();
-        }
-    }
-
-    private static final class ChatIcon implements Icon {
-        @Override public int getIconWidth() { return 16; }
-        @Override public int getIconHeight() { return 16; }
-        @Override public void paintIcon(Component c, Graphics g, int x, int y) {
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.translate(x, y + 1);
-            x = 0; y = 0;
-            g2.setColor(Theme.ACCENT);
-            g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g2.drawRoundRect(x + 1, y + 1, 14, 9, 5, 5);
-            g2.drawPolyline(new int[] { x + 4, x + 4, x + 8 }, new int[] { y + 10, y + 13, y + 10 }, 3);
-            g2.fillOval(x + 4, y + 5, 2, 2);
-            g2.fillOval(x + 7, y + 5, 2, 2);
-            g2.fillOval(x + 10, y + 5, 2, 2);
             g2.dispose();
         }
     }
@@ -1092,21 +1015,208 @@ public final class PatchbayLauncher {
     private static final String[] LANGUAGE_CODES = { "en", "de", "fr" }, LANGUAGE_NAMES = { "English", "Deutsch", "Français" };
 
     /** The launcher's own settings, opened from the bottom bar: language, the settings backup, the data folder, and whose project this is. */
-    private JComponent settingsPage() {
+    /** The Settings window, while it is open. */
+    private JDialog settings;
+
+    /**
+     * Settings, in a window over the launcher: Look, Interface size (not on a Mac, where the system scales) and Language
+     * first, then the other settings.
+     */
+    private void showSettings() {
+        if (settings != null && settings.isShowing()) { settings.toFront(); return; }
+        if (languageBox.getItemCount() == 0) { // filled once: filling fires events, so the listener comes after
+            languageBox.addItem(t("System language"));
+            for (String name : LANGUAGE_NAMES) languageBox.addItem(name);
+            languageBox.setSelectedIndex(Arrays.asList(LANGUAGE_CODES).indexOf(I18n.choice()) + 1);
+            languageBox.addActionListener(e -> languageChosen());
+            languageBox.setPreferredSize(new Dimension(190, 32));
+            languageBox.getAccessibleContext().setAccessibleName(t("Language"));
+        }
         JPanel col = new JPanel();
         col.setOpaque(false);
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+        col.add(settingsRow(t("Look"), looks()));
+        if (!Platform.MAC) {
+            col.add(Box.createVerticalStrut(22));
+            col.add(settingsRow(t("Interface size"), sizes()));
+        }
+        col.add(Box.createVerticalStrut(22));
+        col.add(settingsRow(t("Language"), languageBox));
+        col.add(Box.createVerticalStrut(18));
+        col.add(Theme.hairline());
+        col.add(Box.createVerticalStrut(18));
+        col.add(otherSettings());
+        JPanel top = new Theme.Column();
+        col.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(col);
+        top.setBorder(new EmptyBorder(20, 20, 20, 20));
+        JScrollPane scroll = new JScrollPane(top, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setOpaque(false);
+        scroll.setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        languageBox.addItem(t("System language"));
-        for (String name : LANGUAGE_NAMES) languageBox.addItem(name);
-        languageBox.setSelectedIndex(Arrays.asList(LANGUAGE_CODES).indexOf(I18n.choice()) + 1);
-        languageBox.addActionListener(e -> languageChosen()); // only after the list is filled: filling it fires events
-        languageBox.setPreferredSize(new Dimension(190, 32));
-        languageBox.getAccessibleContext().setAccessibleName(t("Language"));
-        JPanel language = Theme.row(10, Theme.label(t("Language"), Theme.text(13f), Theme.MUTED), languageBox);
-        col.add(section(null, null, language));
-        col.add(Box.createVerticalStrut(12));
+        settings = new JDialog(frame, t("Settings"), true);
+        settings.setUndecorated(true);
+        JButton close = Theme.button(t("Close"), "secondary");
+        close.addActionListener(e -> settings.dispose());
+        JButton cross = Theme.button("×", "bare");
+        cross.getAccessibleContext().setAccessibleName(t("Close"));
+        cross.addActionListener(e -> settings.dispose());
+        JPanel head = new JPanel(new BorderLayout());
+        head.setOpaque(false);
+        head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR), new EmptyBorder(8, 20, 8, 12)));
+        head.add(Theme.label(t("Settings"), Theme.bold(15f), Theme.STRONG), BorderLayout.WEST);
+        head.add(cross, BorderLayout.EAST);
+        JPanel foot = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        foot.setOpaque(false);
+        foot.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.HAIR), new EmptyBorder(14, 20, 14, 20)));
+        foot.add(close);
+        JPanel box = new JPanel(new BorderLayout());
+        box.setBackground(Theme.FRAME);
+        box.setBorder(BorderFactory.createLineBorder(Theme.LINE));
+        box.add(head, BorderLayout.NORTH);
+        box.add(scroll, BorderLayout.CENTER);
+        box.add(foot, BorderLayout.SOUTH);
+        settings.setContentPane(box);
+        settings.getRootPane().registerKeyboardAction(e -> settings.dispose(), KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0),
+            JComponent.WHEN_IN_FOCUSED_WINDOW);
+        settings.setSize(new Dimension(620, Math.min(frame.getHeight() - 80, 720)));
+        settings.setLocationRelativeTo(frame);
+        JPanel dim = new JPanel() { // the launcher darkened behind Settings
+            @Override protected void paintComponent(Graphics g) {
+                g.setColor(new Color(0, 0, 0, 140));
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        dim.setOpaque(false);
+        frame.setGlassPane(dim);
+        dim.setVisible(true);
+        settings.setVisible(true); // waits here until Settings closes
+        dim.setVisible(false);
+    }
 
+    /** A setting's name in a quiet column on the left, the control beside it. */
+    private static JComponent settingsRow(String name, JComponent control) {
+        JPanel row = new JPanel(new BorderLayout(12, 0));
+        row.setOpaque(false);
+        JLabel label = Theme.label(name, Theme.text(13f), Theme.MUTED);
+        label.setPreferredSize(new Dimension(130, 30));
+        label.setVerticalAlignment(SwingConstants.TOP);
+        label.setBorder(new EmptyBorder(7, 0, 0, 0));
+        row.add(label, BorderLayout.WEST);
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(control, BorderLayout.WEST);
+        row.add(holder, BorderLayout.CENTER);
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
+        return row;
+    }
+
+    /** The looks to pick from, each with three swatches of its colours; Classic is listed on Windows only, until it can be made. */
+    private JComponent looks() {
+        JPanel list = new JPanel();
+        list.setOpaque(false);
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+        list.add(lookRow(Theme.Look.MODERN_DARK, t("Modern dark"), t("default"), new Color[] { new Color(0x121212), new Color(0x1C1C1C), new Color(0xFF6A1A) }));
+        list.add(Box.createVerticalStrut(6));
+        list.add(lookRow(Theme.Look.MODERN_LIGHT, t("Modern light"), "", new Color[] { new Color(0xFBFBF9), new Color(0xF4F4F1), new Color(0xF2600F) }));
+        if (Platform.WINDOWS) {
+            list.add(Box.createVerticalStrut(6));
+            list.add(lookRow(null, t("Classic (Windows)"), t("coming later"), new Color[] { new Color(0x8A8A8A), new Color(0xB5B5B5), new Color(0xDADADA) }));
+        }
+        list.add(Box.createVerticalStrut(6));
+        list.add(Theme.wrapped(Platform.WINDOWS ? t("Classic is listed on Windows only. The switch on the bottom bar flips Modern dark and light.")
+            : t("The switch on the bottom bar flips Modern dark and light."), 330, Theme.MUTED, 12f));
+        return list;
+    }
+
+    /** One look to pick: framed in orange when it is the one in use; look null: listed, not yet to be had. */
+    private JComponent lookRow(Theme.Look look, String name, String note, Color[] swatches) {
+        boolean on = look == Theme.look();
+        JButton row = new JButton() {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(on ? Theme.ACCENT_SEL : getModel().isRollover() && isEnabled() ? Theme.HEAD : Theme.WELL);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                g2.setColor(on ? Theme.ACCENT : Theme.ring(this) ? Theme.ACCENT : Theme.LINE);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        row.putClientProperty("kind", "plain");
+        row.updateUI();
+        row.setLayout(new BorderLayout(12, 0));
+        row.setBorder(new EmptyBorder(0, 12, 0, 12));
+        row.setPreferredSize(new Dimension(330, 38));
+        row.setEnabled(look != null);
+        JPanel marks = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0)) {
+            @Override protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                int y = (getHeight() - 8) / 2; // the radio mark: an orange dot in a ring when chosen
+                g2.setColor(on ? Theme.ACCENT : Theme.MUTED);
+                g2.setStroke(new BasicStroke(1.4f));
+                g2.drawOval(1, y - 2, 12, 12);
+                if (on) g2.fillOval(4, y + 1, 6, 6);
+                for (int i = 0; i < swatches.length; i++) {
+                    int x = 24 + i * 17;
+                    g2.setColor(swatches[i]);
+                    g2.fillRoundRect(x, y - 3, 14, 14, 5, 5);
+                    g2.setColor(Theme.LINE);
+                    g2.setStroke(new BasicStroke(1f));
+                    g2.drawRoundRect(x, y - 3, 13, 13, 5, 5);
+                }
+                g2.dispose();
+            }
+        };
+        marks.setOpaque(false);
+        marks.setPreferredSize(new Dimension(24 + swatches.length * 17, 20));
+        row.add(marks, BorderLayout.WEST);
+        row.add(Theme.label(name, Theme.text(13f), look == null ? Theme.MUTED : on ? Theme.STRONG : Theme.TEXT), BorderLayout.CENTER);
+        row.add(Theme.label(note, Theme.text(12f), Theme.MUTED), BorderLayout.EAST);
+        row.getAccessibleContext().setAccessibleName(name + (note.isEmpty() ? "" : " (" + note + ")"));
+        if (look != null) row.addActionListener(e -> lookChosen(look));
+        row.setAlignmentX(Component.LEFT_ALIGNMENT);
+        row.setMaximumSize(new Dimension(330, 38));
+        return row;
+    }
+
+    /** Interface size: the window larger than the system makes it (Windows and Linux); kept in the settings, used at the next start. */
+    private static JComponent sizes() {
+        JPanel col = new JPanel();
+        col.setOpaque(false);
+        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+        JPanel strip = Theme.tabStrip(t("Interface size"));
+        String kept = String.valueOf(I18n.setting("interfaceSize"));
+        String[][] steps = { { "", "100 %" }, { "1.25", "125 %" }, { "1.5", "150 %" } };
+        List<JButton> keys = new ArrayList<>();
+        for (String[] step : steps) {
+            JButton b = Theme.button(step[1], "nav");
+            b.setFont(Theme.mono(12f));
+            b.putClientProperty("current", step[0].equals(kept) || step[0].isEmpty() && !List.of("1.25", "1.5").contains(kept));
+            b.addActionListener(e -> {
+                I18n.remember("interfaceSize", step[0]);
+                for (JButton k : keys) { k.putClientProperty("current", k == b); k.repaint(); }
+            });
+            keys.add(b);
+            strip.add(b);
+        }
+        strip.setAlignmentX(Component.LEFT_ALIGNMENT);
+        col.add(strip);
+        col.add(Box.createVerticalStrut(6));
+        col.add(Theme.label(t("Takes effect after a restart."), Theme.text(12f), Theme.MUTED));
+        return col;
+    }
+
+    /** Everything else in Settings, under Look, Interface size and Language: backup, the data folder, the GitHub memory, who makes the launcher. */
+    private JComponent otherSettings() {
+        JPanel col = new JPanel();
+        col.setOpaque(false);
+        col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
         col.add(backupSection());
         col.add(Box.createVerticalStrut(12));
 
@@ -1136,16 +1246,8 @@ public final class PatchbayLauncher {
         about.setOpaque(false);
         about.add(Theme.wrapped(aboutText(), 620, Theme.MUTED, 13f), BorderLayout.CENTER);
         col.add(section(null, null, about));
-
-        JPanel top = new Theme.Column();
         col.setAlignmentX(Component.LEFT_ALIGNMENT);
-        top.add(col);
-        JScrollPane scroll = new JScrollPane(top, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setOpaque(false);
-        scroll.setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        return Theme.page(t("Settings"), Theme.label("Patchbay Launcher " + VERSION, Theme.mono(12f), Theme.MUTED), null, scroll, null, null);
+        return col;
     }
 
     /** Deletes what the launcher kept from GitHub (lists, ETags, mod details) and fetches everything again. */
@@ -1174,12 +1276,12 @@ public final class PatchbayLauncher {
 
     /** "Report a problem" and "Project page", small, for the bottom bar; hovering either explains whose project this is. */
     private JComponent[] aboutButtons() {
-        JButton report = Theme.button("", "secondary");
+        JButton report = Theme.button("", "bare");
         report.addActionListener(e -> reportProblem());
-        iconOnly(report, new BugIcon(), t("Report a problem"), aboutText());
-        JButton page = Theme.button("", "secondary");
+        iconOnly(report, BarIcon.REPORT, t("Report a problem"), aboutText());
+        JButton page = Theme.button("", "bare");
         page.addActionListener(e -> browse(PROJECT));
-        iconOnly(page, suppliedIcon("github.png", new CodeIcon()), t("Project page"), aboutText());
+        iconOnly(page, BarIcon.PROJECT, t("Project page"), aboutText());
         return new JComponent[] { report, page };
     }
 
@@ -1215,7 +1317,6 @@ public final class PatchbayLauncher {
         content.add(patchbayPage(), "patchbay");
         content.add(libraryPage(), "library");
         content.add(sourcesPanel, "sources");
-        content.add(settingsPage(), "settings");
         content.add(Guide.page(), "guide");
         content.add(launcherPage, "launcher");
         fillLauncherPage();
@@ -1543,7 +1644,7 @@ public final class PatchbayLauncher {
         launcherLink.setIcon(new DownloadIcon());
         launcherLink.setIconTextGap(5);
         launcherLink.setFont(Theme.text(11f));
-        launcherLink.setForeground(Theme.ACCENT);
+        launcherLink.setForeground(Theme.ACCENT_TEXT);
         launcherLink.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         launcherLink.setToolTipText(t("What's new, and updating the launcher"));
         launcherLink.addMouseListener(new java.awt.event.MouseAdapter() {
@@ -1597,7 +1698,7 @@ public final class PatchbayLauncher {
         if (launcherUpdating) return;
         SelfUpdate.Release r = launcherLatest;
         boolean newer = SelfUpdate.newer(r);
-        JLabel state = newer ? Theme.label(VERSION + " · " + t("a new version is available: ") + r.version(), Theme.mono(12f), Theme.ACCENT)
+        JLabel state = newer ? Theme.label(VERSION + " · " + t("a new version is available: ") + r.version(), Theme.mono(12f), Theme.ACCENT_TEXT)
             : Theme.label(VERSION + " · " + (r != null ? t("you have the newest version")
                 : t("couldn't check for a new version")), Theme.mono(12f), Theme.MUTED);
 
@@ -1783,6 +1884,9 @@ public final class PatchbayLauncher {
 
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("--selftest")) { SelfTest.run(args); return; }
+        // Interface size from Settings (Windows and Linux): before anything starts the toolkit, which fixes the scale
+        String size = I18n.setting("interfaceSize");
+        if (!Platform.MAC && ("1.25".equals(size) || "1.5".equals(size))) System.setProperty("sun.java2d.uiScale", size);
         if (Platform.MAC) {
             System.setProperty("apple.awt.application.name", "Patchbay Launcher");
             System.setProperty("apple.awt.application.appearance", Theme.chosenLook().dark ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");
@@ -2085,8 +2189,8 @@ public final class PatchbayLauncher {
                 && Categories.of("Browser (side): Hide Parts").equals("Browser") && Categories.of("Helper: X").equals("Framework")
                 && Categories.of("Superpowers: Y").equals("Other") && Categories.of("Scale Fold").equals("Other"),
                 "categories: the fixed list first, earlier names put in their place, anything else Other");
-            check(Categories.ALL.size() == 15 && Categories.ALL.stream().allMatch(c -> Categories.class.getResource("/icons/" + c.icon() + ".png") != null)
-                && Categories.class.getResource("/icons/favorites.png") != null && Categories.class.getResource("/icons/all.png") != null, "every category has its icon in the jar");
+            check(Categories.ALL.size() == 15 && Categories.class.getResource("/icons/favorites.png") != null
+                && Categories.class.getResource("/icons/favorites-filled.png") != null, "fifteen categories; the favourites star in the jar");
             check(Mods.category("Arranger: Add Automation Points").equals("Arranger") && Mods.category("Scale Fold").isEmpty() && Mods.category(null).isEmpty(), "a mod's category is what stands before the colon in its name");
             Mods.Available dated = Mods.parseCatalog("[{\"html_url\":\"https://x\",\"published_at\":\"2026-01-02T00:00:00Z\",\"assets\":[{\"name\":\"a-mod-1.0.0.zip\",\"browser_download_url\":\"https://x/a-mod-1.0.0.zip\",\"created_at\":\"2026-03-04T05:06:07Z\"},"
                 + "{\"name\":\"b-mod-1.0.0.zip\",\"browser_download_url\":\"https://x/b-mod-1.0.0.zip\"}]}]", "o/r").get("a-mod");

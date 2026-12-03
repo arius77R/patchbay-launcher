@@ -545,10 +545,10 @@ final class Themes {
             browse = on;
             if (loaded) rebuild();
         }
-        private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
 
         /** The counts over the list (Bitwig, compatible, installed, updates), shown beside the tabs above the page. */
-        JLabel counts() { return subtitle; }
+        /** Each time the list changes: how many themes it shows (the count on the Themes tab). */
+        void countTo(java.util.function.IntConsumer shown) { model.addTableModelListener(e -> shown.accept(model.getRowCount())); }
         private final JPanel details = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton installButton = Theme.button(" ", "primary");
@@ -585,7 +585,7 @@ final class Themes {
 
             JComponent body = Theme.split(Theme.row(8, addFileButton), checkAllButton, Theme.framed(table), null, refreshButton, details,
                 status, removeButton, Theme.row(8, folderButton, installButton), Theme.connectionKey(), progress);
-            add(Theme.listPage(PatchbayLauncher.t("Themes"), subtitle, null, body, null, null), BorderLayout.CENTER);
+            add(Theme.listPage(PatchbayLauncher.t("Themes"), null, body, null, null), BorderLayout.CENTER);
 
             checkAllButton.addActionListener(e -> checkAll());
             installButton.addActionListener(e -> installChecked());
@@ -649,13 +649,7 @@ final class Themes {
                     for (Row r : rows) canTick.add(key(r.item()));
                     checked.retainAll(canTick);
                     model.fireTableDataChanged();
-                    long have = rows.stream().filter(r -> r.rank() != 2).count();
-                    String activeName = rows.stream().filter(Row::active).map(r -> r.item().name()).findFirst().orElse(null);
-                    subtitle.setText(components == null ? PatchbayLauncher.t("Install Patchbay first.")
-                        : PatchbayLauncher.t("Listed: ") + rows.size()
-                            + " · " + PatchbayLauncher.t("installed: ") + have
-                            + " · " + (activeName == null ? PatchbayLauncher.t("no active theme")
-                                : PatchbayLauncher.t("active: ") + activeName));
+                    if (components == null) status.setText(PatchbayLauncher.t("Install Patchbay first."));
                     String select = System.getProperty("launcher.select"); // offline test: show this theme's details
                     if (select == null) select = selectNext != null ? selectNext : keep;
                     selectNext = null;

@@ -10,19 +10,19 @@ import javax.swing.Icon;
  * The fixed list of mod categories from docs/PUBLISHING.md (rule 8): the part of a mod's name before the
  * colon. A name that already uses one of them keeps it; the names mods had before the list are put in the
  * category that took their place; anything else, or a name without a category, is Other. Each category has
- * its own colour, always the same, and an icon from res/icons.
+ * its own colour, always the same.
  */
 final class Categories {
     private Categories() { }
 
-    record Category(String name, String icon) { }
+    record Category(String name) { }
 
     static final List<Category> ALL = List.of(
-        new Category("Arranger", "arranger"), new Category("Clip Launcher", "clip-launcher"), new Category("Piano Roll", "piano-roll"),
-        new Category("Audio Editor", "audio-editor"), new Category("Automation", "automation"), new Category("Mixer", "mixer"),
-        new Category("Devices", "devices"), new Category("Browser", "browser"), new Category("Inspector", "inspector"),
-        new Category("Transport", "transport"), new Category("Interface", "interface"), new Category("Commands", "commands"),
-        new Category("Project", "project"), new Category("Framework", "framework"), new Category("Other", "other"));
+        new Category("Arranger"), new Category("Clip Launcher"), new Category("Piano Roll"),
+        new Category("Audio Editor"), new Category("Automation"), new Category("Mixer"),
+        new Category("Devices"), new Category("Browser"), new Category("Inspector"),
+        new Category("Transport"), new Category("Interface"), new Category("Commands"),
+        new Category("Project"), new Category("Framework"), new Category("Other"));
     static final String OTHER = "Other";
 
     /** The names mods used before the fixed list, and the category that took their place. */
@@ -51,17 +51,9 @@ final class Categories {
         return c == null ? Theme.MUTED : Theme.categoryColour(ALL.indexOf(c));
     }
 
-    private static final java.util.Set<String> DEVICE_TYPES = java.util.Set.of("audio-fx", "instrument", "note-fx", "note-generator", "modulator", "grid-module");
-
-    /** The icon of a device type ("Audio FX" → audio-fx); a type without its own icon gets the devices one. */
-    static String deviceIcon(String type) {
-        String name = type == null ? "" : type.strip().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
-        return DEVICE_TYPES.contains(name) ? name : "devices";
-    }
-
     private static final Map<String, BufferedImage> PICTURES = new HashMap<>();
 
-    /** An icon from res/icons (white, 40 px) drawn in a colour at size×size; a small dot when there's no such icon. */
+    /** An icon from res/icons (white, 40 px: the favourites star) drawn in a colour at size×size; a small dot when there's no such icon. */
     static Icon icon(String name, Color colour, int size) {
         BufferedImage white = PICTURES.computeIfAbsent(name == null ? "" : name, Categories::load);
         return new Icon() {

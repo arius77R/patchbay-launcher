@@ -15,6 +15,22 @@ import java.util.function.Consumer;
 final class SidePanel extends JPanel {
     record Entry(String key, String label, Icon icon, int count) { }
 
+    /** The mark before an entry: a small square outlined in the category's colour. */
+    static Icon swatch(Color colour) {
+        return new Icon() {
+            @Override public int getIconWidth() { return 10; }
+            @Override public int getIconHeight() { return 10; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(colour);
+                g2.setStroke(new BasicStroke(1.6f));
+                g2.drawRoundRect(x + 1, y + 1, 8, 8, 4, 4);
+                g2.dispose();
+            }
+        };
+    }
+
     static final String ALL = "all", FAVOURITES = "favourites";
     private static final int WIDE = 186, NARROW = 48, ROW = 32;
     /** The width the list needs beside the open panel to show its names in full. */
@@ -93,8 +109,8 @@ final class SidePanel extends JPanel {
     /** All and Favourites with their counts. */
     static List<Entry> top(int all, int favourites) {
         return List.of(
-            new Entry(ALL, PatchbayLauncher.t("All"), Categories.icon("all", Theme.TEXT, 20), all),
-            new Entry(FAVOURITES, PatchbayLauncher.t("Favourites"), Categories.icon("favorites", Theme.ACCENT, 20), favourites));
+            new Entry(ALL, PatchbayLauncher.t("All"), swatch(Theme.MUTED), all),
+            new Entry(FAVOURITES, PatchbayLauncher.t("Favourites"), swatch(Theme.ACCENT), favourites));
     }
 
     /**

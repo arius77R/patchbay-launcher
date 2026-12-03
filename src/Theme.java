@@ -28,10 +28,10 @@ public final class Theme {
 
     // The palette of the look in use, filled by use() before any window is built; every part of the launcher paints with these.
     static Color TITLE, FRAME, HEAD, WELL, LINE, HAIR, TEXT, STRONG, SOFT, MUTED, DIM, FAULT, FAULT_TEXT, DANGER_HOVER, DISABLED;
-    /** Bitwig's orange: the accent for everything you can do (ticks, the main button of a section, selection). */
+    /** Bitwig's orange: the accent for everything you can do (ticks, Start, the main button of a section, selection). */
     static Color ACCENT, ACCENT_INK, ACCENT_SEL, ACCENT_SOFT;
-    /** The button that starts Patchbay. */
-    static Color START, START_INK;
+    /** Orange words (the main button, links, a newer version): the accent, darker on a light background so it reads. */
+    static Color ACCENT_TEXT;
     /** Something waiting for you: the count on a tab, "update" in a list (as macOS marks updates). */
     static Color BADGE, UPDATE;
     static Color CONTROL, CONTROL_HOVER, EDGE, NAV_ON;
@@ -56,12 +56,12 @@ public final class Theme {
                 TEXT = new Color(0xEDEDED); STRONG = Color.WHITE; SOFT = new Color(0xCFCFCF); MUTED = new Color(0x909090); DIM = new Color(0x5C5C5C);
                 FAULT = new Color(0xFF4A3D); FAULT_TEXT = new Color(0xFF7A70); DANGER_HOVER = new Color(0x2A1614); DISABLED = new Color(0x1C1C1C);
                 ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x2E2017); ACCENT_SOFT = new Color(0xFFA36B);
-                START = new Color(0xFF6A1A); START_INK = new Color(0x161616);
+                ACCENT_TEXT = new Color(0xFF6A1A);
                 BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xFF6A1A);
                 CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
             }
         },
-        /** The same layout on warm off-white; filled main buttons, a teal Start, ticks and crosses for states. */
+        /** The same look on warm off-white: the same buttons and marks, the orange words darker so they read. */
         MODERN_LIGHT("modern-light", false) {
             @Override void colours() {
                 TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
@@ -69,13 +69,11 @@ public final class Theme {
                 TEXT = new Color(0x1D1E20); STRONG = new Color(0x0F1011); SOFT = new Color(0x33353A); MUTED = new Color(0x5C5F64); DIM = new Color(0x9A9CA1);
                 FAULT = new Color(0xD93A30); FAULT_TEXT = new Color(0xB3261E); DANGER_HOVER = new Color(0xFCE8E6); DISABLED = new Color(0xECECE8);
                 ACCENT = new Color(0xF2600F); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0xFCE6D8); ACCENT_SOFT = new Color(0xC2470A);
-                START = new Color(0x2EC4B6); START_INK = new Color(0x06201D);
-                BADGE = new Color(0xE5372E); UPDATE = new Color(0xC7362E);
+                ACCENT_TEXT = new Color(0xC2470A);
+                BADGE = new Color(0xD93A30); UPDATE = new Color(0xC2470A);
                 CONTROL = new Color(0xECECE7); CONTROL_HOVER = new Color(0xE2E2DC); EDGE = new Color(0xDEDED9); NAV_ON = new Color(0xFCE3D2);
             }
-            @Override boolean flat() { return false; }
             @Override Color[] categories() { return CATEGORY_LIGHT; }
-            @Override int tabGap() { return 2; }
         };
 
         /** As kept in the settings ("look"). */
@@ -87,11 +85,7 @@ public final class Theme {
 
         /** Fills the palette. */
         abstract void colours();
-        /** Buttons drawn flat with a thin outline and the main one outlined in the accent (paintFlat), states as dots and rings (paintDot). */
-        boolean flat() { return true; }
         Color[] categories() { return CATEGORY_DARK; }
-        /** The room between the tabs in a row of tabs. */
-        int tabGap() { return 0; }
         /** Whether this system gets the look. */
         boolean offered() { return true; }
 
@@ -132,7 +126,12 @@ public final class Theme {
     /** True once the keyboard moves focus; a mouse press clears it, so a click never leaves an orange ring behind. */
     private static boolean keyboardFocus;
 
-    static {
+    private static boolean watching;
+
+    /** Starts telling keyboard from mouse (for ring()); called once a window is built, so the toolkit isn't started early. */
+    private static void watchInput() {
+        if (watching) return;
+        watching = true;
         Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
             boolean keys = e.getID() == KeyEvent.KEY_PRESSED;
             if (keys == keyboardFocus || (!keys && e.getID() != MouseEvent.MOUSE_PRESSED)) return;
@@ -143,13 +142,6 @@ public final class Theme {
 
     /** The focus ring shows only while the user moves around with the keyboard. */
     static boolean ring(Component c) { return keyboardFocus && c.isFocusOwner(); }
-
-    /** The counts of a list (Bitwig, compatible, installed, updates): small, right-aligned, beside the tabs over the list. */
-    static JLabel counts(JLabel stats) {
-        stats.setFont(mono(12f));
-        stats.setHorizontalAlignment(SwingConstants.RIGHT);
-        return stats;
-    }
 
     /** A colour for HTML in labels. */
     static String hex(Color c) { return String.format("#%06X", c.getRGB() & 0xFFFFFF); }
@@ -229,6 +221,7 @@ public final class Theme {
 
     /** Sets the look before any window is built. */
     static void install() {
+        watchInput();
         SPLITS.clear(); // panes of a window built before (language or appearance changed)
         try {
             UIManager.setLookAndFeel(new MetalLookAndFeel());
@@ -322,62 +315,25 @@ public final class Theme {
 
         @Override public Dimension getPreferredSize(JComponent c) {
             Dimension d = super.getPreferredSize(c);
+            if (d == null) return null; // a button laid out from its own parts (a row in Settings): its layout decides
             String k = kind((AbstractButton) c);
             int h = k.equals("nav") ? 30 : 32;
             if (Boolean.TRUE.equals(c.getClientProperty("small"))) h = 28;
-            int w = d.width + (c.getClientProperty("badge") instanceof Integer n && n > 0 ? 26 : 0);
+            int w = d.width + (c.getClientProperty("badge") instanceof Integer n && n > 0 ? 26 : 0)
+                + (c.getClientProperty("count") instanceof String count ? 6 + c.getFontMetrics(mono(11f)).stringWidth(count) : 0);
             return new Dimension(w, h);
         }
 
         @Override public void paint(Graphics g, JComponent c) {
             AbstractButton b = (AbstractButton) c;
-            ButtonModel m = b.getModel();
             String k = kind(b);
             if (k.equals("plain")) return;
-            boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (look.flat()) { paintFlat(g, b, k, on); super.paint(g, c); return; }
-            Color bg = switch (k) {
-                case "primary" -> !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT.brighter() : ACCENT;
-                case "start" -> !b.isEnabled() ? CONTROL : m.isPressed() ? START.darker() : m.isRollover() ? START.brighter() : START;
-                case "nav" -> on ? NAV_ON : m.isRollover() ? FRAME : null;
-                case "danger" -> !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : null;
-                default -> !b.isEnabled() ? DISABLED : m.isPressed() ? LINE : m.isRollover() ? CONTROL_HOVER : CONTROL;
-            };
-            Graphics2D g2 = (Graphics2D) g.create();
-            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            if (bg != null) {
-                g2.setColor(bg);
-                g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), k.equals("nav") ? 6 : 8, k.equals("nav") ? 6 : 8);
-            }
-            if (k.equals("secondary") && b.isEnabled()) {
-                g2.setColor(LINE);
-                g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 8, 8);
-            }
-            if (k.equals("danger") && b.isEnabled()) {
-                g2.setColor(FAULT);
-                g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 8, 8);
-            }
-            if (ring(b)) {
-                g2.setColor(ACCENT);
-                g2.setStroke(new BasicStroke(2f));
-                g2.drawRoundRect(1, 1, c.getWidth() - 3, c.getHeight() - 3, 6, 6);
-            }
-            if (c.getClientProperty("badge") instanceof Integer n && n > 0) {
-                String s = String.valueOf(n);
-                g2.setFont(bold(11f));
-                FontMetrics fm = g2.getFontMetrics();
-                int w = Math.max(18, fm.stringWidth(s) + 10), x = c.getWidth() - w - 12, y = (c.getHeight() - 18) / 2;
-                g2.setColor(BADGE);
-                g2.fillRoundRect(x, y, w, 18, 18, 18);
-                g2.setColor(Color.WHITE);
-                g2.drawString(s, x + (w - fm.stringWidth(s)) / 2, y + (18 + fm.getAscent() - fm.getDescent()) / 2);
-            }
-            g2.dispose();
+            paintFlat(g, b, k, Boolean.TRUE.equals(b.getClientProperty("current")));
             super.paint(g, c);
         }
 
         /**
-         * Dark: a flat graphite control with a hairline and small corners; the chosen tab is lifted with a orange line
+         * A flat control with a hairline and small corners; the chosen tab is lifted with an orange line
          * under it, the main action (Install) is outlined in orange and Start is filled with it.
          */
         private static void paintFlat(Graphics g, AbstractButton b, String k, boolean on) {
@@ -389,6 +345,7 @@ public final class Theme {
             switch (k) {
                 case "start" -> { bg = !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT_SOFT : ACCENT; line = null; }
                 case "nav" -> { bg = on ? NAV_ON : m.isRollover() ? HEAD : null; line = null; }
+                case "bare" -> { bg = null; line = null; } // only its icon and words
                 case "primary" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? ACCENT_SEL : CONTROL; line = b.isEnabled() ? ACCENT : HAIR; }
                 case "danger" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
                 default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
@@ -417,19 +374,19 @@ public final class Theme {
         @Override protected void paintText(Graphics g, AbstractButton b, Rectangle r, String text) {
             String k = kind(b);
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (look.flat() && b.isEnabled() && k.equals("primary")) { // outlined in orange, orange words
+            if (b.isEnabled() && k.equals("primary")) { // outlined in orange, orange words
                 Graphics2D g2 = (Graphics2D) g;
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g2.setColor(ACCENT);
+                g2.setColor(ACCENT_TEXT);
                 FontMetrics fm = g2.getFontMetrics();
                 int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0;
                 BasicGraphicsUtils.drawStringUnderlineCharAt(b, g2, text, -1, r.x + shift, r.y + fm.getAscent());
                 return;
             }
             Color fg = !b.isEnabled() ? DIM : switch (k) {
-                case "primary" -> ACCENT_INK;
-                case "start" -> START_INK;
+                case "start" -> ACCENT_INK;
                 case "nav" -> on ? STRONG : SOFT;
+                case "bare" -> b.getModel().isRollover() ? TEXT : SOFT;
                 case "danger" -> FAULT_TEXT;
                 default -> TEXT;
             };
@@ -438,8 +395,15 @@ public final class Theme {
             g2.setColor(fg);
             if (k.equals("nav") && on) g2.setFont(bold(13f));
             FontMetrics fm = g2.getFontMetrics();
+            String count = b.getClientProperty("count") instanceof String s ? s : null;
             int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0;
+            if (count != null) shift -= (6 + b.getFontMetrics(mono(11f)).stringWidth(count)) / 2;
             BasicGraphicsUtils.drawStringUnderlineCharAt(b, g2, text, -1, r.x + shift, r.y + fm.getAscent());
+            if (count != null) { // a tab's count after its name, small and quiet
+                g2.setFont(mono(11f));
+                g2.setColor(MUTED);
+                g2.drawString(count, r.x + shift + fm.stringWidth(text) + 6, r.y + fm.getAscent());
+            }
         }
 
         @Override protected void paintFocus(Graphics g, AbstractButton b, Rectangle v, Rectangle t, Rectangle i) { }
@@ -677,8 +641,8 @@ public final class Theme {
     }
 
     /**
-     * Dark or light, as a sun and a moon in one track: the round knob sits on the one in use
-     * (sun on the left for light, moon on the right for dark). Clicking anywhere switches.
+     * Dark or light as a switch: the knob at the left for light, at the right for dark; its tooltip names the one
+     * in use. Clicking anywhere switches.
      */
     static final class ModeSwitch extends JToggleButton {
         private final String lightName, darkName;
@@ -688,8 +652,9 @@ public final class Theme {
             this.lightName = lightName;
             this.darkName = darkName;
             putClientProperty("kind", "switch");
-            setPreferredSize(new Dimension(60, 28));
-            setMinimumSize(new Dimension(60, 28));
+            setPreferredSize(new Dimension(52, 28));
+            setMinimumSize(new Dimension(52, 28));
+            setMaximumSize(new Dimension(52, 28));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             setBorder(new EmptyBorder(0, 0, 0, 0));
             // only our own drawing: the system look (Aqua on macOS) would paint a white button behind it
@@ -708,48 +673,24 @@ public final class Theme {
             getAccessibleContext().setAccessibleName(now);
         }
 
+        /** A plain track with an orange knob: at the left for light, at the right for dark. */
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-            boolean light = isSelected();
-            int w = 56, h = 26, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
+            int w = 48, h = 24, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
             g2.setColor(getModel().isRollover() ? CONTROL_HOVER : CONTROL);
             g2.fillRoundRect(x, y, w, h, h, h);
-            g2.setColor(EDGE);
+            g2.setColor(LINE);
             g2.drawRoundRect(x, y, w - 1, h - 1, h, h);
-            int d = h - 6;
-            int sunX = x + 3, moonX = x + w - 3 - d, ky = y + 3;
-            int kx = light ? sunX : moonX;
+            int d = 18, ky = y + (h - d) / 2;
             g2.setColor(ACCENT);
-            g2.fillOval(kx, ky, d, d);
-            float scx = sunX + d / 2f, mcx = moonX + d / 2f, cy = ky + d / 2f;
-            sun(g2, scx, cy, light ? Color.WHITE : DIM);
-            moon(g2, mcx, cy, light ? DIM : Color.WHITE);
+            g2.fillOval(isSelected() ? x + 3 : x + w - 3 - d, ky, d, d);
             if (ring(this)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(1.5f));
                 g2.drawRoundRect(x - 2, y - 2, w + 3, h + 3, h + 4, h + 4);
             }
             g2.dispose();
-        }
-
-        private static void sun(Graphics2D g2, float cx, float cy, Color c) {
-            g2.setColor(c);
-            g2.fill(new java.awt.geom.Ellipse2D.Float(cx - 3.2f, cy - 3.2f, 6.4f, 6.4f));
-            g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            for (int i = 0; i < 8; i++) {
-                double a = Math.PI / 4 * i;
-                float c1 = (float) Math.cos(a), s1 = (float) Math.sin(a);
-                g2.draw(new java.awt.geom.Line2D.Float(cx + c1 * 5.4f, cy + s1 * 5.4f, cx + c1 * 7.2f, cy + s1 * 7.2f));
-            }
-        }
-
-        private static void moon(Graphics2D g2, float cx, float cy, Color c) {
-            java.awt.geom.Area moon = new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(cx - 5.5f, cy - 5.5f, 11f, 11f));
-            moon.subtract(new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(cx - 2.2f, cy - 7.6f, 11f, 11f)));
-            g2.setColor(c);
-            g2.fill(moon);
         }
     }
 
@@ -1061,7 +1002,7 @@ public final class Theme {
 
     /** A row of tabs in a rounded well, like the sections in the top bar; the tabs are buttons of kind "nav". */
     static JPanel tabStrip(String name) {
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, look.tabGap(), 0)) {
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0)) {
             @Override protected void paintComponent(Graphics gr) {
                 Graphics2D g2 = (Graphics2D) gr.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -1113,19 +1054,37 @@ public final class Theme {
 
     /**
      * A section with a list, the same on every such tab: an optional strip, the list beside its details (see split
-     * with tools), and the foot. No title line: the tabs above name the page, and the counts (stats) are shown beside them.
+     * with tools), and the foot. No title line: the tabs above name the page and carry the count of each list.
      */
-    static JPanel listPage(String title, JLabel stats, JComponent strip, JComponent body, JComponent footLeft, JComponent footRight) {
-        counts(stats);
+    static JPanel listPage(String title, JComponent strip, JComponent body, JComponent footLeft, JComponent footRight) {
         JPanel all = new JPanel(new BorderLayout(0, 10));
         all.setOpaque(false);
-        if (strip != null) all.add(strip, BorderLayout.NORTH); // no title line: the counts stand beside the Mods / Devices / Themes tabs
+        if (strip != null) all.add(strip, BorderLayout.NORTH); // no title line: the Mods / Devices / Themes tabs above name the list
         all.add(body, BorderLayout.CENTER);
         JPanel p = page(title, null, null, all, footLeft, footRight);
-        // page() adds its own title line: this layout has only the counts in its first row
+        // page() adds its own title line: this layout has none
         p.remove(((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.NORTH));
         ((JComponent) ((BorderLayout) p.getLayout()).getLayoutComponent(BorderLayout.CENTER)).setBorder(
             new EmptyBorder(16, 18, footLeft == null && footRight == null ? 10 : 0, 18));
+        return p;
+    }
+
+    /** A thin line across a column, between its parts. */
+    static JComponent hairline() {
+        JSeparator line = new JSeparator();
+        line.setForeground(HAIR);
+        line.setBackground(HAIR);
+        line.setAlignmentX(Component.LEFT_ALIGNMENT);
+        line.setMaximumSize(new Dimension(Integer.MAX_VALUE, 1));
+        return line;
+    }
+
+    /** A control with its name before it in a quiet colour ("Show" before its list), the control taking the rest of the width. */
+    static JComponent labelled(String name, JComponent control) {
+        JPanel p = new JPanel(new BorderLayout(8, 0));
+        p.setOpaque(false);
+        p.add(label(name, text(13f), MUTED), BorderLayout.WEST);
+        p.add(control, BorderLayout.CENTER);
         return p;
     }
 
@@ -1256,12 +1215,14 @@ public final class Theme {
                 return new Dimension(d.width + widest - fm.stringWidth(now), d.height);
             }
         };
-        b.putClientProperty("kind", "secondary");
+        b.putClientProperty("kind", "bare");
         b.updateUI();
+        b.setBorder(new EmptyBorder(0, 2, 0, 8)); // its dot in line with the panel's edge above
+        b.setIconTextGap(8);
         Runnable show = () -> {
             Connection.State s = Connection.state();
             Color lamp = switch (s) { case ONLINE -> ACCENT; case LIMIT -> FAULT; default -> DIM; };
-            b.setIcon(new Lamp(lamp, s == Connection.State.ONLINE || s == Connection.State.LIMIT));
+            b.setIcon(new Dot(lamp, true));
             b.setText(words[switch (s) { case ONLINE -> 0; case OFFLINE -> 1; case LIMIT -> 2; default -> 3; }]);
             String left = Connection.remaining() >= 0 && Connection.limit() > 0
                 ? PatchbayLauncher.t(" ") + Connection.remaining() + PatchbayLauncher.t(" of ") + Connection.limit()
@@ -1408,7 +1369,7 @@ public final class Theme {
             b.setToolTipText(l.url());
             b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             b.addMouseListener(new java.awt.event.MouseAdapter() { // the label lights up under the pointer
-                @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setForeground(ACCENT); }
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { b.setForeground(ACCENT_TEXT); }
                 @Override public void mouseExited(java.awt.event.MouseEvent e) { b.setForeground(SOFT); }
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) { Platform.open(l.url()); }
             });
@@ -1449,7 +1410,7 @@ public final class Theme {
         private final JButton onKey = button("ON", "secondary"), offKey = button("OFF", "secondary");
         /** In My gear, beside the keys: a link to the same list in Browse, where the things to get are. */
         private final JLabel more = new JLabel(PatchbayLauncher.t("More to get in Browse →"));
-        private final JComponent row = row(8, onKey, offKey, more);
+        private final JComponent row = row(8, onKey, offKey);
         private Runnable toBrowse;
         private boolean on, off;
 
@@ -1464,13 +1425,12 @@ public final class Theme {
             onKey.addActionListener(e -> set(!on, off));
             offKey.addActionListener(e -> set(on, !off));
             more.setFont(text(13f));
-            more.setForeground(SOFT);
-            more.setBorder(new EmptyBorder(0, 8, 0, 0));
+            more.setForeground(ACCENT_TEXT);
             more.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             more.setVisible(false);
             more.addMouseListener(new java.awt.event.MouseAdapter() {
-                @Override public void mouseEntered(java.awt.event.MouseEvent e) { more.setForeground(ACCENT); }
-                @Override public void mouseExited(java.awt.event.MouseEvent e) { more.setForeground(SOFT); }
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { more.setForeground(ACCENT_SOFT); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { more.setForeground(ACCENT_TEXT); }
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) { if (toBrowse != null) toBrowse.run(); }
             });
             show();
@@ -1488,6 +1448,7 @@ public final class Theme {
             offKey.setVisible(!inBrowse);
             more.setVisible(!inBrowse && toBrowse != null);
             row.revalidate();
+            more.revalidate();
         }
 
         /** Sets both, keeps them and lists again. */
@@ -1507,10 +1468,13 @@ public final class Theme {
 
         JComponent keys() { return row; }
 
+        /** The link to Browse, at the right edge of the list. */
+        JComponent link() { return more; }
+
         private void show() {
-            Color dark = DIM; // pressed: the lamp lit in the accent colour; not pressed: dark, no frame
-            onKey.setIcon(new Lamp(on ? ACCENT : dark, on));
-            offKey.setIcon(new Lamp(off ? ACCENT : dark, off));
+            // pressed: an orange dot; not pressed: a quiet ring
+            onKey.setIcon(new Dot(on ? ACCENT : MUTED, on));
+            offKey.setIcon(new Dot(off ? ACCENT : MUTED, off));
             onKey.setToolTipText(PatchbayLauncher.t(on ? "Shows only the switched-on ones. Click to take this filter off." : "Show only the switched-on ones."));
             offKey.setToolTipText(PatchbayLauncher.t(off ? "Shows only the switched-off ones. Click to take this filter off." : "Show only the switched-off ones."));
             onKey.getAccessibleContext().setAccessibleDescription(onKey.getToolTipText());
@@ -1520,19 +1484,16 @@ public final class Theme {
         }
     }
 
-    /** A lamp as an icon: a small round light, with a glow when lit. */
-    private record Lamp(Color color, boolean lit) implements Icon {
-        @Override public int getIconWidth() { return 12; }
-        @Override public int getIconHeight() { return 12; }
+    /** A state as an icon: a dot in its colour when lit, a quiet ring when not. */
+    private record Dot(Color color, boolean lit) implements Icon {
+        @Override public int getIconWidth() { return 8; }
+        @Override public int getIconHeight() { return 8; }
         @Override public void paintIcon(Component c, Graphics g, int x, int y) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            if (lit) {
-                g2.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 60));
-                g2.fillOval(x, y, 12, 12);
-            }
             g2.setColor(color);
-            g2.fillOval(x + 2, y + 2, 8, 8);
+            if (lit) g2.fillOval(x, y, 8, 8);
+            else { g2.setStroke(new BasicStroke(1.4f)); g2.drawOval(x + 1, y + 1, 6, 6); }
             g2.dispose();
         }
     }
@@ -1800,7 +1761,7 @@ public final class Theme {
 
     /** The mark before a status: dot, tick, plus or cross, drawn so it never depends on a font's glyphs. */
     static void paintMark(Graphics2D g2, String kind, int x, int cy, Color color) {
-        if (look.flat() && paintDot(g2, kind, x, cy)) return;
+        if (paintDot(g2, kind, x, cy)) return;
         g2.setColor(color);
         switch (kind) {
             case "update", "active" -> g2.fillOval(x + 1, cy - 4, 8, 8);
