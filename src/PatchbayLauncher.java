@@ -572,6 +572,22 @@ public final class PatchbayLauncher {
         bar.addMouseMotionListener(drag);
     }
 
+    /**
+     * On a Mac the top of the window is the system's title bar under our own: it takes the mouse release, so a button
+     * there would light up and never act. The buttons on the bar act on the press instead.
+     */
+    private static void clickOnPress(Container bar) {
+        for (Component c : bar.getComponents()) {
+            if (c instanceof AbstractButton b) {
+                b.addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override public void mousePressed(java.awt.event.MouseEvent e) {
+                        if (javax.swing.SwingUtilities.isLeftMouseButton(e) && b.isEnabled()) b.doClick(0);
+                    }
+                });
+            } else if (c instanceof Container inner) clickOnPress(inner);
+        }
+    }
+
     /** The bar across the top: the sections as tabs, Patchbay's tab, the active Patchbay and the button that starts it. */
     private JComponent topBar() {
         JPanel bar = new JPanel(new BorderLayout(16, 0));
@@ -610,6 +626,7 @@ public final class PatchbayLauncher {
                 activeLabel.setVisible(w >= 1000);
             }
         });
+        if (Platform.MAC) clickOnPress(bar);
         return bar;
     }
 
