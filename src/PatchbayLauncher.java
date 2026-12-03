@@ -1200,6 +1200,7 @@ public final class PatchbayLauncher {
         String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
         select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes").contains(tabKey) ? tab : "patchbay");
         frame.setVisible(true);
+        WindowsTitleBar.paint(frame, !Theme.light(), Theme.TITLE, Theme.TEXT, Theme.LINE); // Windows: no white frame around the launcher
         // the first tab would take the keyboard focus and look selected; the page takes it instead
         content.setFocusable(true);
         content.requestFocusInWindow();
