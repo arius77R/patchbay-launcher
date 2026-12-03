@@ -27,7 +27,8 @@ public final class PatchbayLauncher {
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
 
-    record Release(String tag, String version, String url) { }
+    /** notes: the release's description on GitHub (Markdown), or null. */
+    record Release(String tag, String version, String url, String notes) { }
 
     // ---------- paths ----------
 
@@ -118,7 +119,7 @@ public final class PatchbayLauncher {
         for (Object r : Mods.Json.array(Mods.Json.parse(json))) {
             Map<String, Object> release = Mods.Json.object(r);
             if (Boolean.TRUE.equals(release.get("draft"))) continue;
-            String tag = Mods.Json.text(release, "tag_name");
+            String tag = Mods.Json.text(release, "tag_name"), notes = Mods.Json.text(release, "body");
             for (Object a : Mods.Json.array(release.get("assets"))) {
                 Map<String, Object> asset = Mods.Json.object(a);
                 String url = Mods.Json.text(asset, "browser_download_url");
@@ -129,7 +130,7 @@ public final class PatchbayLauncher {
                 if (!m.matches()) continue;
                 String version = m.groupCount() > 0 ? m.group(1) : tag;
                 if (version == null) continue;
-                out.add(new Release(tag, version, url));
+                out.add(new Release(tag, version, url, notes));
             }
         }
         out.sort((a, b) -> compareVersions(b.version(), a.version()));
@@ -424,6 +425,8 @@ public final class PatchbayLauncher {
     private final CardLayout kinds = new CardLayout();
     private final JPanel kindCards = new JPanel(kinds);
     private final Map<String, JButton> kindKeys = new LinkedHashMap<>();
+    /** Mods, Devices or Themes: the list on screen under My gear or Browse. */
+    private String shownKind = "mods";
     /** Beside the Mods / Devices / Themes keys: the counts of the list shown. */
     private final JPanel counts = new JPanel(new BorderLayout());
 
@@ -458,6 +461,7 @@ public final class PatchbayLauncher {
 
     /** Shows Mods, Devices or Themes on the My gear / Browse page; each of the two tabs remembers its own. */
     private void showKind(String kind) {
+        shownKind = kind;
         kinds.show(kindCards, kind);
         counts.removeAll();
         counts.add(Theme.counts(kind.equals("devices") ? devicesPanel.counts() : kind.equals("themes") ? themesPanel.counts() : modsPanel.counts()), BorderLayout.CENTER);
@@ -1021,6 +1025,9 @@ public final class PatchbayLauncher {
     }
 
     private final Count patchbayCount = new Count();
+    /** Under the version picker: what the picked Patchbay version brings, from its release on GitHub. */
+    private final JPanel releaseNotes = new JPanel();
+    private String notesShown;
     private final JLabel carryLabel = Theme.label(" ", Theme.text(13f), Theme.MUTED);
 
     private JComponent patchbayPage() {
@@ -1062,6 +1069,10 @@ public final class PatchbayLauncher {
         bundledRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         v.add(Box.createVerticalStrut(12));
         v.add(bundledRow);
+        releaseNotes.setOpaque(false);
+        releaseNotes.setLayout(new BoxLayout(releaseNotes, BoxLayout.Y_AXIS));
+        releaseNotes.setAlignmentX(Component.LEFT_ALIGNMENT);
+        v.add(releaseNotes);
         latestLabel.setFont(Theme.text(13f));
         col.add(section(latestLabel, patchbayCount, v));
 
@@ -1214,6 +1225,16 @@ public final class PatchbayLauncher {
         root.add(bottomBar(), BorderLayout.SOUTH);
         root.add(content, BorderLayout.CENTER);
         frame.setContentPane(root);
+        // Cmd+F (Ctrl+F on Windows and Linux): to the search field of the list on screen
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+            KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), "search");
+        root.getActionMap().put("search", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (!shownTab.equals("gear") && !shownTab.equals("browse")) return;
+                if (shownKind.equals("mods")) modsPanel.focusSearch();
+                if (shownKind.equals("devices")) devicesPanel.focusSearch();
+            }
+        });
         if (Platform.MAC) { // the top bar runs up under a see-through title bar: no grey strip over the launcher
             frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
             frame.getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
@@ -1318,6 +1339,26 @@ public final class PatchbayLauncher {
         else if (sel.equals(cur)) installButton.setText(t("Installed"));
         else if (compareVersions(sel, cur) > 0) installButton.setText(t("Update"));
         else installButton.setText(t("Switch to this version"));
+        showReleaseNotes(sel);
+    }
+
+    /** The picked version's "What's new" under the picker; nothing when its release says nothing. */
+    private void showReleaseNotes(String version) {
+        if (java.util.Objects.equals(version, notesShown)) return;
+        notesShown = version;
+        releaseNotes.removeAll();
+        Release r = releases.stream().filter(x -> x.version().equals(version)).findFirst().orElse(null);
+        JComponent notes = r == null ? null : Theme.releaseNotes(r.notes());
+        if (notes != null) {
+            releaseNotes.add(Box.createVerticalStrut(16));
+            JLabel head = Theme.label(t("What's new in ") + version, Theme.bold(13f), Theme.TEXT);
+            head.setAlignmentX(Component.LEFT_ALIGNMENT);
+            releaseNotes.add(head);
+            releaseNotes.add(Box.createVerticalStrut(2));
+            releaseNotes.add(notes);
+        }
+        releaseNotes.revalidate();
+        releaseNotes.repaint();
     }
 
     private void setBusy(boolean b, String status) {
@@ -1847,6 +1888,10 @@ public final class PatchbayLauncher {
             Object parsed = Mods.Json.parse("{\"a\":[1,2,{\"b\":\"x\\n\\u0041\\\"\"}],\"t\":true,\"n\":null,\"e\":{},\"l\":[]}");
             check("x\nA\"".equals(Mods.Json.text(Mods.Json.object(Mods.Json.array(Mods.Json.object(parsed).get("a")).get(2)), "b")), "JSON parser reads nesting and escapes");
             check(Mods.ASSET.matcher("pre-5-style-side-browser-0.2.0-dev.1.zip").matches(), "asset pattern: id with a digit");
+            String one = "[{\"body\":\"- fixed\",\"assets\":[{\"name\":\"scale-fold-0.1.0.zip\",\"browser_download_url\":\"https://x/scale-fold-0.1.0.zip\"}]}]";
+            String two = one.replace("}]}]", "},{\"name\":\"step-sequencer-0.1.0.zip\",\"browser_download_url\":\"https://x/step-sequencer-0.1.0.zip\"}]}]");
+            check("- fixed".equals(Mods.parseCatalog(one, "t").get("scale-fold").notes()) && Mods.parseCatalog(two, "t").get("scale-fold").notes() == null,
+                "a release's notes go to its mod only when it holds that mod alone");
             check(!Mods.ASSET.matcher("all-mods-2026-11-15.zip").matches() && !Mods.ASSET.matcher("SHA256SUMS.txt").matches(), "asset pattern: bundles and sums skipped");
             check(Platform.dockEntry(Path.of("/Applications/Patchbay Launcher.app")).contains("<string>/Applications/Patchbay Launcher.app</string>"), "Dock entry holds the app's path");
             check(Platform.inApplications(Path.of("/Applications/Patchbay Launcher.app")) && !Platform.inApplications(Path.of("/Volumes/External/x/Patchbay Launcher.app")), "Dock offered only from Applications");
@@ -2290,7 +2335,7 @@ public final class PatchbayLauncher {
             Mods.installAll(List.of(catalog.get("scale-fold")), catalog, mods, downloads, local, s -> { });
             check(!Files.exists(mods.resolve("scale-fold/MARK")), "reinstall replaces the old copy");
 
-            Mods.Available wrong = new Mods.Available("scale-fold", "0.1.0-dev.4", "https://x", "0".repeat(64), "t", null, "");
+            Mods.Available wrong = new Mods.Available("scale-fold", "0.1.0-dev.4", "https://x", "0".repeat(64), "t", null, "", null);
             boolean refused = false;
             try { Mods.installAll(List.of(wrong), catalog, mods, downloads, local, s -> { }); } catch (IOException e) { refused = true; }
             check(refused && Files.isRegularFile(mods.resolve("scale-fold/mod.json")), "wrong SHA-256 refused, installed copy untouched");

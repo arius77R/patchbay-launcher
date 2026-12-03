@@ -471,6 +471,12 @@ final class Devices {
         /** ON / OFF under the list: only the downloaded (switched-on) or the switched-off devices. */
         private final Theme.OnOff onOff = new Theme.OnOff("devicesOnOff", () -> { if (this.loaded) rebuild(); });
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Search"));
+
+        /** Cmd+F / Ctrl+F: to the search field, its text selected to type over. */
+        void focusSearch() {
+            searchField.requestFocusInWindow();
+            searchField.selectAll();
+        }
         private final JLabel subtitle = Theme.label(" ", Theme.text(14f), Theme.MUTED);
 
         /** The counts over the list (Bitwig, compatible, installed, updates), shown beside the tabs above the page. */
@@ -508,7 +514,7 @@ final class Devices {
             table.getColumnModel().getColumn(4).setMinWidth(130);
             table.getColumnModel().getColumn(4).setMaxWidth(140);
             Theme.typeColumn(table.getColumnModel().getColumn(2), categories::colour);
-            table.getColumnModel().getColumn(2).setMinWidth(124); // "Note generator" whole
+            Theme.fitColumns(table, 150, 2); // as wide as the longest category: the names get the rest
             table.getColumnModel().getColumn(4).setCellRenderer(Theme.pillCells());
             SidePanel.starClicks(table, 1, r -> key(rows.get(r).item()), favourites, "favouriteDevices", this::rebuild);
             table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });

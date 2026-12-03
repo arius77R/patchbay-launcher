@@ -1545,6 +1545,17 @@ public final class Theme {
     // ---------- tables ----------
 
     static void styleTable(JTable table) {
+        // Space ticks or unticks the selected rows, like a click on their box
+        table.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "tick");
+        table.getActionMap().put("tick", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                int[] selected = table.getSelectedRows();
+                for (int r : selected) {
+                    if (table.isCellEditable(r, 0) && table.getValueAt(r, 0) instanceof Boolean on) table.setValueAt(!on, r, 0);
+                }
+                table.repaint();
+            }
+        });
         table.setRowHeight(34);
         table.setShowVerticalLines(false);
         table.setShowHorizontalLines(true);
@@ -1626,6 +1637,49 @@ public final class Theme {
                 return l;
             }
         };
+    }
+
+    /**
+     * Columns as wide as their widest value or heading (at most max), so the name column beside them gets the rest
+     * of the room; follows the list as its rows change.
+     */
+    static void fitColumns(JTable table, int max, int... columns) {
+        Runnable fit = () -> {
+            for (int c : columns) {
+                javax.swing.table.TableColumn column = table.getColumnModel().getColumn(c);
+                TableCellRenderer head = column.getHeaderRenderer() != null ? column.getHeaderRenderer() : table.getTableHeader().getDefaultRenderer();
+                int width = head.getTableCellRendererComponent(table, column.getHeaderValue(), false, false, -1, c).getPreferredSize().width;
+                for (int r = 0; r < table.getRowCount(); r++) {
+                    width = Math.max(width, table.prepareRenderer(table.getCellRenderer(r, c), r, c).getPreferredSize().width);
+                }
+                width = Math.min(max, width + 8);
+                if (column.getWidth() == width && column.getMinWidth() == width) continue;
+                column.setMinWidth(0);
+                column.setMaxWidth(width);
+                column.setMinWidth(width);
+                column.setPreferredWidth(width);
+            }
+        };
+        table.getModel().addTableModelListener(e -> { if (e.getColumn() == javax.swing.event.TableModelEvent.ALL_COLUMNS) SwingUtilities.invokeLater(fit); });
+        fit.run();
+    }
+
+    /**
+     * A release's "What's new" (its description on GitHub, see SelfUpdate.whatsNewHtml) as text in the page, without
+     * a scroll bar of its own; null when the release says nothing.
+     */
+    static JComponent releaseNotes(String markdown) {
+        String html = SelfUpdate.whatsNewHtml(markdown);
+        if (html == null || html.isBlank()) return null;
+        JEditorPane text = new JEditorPane("text/html", "<html><body style='font-family:" + text(13f).getFamily() + "; font-size:13pt; color:"
+            + hex(SOFT) + ";'>" + html + "</body></html>");
+        text.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
+        text.setFont(text(13f));
+        text.setEditable(false);
+        text.setOpaque(false);
+        text.setBorder(null);
+        text.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return text;
     }
 
     /** The Type column of Mods and Devices: the same width in both, values in their category colours. */

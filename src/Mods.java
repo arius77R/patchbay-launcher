@@ -31,7 +31,8 @@ final class Mods {
     private static final long MAX_UNPACKED = 2_000_000_000L;
 
     /** published: when this version's file was put in the release (GitHub's ISO time), or "" when unknown. */
-    record Available(String id, String version, String url, String sha256, String repo, String page, String published) { }
+    /** notes: the release's description when that release holds only this mod (a shared release's notes are about many). */
+    record Available(String id, String version, String url, String sha256, String repo, String page, String published, String notes) { }
 
     /** True when every word typed in Search is somewhere in the given fields (name, id or type, author; case ignored); an empty search finds all. */
     static boolean matches(String typed, String... fields) {
@@ -297,7 +298,13 @@ final class Mods {
             Map<String, Object> release = Json.object(r);
             if (Boolean.TRUE.equals(release.get("draft"))) continue;
             String page = Json.text(release, "html_url"), released = Json.text(release, "published_at");
-            readNames(Json.text(release, "body"));
+            String body = Json.text(release, "body");
+            readNames(body);
+            java.util.Set<String> ids = new java.util.HashSet<>(); // one mod in the release: its notes are about that mod
+            for (Object a : Json.array(release.get("assets"))) {
+                Matcher m = ASSET.matcher(String.valueOf(Json.text(Json.object(a), "name")));
+                if (m.matches()) ids.add(m.group(1));
+            }
             for (Object a : Json.array(release.get("assets"))) {
                 Map<String, Object> asset = Json.object(a);
                 String name = Json.text(asset, "name"), url = Json.text(asset, "browser_download_url");
@@ -309,7 +316,7 @@ final class Mods {
                 String sha = digest != null && digest.startsWith("sha256:") ? digest.substring(7).toLowerCase(Locale.ROOT) : null;
                 String at = Json.text(asset, "created_at");
                 if (at == null) at = released;
-                Available found = new Available(m.group(1), m.group(2), url, sha, repo, page, at == null ? "" : at);
+                Available found = new Available(m.group(1), m.group(2), url, sha, repo, page, at == null ? "" : at, ids.size() == 1 ? body : null);
                 merge(out, found);
             }
         }
@@ -642,6 +649,12 @@ final class Mods {
         /** ON / OFF under the list: only the switched-on or the switched-off mods. */
         private final Theme.OnOff onOff = new Theme.OnOff("modsOnOff", this::refilter);
         private final Theme.HintField searchField = new Theme.HintField(PatchbayLauncher.t("Search"));
+
+        /** Cmd+F / Ctrl+F: to the search field, its text selected to type over. */
+        void focusSearch() {
+            searchField.requestFocusInWindow();
+            searchField.selectAll();
+        }
         /** "Update available" above the list; a click shows only the mods with updates. */
         private final Theme.UpdateBar updateBar = new Theme.UpdateBar(() -> {
             if (showChoice() != SHOW_UPDATES) beforeUpdates = showChoice();
@@ -797,27 +810,8 @@ final class Mods {
             table.getColumnModel().getColumn(4).setCellRenderer(Theme.monoCells(Theme.MUTED));
             table.getColumnModel().getColumn(5).setCellRenderer(Theme.monoCells(Theme.SOFT));
             table.getColumnModel().getColumn(6).setCellRenderer(Theme.pillCells());
-            for (int c = 4; c <= 5; c++) {
-                table.getColumnModel().getColumn(c).setMinWidth(112);
-                table.getColumnModel().getColumn(c).setMaxWidth(112);
-            }
-            // version columns wide enough for "6.0.0-dev.2.linux" only when the mod names keep 260 px
-            table.addComponentListener(new java.awt.event.ComponentAdapter() {
-                @Override public void componentResized(java.awt.event.ComponentEvent e) {
-                    javax.swing.table.TableColumnModel m = table.getColumnModel();
-                    int others = m.getColumn(0).getWidth() + m.getColumn(1).getWidth() + m.getColumn(2).getWidth() + m.getColumn(6).getWidth();
-                    int width = table.getWidth() - others - 2 * 140 >= 260 ? 140 : 112;
-                    for (int c = 4; c <= 5; c++) {
-                        javax.swing.table.TableColumn column = table.getColumnModel().getColumn(c);
-                        if (column.getMaxWidth() == width) continue;
-                        column.setMinWidth(Math.min(width, column.getMinWidth()));
-                        column.setMaxWidth(width);
-                        column.setMinWidth(width);
-                    }
-                }
-            });
-            table.getColumnModel().getColumn(6).setMinWidth(118);
-            table.getColumnModel().getColumn(6).setMaxWidth(150);
+            Theme.fitColumns(table, 150, 2, 4, 5); // category and versions as wide as they need: the names get the rest
+            Theme.fitColumns(table, 118, 6); // a longer state ("not in sources") ends in "…"
             SidePanel.starClicks(table, 1, r -> rows.get(r).id(), favourites, "favouriteMods", this::refilter);
             table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
 
@@ -1153,6 +1147,13 @@ final class Mods {
                     col.add(line);
                     col.add(Box.createVerticalStrut(4));
                 }
+            }
+            JComponent notes = row.available() == null ? null : Theme.releaseNotes(row.available().notes());
+            if (notes != null) { // what the offered version brings, before it is installed
+                col.add(Box.createVerticalStrut(12));
+                col.add(left(Theme.label(PatchbayLauncher.t("What's new in ") + row.available().version(), Theme.bold(13f), Theme.TEXT)));
+                col.add(Box.createVerticalStrut(2));
+                col.add(notes);
             }
             if (row.available() != null && !Sources.modLinksRead(row.available().repo(), row.id())) {
                 String repo = row.available().repo(), id = row.id();
