@@ -715,7 +715,7 @@ final class Mods {
                     default -> withdrawn.containsKey(row.id()) && row.installed() != null ? "withdrawn|" + PatchbayLauncher.t("withdrawn")
                         : removed.contains(row.id()) && row.installed() != null ? "removed|" + PatchbayLauncher.t("removed")
                         : row.available() == null && partOfPatchbay(row) ? "bundled|" + PatchbayLauncher.t("from Patchbay")
-                        : row.available() == null ? "outside|" + PatchbayLauncher.t("not in sources")
+                        : outside(row) ? "outside|" + PatchbayLauncher.t("not in sources")
                         : unavailable(row) ? "off|" + PatchbayLauncher.t("incompatible") : switch (row.rank()) {
                         case 0 -> "update|" + PatchbayLauncher.t("update");
                         case 1 -> switchedOn.contains(row.id()) ? "installed|" + PatchbayLauncher.t("on")
@@ -755,7 +755,10 @@ final class Mods {
         private final JButton checkAllButton = Theme.button(" ", "secondary");
         private final JButton updateAllButton = Theme.button(" ", "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Refresh"), "secondary");
-        private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
+        private final JLabel status = Theme.label(" ", Theme.text(12f), Theme.MUTED);
+
+        /** What the panel is doing or has done, shown on the bottom bar while the panel is. */
+        JLabel status() { return status; }
         /** The progress bar under the keys under the list. */
         private final Theme.Progress progress = new Theme.Progress();
         private final Consumer<Integer> updatesFound;
@@ -867,7 +870,7 @@ final class Mods {
             });
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true);
             JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
-                status, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), pages,
+                null, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), pages,
                 onOff.keys(), progress); // ON / OFF under the categories; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Mods"), updateBar, body, null, null), BorderLayout.CENTER);
 
@@ -1113,7 +1116,7 @@ final class Mods {
             if (row.installed() != null && row.available() == null && partOfPatchbay(row)) {
                 col.add(Theme.bundledNote(166));
                 col.add(Box.createVerticalStrut(12));
-            } else if (row.installed() != null && row.available() == null) {
+            } else if (row.installed() != null && outside(row)) {
                 col.add(Theme.outsideNote(166));
                 col.add(Box.createVerticalStrut(12));
             } else if (row.installed() != null && gone(row)) {
@@ -1320,6 +1323,11 @@ final class Mods {
         }
 
         /** Rebuilds the list from the catalogue in hand and the mods on disk (after a Patchbay update, say). */
+        /** Installed, but no enabled source offers it; not said while the sources couldn't be read (GitHub offline or at its limit). */
+        private boolean outside(Row row) {
+            return row.available() == null && !catalog.isEmpty() && !partOfPatchbay(row);
+        }
+
         void rebuild() {
             Map<String, Installed> have = installed(modsDir());
             onDisk.clear();
@@ -1334,9 +1342,8 @@ final class Mods {
                 int rank = i == null ? 2 : !gone && PatchbayLauncher.compareVersions(a.version(), i.version()) > 0 ? 0 : 1;
                 all.add(new Row(a.id(), i == null ? a.id() : i.name(), i == null ? null : i.version(), a, rank));
             }
-            // installed mods no enabled source offers (added by hand in Patchbay, or their repository is gone): kept so they can be switched off or uninstalled
-            if (!catalog.isEmpty())
-                for (Installed i : have.values()) if (!catalog.containsKey(i.id())) all.add(new Row(i.id(), i.name(), i.version(), null, 1));
+            // installed mods no source offers, or every installed mod while GitHub can't be read: listed so they can be switched off or uninstalled
+            for (Installed i : have.values()) if (!catalog.containsKey(i.id())) all.add(new Row(i.id(), i.name(), i.version(), null, 1));
             String v = PatchbayLauncher.currentVersion();
             Path root = v == null ? null : PatchbayLauncher.folderOf(v);
             target = Compat.target(root, bitwig(), Platform.suffix());
@@ -1393,7 +1400,7 @@ final class Mods {
                     case SHOW_UPDATES -> r.rank() == 0;
                     case SHOW_INCOMPATIBLE -> off;
                     case SHOW_GONE -> gone(r);
-                    case SHOW_OUTSIDE -> r.available() == null && !partOfPatchbay(r);
+                    case SHOW_OUTSIDE -> outside(r);
                     default -> true;
                 };
                 if (pass && matches(searchField.getText(), nameOf(r), r.id(), authorOf(r))) shown.add(r);
@@ -1478,6 +1485,7 @@ final class Mods {
             status.setText(text == null || text.isEmpty() ? " " : text);
             if (b) progress.run(); else progress.stop();
             refreshButtons();
+            if (!b) showSelected(); // the details' own keys, made while busy, can be used again
         }
 
         /** True when Bitwig and Patchbay are closed; says so otherwise. Patchbay rewrites its mod list and holds the files while it runs. */

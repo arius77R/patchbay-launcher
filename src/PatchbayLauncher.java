@@ -392,6 +392,9 @@ public final class PatchbayLauncher {
     private final Mods.Panel modsPanel = new Mods.Panel(this::modUpdatesFound);
     private final Devices.Panel devicesPanel = new Devices.Panel();
     private final Themes.Panel themesPanel = new Themes.Panel();
+    /** On the bottom bar: the status line of the Mods, Devices or Themes panel in view, nothing on the other pages. */
+    private final CardLayout barStatuses = new CardLayout();
+    private final JPanel barStatus = new JPanel(barStatuses);
     private final Sources.Panel sourcesPanel = new Sources.Panel(this::sourcesChanged, this::newSourcesFound);
     private List<Release> releases = List.of();
     private boolean busy;
@@ -469,6 +472,7 @@ public final class PatchbayLauncher {
             e.getValue().repaint();
         }
         if (shownTab.equals("gear") || shownTab.equals("browse")) I18n.remember(shownTab + "Kind", kind);
+        barStatuses.show(barStatus, kind);
         if (kind.equals("devices")) devicesPanel.shown();
         if (kind.equals("themes")) themesPanel.shown();
     }
@@ -488,6 +492,7 @@ public final class PatchbayLauncher {
         shownTab = key;
         boolean library = key.equals("gear") || key.equals("browse");
         cards.show(content, library ? "library" : key);
+        barStatuses.show(barStatus, library ? shownKind : "none");
         for (Map.Entry<String, JButton> e : nav.entrySet()) {
             e.getValue().putClientProperty("current", e.getKey().equals(key));
             e.getValue().repaint();
@@ -681,6 +686,14 @@ public final class PatchbayLauncher {
         left.add(Box.createHorizontalStrut(6));
         left.add(discord);
         bar.add(left, BorderLayout.WEST);
+        barStatus.removeAll();
+        barStatus.setOpaque(false);
+        barStatus.setBorder(new EmptyBorder(0, 16, 0, 16));
+        barStatus.add(new JLabel(), "none");
+        barStatus.add(modsPanel.status(), "mods");
+        barStatus.add(devicesPanel.status(), "devices");
+        barStatus.add(themesPanel.status(), "themes");
+        bar.add(barStatus, BorderLayout.CENTER);
         JPanel right = new JPanel();
         right.setOpaque(false);
         right.setLayout(new BoxLayout(right, BoxLayout.X_AXIS));
@@ -993,7 +1006,11 @@ public final class PatchbayLauncher {
 
     private final Count patchbayCount = new Count();
     /** Under the version picker: what the picked Patchbay version brings, from its release on GitHub. */
-    private final JPanel releaseNotes = new JPanel();
+    /** "What's new" of the picked version, in its own frame under the fixed versions part; only it scrolls. */
+    private final JPanel releaseNotes = new Theme.Column();
+    private final JLabel notesHead = Theme.label(" ", Theme.bold(13f), Theme.TEXT);
+    private final JScrollPane notesScroll = new JScrollPane(releaseNotes, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+    private final JPanel notesCard = section(notesHead, null, notesScroll);
     private String notesShown;
     private final JLabel carryLabel = Theme.label(" ", Theme.text(13f), Theme.MUTED);
 
@@ -1036,23 +1053,20 @@ public final class PatchbayLauncher {
         bundledRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         v.add(Box.createVerticalStrut(12));
         v.add(bundledRow);
-        releaseNotes.setOpaque(false);
-        releaseNotes.setLayout(new BoxLayout(releaseNotes, BoxLayout.Y_AXIS));
-        releaseNotes.setAlignmentX(Component.LEFT_ALIGNMENT);
-        v.add(releaseNotes);
         latestLabel.setFont(Theme.text(13f));
         col.add(section(latestLabel, patchbayCount, v));
 
-        // the page follows the window's width, so the buttons on the right never fall off a narrow window
-        JPanel top = new Theme.Column();
-        col.setAlignmentX(Component.LEFT_ALIGNMENT);
-        top.add(col);
-        JScrollPane scroll = new JScrollPane(top, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setOpaque(false);
-        scroll.setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        return Theme.page("Patchbay", installedLabel, null, scroll, null, null);
+        // 2. what's new in the picked version: under the fixed part above, scrolling on its own
+        notesScroll.setBorder(BorderFactory.createEmptyBorder());
+        notesScroll.getViewport().setOpaque(false);
+        notesScroll.setOpaque(false);
+        notesScroll.getVerticalScrollBar().setUnitIncrement(16);
+        notesCard.setVisible(false);
+        JPanel page = new JPanel(new BorderLayout(0, 12));
+        page.setOpaque(false);
+        page.add(col, BorderLayout.NORTH);
+        page.add(notesCard, BorderLayout.CENTER);
+        return Theme.page("Patchbay", installedLabel, null, page, null, null);
     }
 
     /** The languages in the Settings list, in this order: English first. */
@@ -1501,15 +1515,13 @@ public final class PatchbayLauncher {
         Release r = releases.stream().filter(x -> x.version().equals(version)).findFirst().orElse(null);
         JComponent notes = r == null ? null : Theme.releaseNotes(r.notes());
         if (notes != null) {
-            releaseNotes.add(Box.createVerticalStrut(16));
-            JLabel head = Theme.label(t("What's new in ") + version, Theme.bold(13f), Theme.TEXT);
-            head.setAlignmentX(Component.LEFT_ALIGNMENT);
-            releaseNotes.add(head);
-            releaseNotes.add(Box.createVerticalStrut(2));
+            notesHead.setText(t("What's new in ") + version);
             releaseNotes.add(notes);
         }
-        releaseNotes.revalidate();
-        releaseNotes.repaint();
+        notesCard.setVisible(notes != null);
+        notesCard.revalidate();
+        notesCard.repaint();
+        SwingUtilities.invokeLater(() -> notesScroll.getVerticalScrollBar().setValue(0)); // a new version's notes start at the top
     }
 
     private void setBusy(boolean b, String status) {
@@ -1655,8 +1667,9 @@ public final class PatchbayLauncher {
         }, "install").start();
     }
 
+    /** After an install: the head again and, when a newer version still waits, the picker on it, so its Update key is there. */
     private void releasesLoadedKeepStatus() {
-        if (!releases.isEmpty()) showUpdate();
+        if (!releases.isEmpty() && showUpdate()) versionBox.setSelectedItem(releases.get(0).version());
     }
 
     /** The head of the versions part, the red count beside it and on the Patchbay tab; true when an update is waiting. */

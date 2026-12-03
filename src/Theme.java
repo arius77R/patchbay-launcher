@@ -1884,7 +1884,11 @@ public final class Theme {
     static JComponent releaseNotes(String markdown) {
         String html = SelfUpdate.whatsNewHtml(markdown);
         if (html == null || html.isBlank()) return null;
-        JEditorPane text = new JEditorPane("text/html", "<html><body style='font-family:" + text(13f).getFamily() + "; font-size:13pt; color:"
+        JEditorPane text = new JEditorPane();
+        // the caret stays put: set at the end of the text, it would scroll the page under it down to the notes
+        ((javax.swing.text.DefaultCaret) text.getCaret()).setUpdatePolicy(javax.swing.text.DefaultCaret.NEVER_UPDATE);
+        text.setContentType("text/html");
+        text.setText("<html><body style='font-family:" + text(13f).getFamily() + "; font-size:13pt; color:"
             + hex(SOFT) + ";'>" + html + "</body></html>");
         text.putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, Boolean.TRUE);
         text.setFont(text(13f));

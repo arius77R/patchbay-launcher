@@ -559,7 +559,10 @@ final class Themes {
         private final JButton folderButton = Theme.button(PatchbayLauncher.t("Show folder"), "secondary");
         private final JButton refreshButton = Theme.button(PatchbayLauncher.t("Refresh"), "secondary");
         private final JButton addFileButton = Theme.button(PatchbayLauncher.t("Add a file…"), "secondary");
-        private final JLabel status = Theme.label(" ", Theme.text(14f), Theme.MUTED);
+        private final JLabel status = Theme.label(" ", Theme.text(12f), Theme.MUTED);
+
+        /** What the panel is doing or has done, shown on the bottom bar while the panel is. */
+        JLabel status() { return status; }
         /** The progress bar under the keys under the list. */
         private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
@@ -587,7 +590,7 @@ final class Themes {
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
 
             JComponent body = Theme.split(Theme.row(8, addFileButton), checkAllButton, Theme.framed(table), null, refreshButton, details,
-                status, Theme.row(8, removeButton, folderButton, installButton), pages, (JComponent) Box.createRigidArea(new Dimension(0, 28)), progress); // the row's height; the connection is on the bottom bar
+                null, Theme.row(8, removeButton, folderButton, installButton), pages, (JComponent) Box.createRigidArea(new Dimension(0, 28)), progress); // the row's height; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Themes"), null, body, null, null), BorderLayout.CENTER);
 
             checkAllButton.addActionListener(e -> checkAll());
@@ -621,7 +624,8 @@ final class Themes {
                     List<Item> found = fetch(failed);
                     SwingUtilities.invokeLater(() -> { items = found; setBusy(false, failedNote(failed)); rebuild(); });
                 } catch (IOException | RuntimeException ex) {
-                    SwingUtilities.invokeLater(() -> setBusy(false, String.valueOf(ex.getMessage())));
+                    // GitHub couldn't be read: the installed themes are still listed (rebuild adds the ones on disk)
+                    SwingUtilities.invokeLater(() -> { items = List.of(); setBusy(false, String.valueOf(ex.getMessage())); rebuild(); });
                 }
             }, "themes-list").start();
         }
