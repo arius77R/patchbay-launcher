@@ -862,8 +862,8 @@ final class Mods {
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
             });
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true);
-            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
-                status, onOff.link(), Theme.row(8, switchButton, removeButton, updateAllButton, installButton),
+            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
+                status, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), null,
                 SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
             add(Theme.listPage(PatchbayLauncher.t("Mods"), updateBar, body, null, null), BorderLayout.CENTER);
 

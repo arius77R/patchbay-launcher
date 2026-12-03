@@ -319,6 +319,7 @@ public final class Theme {
             String k = kind((AbstractButton) c);
             int h = k.equals("nav") ? 30 : 32;
             if (Boolean.TRUE.equals(c.getClientProperty("small"))) h = 28;
+            if (Boolean.TRUE.equals(c.getClientProperty("mini"))) h = 22;
             int w = d.width + (c.getClientProperty("badge") instanceof Integer n && n > 0 ? 26 : 0)
                 + (c.getClientProperty("count") instanceof String count ? 6 + c.getFontMetrics(mono(11f)).stringWidth(count) : 0);
             return new Dimension(w, h);
@@ -1422,6 +1423,12 @@ public final class Theme {
             off = "off".equals(saved) || "both".equals(saved);
             onKey.setFocusable(false); // no ring after a click: the lamp alone shows the state
             offKey.setFocusable(false);
+            for (JButton k : new JButton[] { onKey, offKey }) { // small keys: a filter, not an action
+                k.putClientProperty("mini", true);
+                k.setFont(text(11f));
+                k.setBorder(new EmptyBorder(0, 7, 0, 8));
+                k.setIconTextGap(5);
+            }
             onKey.addActionListener(e -> set(!on, off));
             offKey.addActionListener(e -> set(on, !off));
             more.setFont(text(13f));
@@ -1902,6 +1909,27 @@ public final class Theme {
     }
 
     /** A scroll pane with a hairline frame, for tables and lists. */
+    /** A list in its frame with a line at its foot, inside the frame at the right (the link to Browse). */
+    static JComponent framed(JComponent inside, JComponent foot) {
+        JScrollPane s = framed(inside);
+        s.setBorder(BorderFactory.createEmptyBorder());
+        JPanel strip = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        strip.setBackground(WELL);
+        // below the rows, never over them: a line of its own under the list, a hairline between
+        strip.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, HAIR), new EmptyBorder(6, 12, 7, 12)));
+        strip.add(foot);
+        strip.setVisible(foot.isVisible());
+        foot.addComponentListener(new java.awt.event.ComponentAdapter() { // the line takes room only while it shows something
+            @Override public void componentShown(java.awt.event.ComponentEvent e) { strip.setVisible(true); }
+            @Override public void componentHidden(java.awt.event.ComponentEvent e) { strip.setVisible(false); }
+        });
+        JPanel box = new JPanel(new BorderLayout());
+        box.setBorder(BorderFactory.createLineBorder(EDGE));
+        box.add(s, BorderLayout.CENTER);
+        box.add(strip, BorderLayout.SOUTH);
+        return box;
+    }
+
     static JScrollPane framed(JComponent inside) {
         JScrollPane s = new JScrollPane(inside);
         s.setBorder(BorderFactory.createLineBorder(EDGE));

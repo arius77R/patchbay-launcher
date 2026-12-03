@@ -547,8 +547,8 @@ final class Devices {
             sortBox.addActionListener(e -> { I18n.remember("devicesSort", String.valueOf(sortBox.getSelectedIndex())); if (loaded) rebuild(); });
             sortBox.setPreferredSize(new Dimension(110, 32));
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true); // after every part has its size
-            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table)), buildBox, refreshButton, details,
-                status, onOff.link(), Theme.row(8, switchButton, removeButton, folderButton, installButton),
+            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), buildBox, refreshButton, details,
+                status, Theme.row(8, switchButton, removeButton, folderButton, installButton), null,
                 SidePanel.over(side, Theme.connectionKey(), onOff.keys(), false), progress);
             add(Theme.listPage(PatchbayLauncher.t("Devices"), null, body, null, null), BorderLayout.CENTER);
 
