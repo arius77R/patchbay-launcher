@@ -487,7 +487,6 @@ final class I18n {
         add("Sections", "Bereiche", "Sections");
         add("Version", "Version", "Version");
         add("The launcher's channel on the Bitwig Discord", "Kanal des Launchers auf dem Bitwig-Discord", "Le canal du lanceur sur le Discord de Bitwig");
-        add("Open the launcher's Discord channel", "Discord-Kanal des Launchers öffnen", "Ouvrir le canal Discord du lanceur");
         add("Light appearance", "Helles Erscheinungsbild", "Apparence claire");
         add("Dark appearance", "Dunkles Erscheinungsbild", "Apparence sombre");
         add("Couldn't read the source ", "Quelle konnte nicht gelesen werden: ", "Impossible de lire la source ");

@@ -589,14 +589,25 @@ public final class PatchbayLauncher {
 
     /** The bar across the top: the sections as tabs, Patchbay's tab, the active Patchbay and the button that starts it. */
     private JComponent topBar() {
-        JPanel bar = new JPanel(new BorderLayout(16, 0));
+        JPanel bar = new JPanel(new BorderLayout(16, 0)) {
+            /** The sections sit in the middle of the window, moving left only when Patchbay's part needs the room. */
+            @Override public void doLayout() {
+                super.doLayout();
+                Component middle = ((BorderLayout) getLayout()).getLayoutComponent(BorderLayout.CENTER);
+                Component right = ((BorderLayout) getLayout()).getLayoutComponent(BorderLayout.EAST);
+                if (middle == null) return;
+                int w = middle.getPreferredSize().width, from = getInsets().left;
+                int x = Math.max(from, Math.min((getWidth() - w) / 2, (right == null ? getWidth() - getInsets().right : right.getX() - 16) - w));
+                middle.setBounds(x, middle.getY(), w, middle.getHeight());
+            }
+        };
         bar.setBackground(Theme.TITLE);
         // on a Mac the window's red, yellow and green buttons sit on this bar: room for them at the left
         bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR),
             new EmptyBorder(11, Platform.MAC ? 84 : 18, 11, 18)));
         if (Platform.MAC) moveWindowBy(bar);
 
-        // left: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
+        // in the middle: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
         JPanel tabs = Theme.tabStrip(t("Sections"));
         String[][] items = { { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Sources") } };
         for (String[] it : items) {
@@ -605,10 +616,10 @@ public final class PatchbayLauncher {
             nav.put(it[0], b);
             tabs.add(b);
         }
-        JPanel left = new JPanel(new GridBagLayout());
-        left.setOpaque(false);
-        left.add(tabs);
-        bar.add(left, BorderLayout.WEST);
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.setOpaque(false);
+        middle.add(tabs);
+        bar.add(middle, BorderLayout.CENTER);
         JPanel patchbayTab = Theme.tabStrip("Patchbay");
         JButton patchbay = Theme.button("Patchbay", "nav");
         patchbay.addActionListener(e -> select("patchbay"));
@@ -629,38 +640,26 @@ public final class PatchbayLauncher {
         return bar;
     }
 
-    /** The thin bar along the bottom: on the left, the launcher's Discord channel and the dark / light switch. */
+    /** The thin bar along the bottom: the dark / light switch, Settings and the launcher's version on the left; Guide, Report a problem, Project page and Discord on the right, as icons named in their tooltips. */
     private JComponent bottomBar() {
         JPanel bar = new JPanel(new BorderLayout());
         bar.setBackground(Theme.TITLE);
         bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.HAIR), new EmptyBorder(5, 14, 5, 14)));
-        JButton discord = Theme.button("Discord", "secondary");
-        discord.putClientProperty("small", true);
-        discord.setFont(Theme.text(12f));
-        discord.setIcon(discordIcon());
-        discord.setIconTextGap(6);
-        discord.setToolTipText(t("The launcher's channel on the Bitwig Discord"));
-        discord.getAccessibleContext().setAccessibleName(t("Open the launcher's Discord channel"));
+        JButton discord = Theme.button("", "secondary");
+        iconOnly(discord, discordIcon(), "Discord", t("The launcher's channel on the Bitwig Discord"));
         discord.addActionListener(e -> browse(DISCORD));
         Theme.ModeSwitch mode = new Theme.ModeSwitch(Theme.light(), t("Light appearance"),
             t("Dark appearance"), this::appearanceChosen);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
         left.add(mode);
-        settingsButton.putClientProperty("small", true);
-        settingsButton.setFont(Theme.text(12f));
-        settingsButton.setIcon(new GearIcon());
-        settingsButton.setIconTextGap(6);
+        iconOnly(settingsButton, new GearIcon(), t("Settings"), null);
         settingsButton.addActionListener(e -> select("settings"));
         left.add(settingsButton);
         left.add(aboutLauncher());
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         right.setOpaque(false);
-        guideButton.putClientProperty("small", true);
-        guideButton.setFont(Theme.text(12f));
-        guideButton.setIcon(new BookIcon());
-        guideButton.setIconTextGap(6);
-        guideButton.setToolTipText(t("How to use the launcher"));
+        iconOnly(guideButton, new BookIcon(), t("Guide"), t("How to use the launcher"));
         guideButton.addActionListener(e -> select("guide"));
         right.add(guideButton);
         for (JComponent b : aboutButtons()) right.add(b);
@@ -668,6 +667,16 @@ public final class PatchbayLauncher {
         bar.add(left, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
         return bar;
+    }
+
+    /** A small key on the bottom bar showing only its icon; the tooltip gives its name and, below, what it does. */
+    private static void iconOnly(JButton b, Icon icon, String name, String about) {
+        b.putClientProperty("small", true);
+        b.setText(null);
+        b.setIcon(icon);
+        b.setToolTipText(about == null ? name : "<html><div style='width:300px'><b>" + name + "</b><br>" + about + "</div></html>");
+        b.getAccessibleContext().setAccessibleName(name);
+        if (about != null) b.getAccessibleContext().setAccessibleDescription(about);
     }
 
     /** On the bottom bar: "Patchbay Launcher 0.9.11" (a click shows the version, what's new and the system) and, when there is one, the new version to install. */
@@ -1154,21 +1163,12 @@ public final class PatchbayLauncher {
 
     /** "Report a problem" and "Project page", small, for the bottom bar; hovering either explains whose project this is. */
     private JComponent[] aboutButtons() {
-        String tip = "<html><div style='width:300px'>" + aboutText() + "</div></html>";
-        JButton report = Theme.button(t("Report a problem"), "secondary");
+        JButton report = Theme.button("", "secondary");
         report.addActionListener(e -> reportProblem());
-        JButton page = Theme.button(t("Project page"), "secondary");
+        iconOnly(report, new BugIcon(), t("Report a problem"), aboutText());
+        JButton page = Theme.button("", "secondary");
         page.addActionListener(e -> browse(PROJECT));
-        for (JButton b : new JButton[] { report, page }) {
-            b.putClientProperty("small", true);
-            b.setFont(Theme.text(12f));
-            b.setToolTipText(tip);
-        }
-        report.setIcon(new BugIcon());
-        report.setIconTextGap(6);
-        page.setIcon(suppliedIcon("github.png", new CodeIcon()));
-        page.setIconTextGap(6);
-        report.getAccessibleContext().setAccessibleDescription(aboutText());
+        iconOnly(page, suppliedIcon("github.png", new CodeIcon()), t("Project page"), aboutText());
         return new JComponent[] { report, page };
     }
 
