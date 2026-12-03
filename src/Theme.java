@@ -26,7 +26,7 @@ import java.util.function.Consumer;
 public final class Theme {
     private Theme() { }
 
-    // The palette: dark is Patchbay's PatchbayStyle; light is the same layout on warm off-white. Set by palette() before any window is built.
+    // The palette of the look in use, filled by use() before any window is built; every part of the launcher paints with these.
     static Color TITLE, FRAME, HEAD, WELL, LINE, HAIR, TEXT, STRONG, SOFT, MUTED, DIM, FAULT, FAULT_TEXT, DANGER_HOVER, DISABLED;
     /** Bitwig's orange: the accent for everything you can do (ticks, the main button of a section, selection). */
     static Color ACCENT, ACCENT_INK, ACCENT_SEL, ACCENT_SOFT;
@@ -35,11 +35,99 @@ public final class Theme {
     /** Something waiting for you: the count on a tab, "update" in a list (as macOS marks updates). */
     static Color BADGE, UPDATE;
     static Color CONTROL, CONTROL_HOVER, EDGE, NAV_ON;
-    private static boolean light;
 
-    static { palette(false); }
+    // Category colours after Bitwig's track colours; the light set is darker so it reads on the pale background.
+    private static final Color[] CATEGORY_DARK = { new Color(0xFF5A6E), new Color(0xFF8F3A), new Color(0xF2D34A), new Color(0xBBDD21), new Color(0x4FC42A),
+        new Color(0x26D098), new Color(0x1FD0E0), new Color(0x5CA8EE), new Color(0xC36EFF), new Color(0xFF6EC0) };
+    private static final Color[] CATEGORY_LIGHT = { new Color(0xC2283E), new Color(0xC45F0A), new Color(0x9A7B00), new Color(0x6E8A00), new Color(0x2F8A12),
+        new Color(0x12876A), new Color(0x0A8592), new Color(0x2F6FB8), new Color(0x8A3FC7), new Color(0xC23A86) };
 
-    static boolean light() { return light; }
+    /**
+     * A look: its colours and how it draws buttons, the marks in lists and rows of tabs. The layout, sizes and fonts
+     * are the same in every look. Another look (Classic on Windows, once its author allows it under MIT) is one more
+     * constant here, overriding what it draws differently; offered() keeps it to the systems it is made for.
+     */
+    enum Look {
+        /** Patchbay's dark greys with the orange accent; buttons flat with a thin outline, states as dots and rings. */
+        MODERN_DARK("modern-dark", true) {
+            @Override void colours() {
+                TITLE = new Color(0x121212); FRAME = new Color(0x1C1C1C); HEAD = new Color(0x242424);
+                WELL = new Color(0x161616); LINE = new Color(0x3A3A3A); HAIR = new Color(0x2A2A2A);
+                TEXT = new Color(0xEDEDED); STRONG = Color.WHITE; SOFT = new Color(0xCFCFCF); MUTED = new Color(0x909090); DIM = new Color(0x5C5C5C);
+                FAULT = new Color(0xFF4A3D); FAULT_TEXT = new Color(0xFF7A70); DANGER_HOVER = new Color(0x2A1614); DISABLED = new Color(0x1C1C1C);
+                ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x2E2017); ACCENT_SOFT = new Color(0xFFA36B);
+                START = new Color(0xFF6A1A); START_INK = new Color(0x161616);
+                BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xFF6A1A);
+                CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
+            }
+        },
+        /** The same layout on warm off-white; filled main buttons, a teal Start, ticks and crosses for states. */
+        MODERN_LIGHT("modern-light", false) {
+            @Override void colours() {
+                TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
+                WELL = new Color(0xF4F4F1); LINE = new Color(0xCFCFC9); HAIR = new Color(0xE6E6E1);
+                TEXT = new Color(0x1D1E20); STRONG = new Color(0x0F1011); SOFT = new Color(0x33353A); MUTED = new Color(0x5C5F64); DIM = new Color(0x9A9CA1);
+                FAULT = new Color(0xD93A30); FAULT_TEXT = new Color(0xB3261E); DANGER_HOVER = new Color(0xFCE8E6); DISABLED = new Color(0xECECE8);
+                ACCENT = new Color(0xF2600F); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0xFCE6D8); ACCENT_SOFT = new Color(0xC2470A);
+                START = new Color(0x2EC4B6); START_INK = new Color(0x06201D);
+                BADGE = new Color(0xE5372E); UPDATE = new Color(0xC7362E);
+                CONTROL = new Color(0xECECE7); CONTROL_HOVER = new Color(0xE2E2DC); EDGE = new Color(0xDEDED9); NAV_ON = new Color(0xFCE3D2);
+            }
+            @Override boolean flat() { return false; }
+            @Override Color[] categories() { return CATEGORY_LIGHT; }
+            @Override int tabGap() { return 2; }
+        };
+
+        /** As kept in the settings ("look"). */
+        final String id;
+        /** Dark: the Mac window and the Windows title bar follow it. */
+        final boolean dark;
+
+        Look(String id, boolean dark) { this.id = id; this.dark = dark; }
+
+        /** Fills the palette. */
+        abstract void colours();
+        /** Buttons drawn flat with a thin outline and the main one outlined in the accent (paintFlat), states as dots and rings (paintDot). */
+        boolean flat() { return true; }
+        Color[] categories() { return CATEGORY_DARK; }
+        /** The room between the tabs in a row of tabs. */
+        int tabGap() { return 0; }
+        /** Whether this system gets the look. */
+        boolean offered() { return true; }
+
+        static Look of(String id) {
+            for (Look l : values()) if (l.id.equals(id) && l.offered()) return l;
+            return null;
+        }
+    }
+
+    private static Look look;
+
+    static { use(Look.MODERN_DARK); }
+
+    static Look look() { return look; }
+
+    /** Paints from now on in this look (the window is built again to show it). */
+    static void use(Look l) {
+        look = l;
+        l.colours();
+    }
+
+    /**
+     * The user's choice, kept in the launcher's settings as "look"; settings from before 0.9.11 have only
+     * "appearance" (light or dark). A look this system doesn't get falls back to Modern dark.
+     */
+    static Look chosenLook() {
+        Look l = Look.of(String.valueOf(I18n.setting("look")));
+        if (l != null) return l;
+        return "light".equals(I18n.setting("appearance")) ? Look.MODERN_LIGHT : Look.MODERN_DARK;
+    }
+
+    /** Keeps the choice; "appearance" too, so an older launcher opened later still finds light or dark. */
+    static void choose(Look l) {
+        I18n.remember("look", l.id);
+        I18n.remember("appearance", l.dark ? "dark" : "light");
+    }
 
     /** True once the keyboard moves focus; a mouse press clears it, so a click never leaves an orange ring behind. */
     private static boolean keyboardFocus;
@@ -55,32 +143,6 @@ public final class Theme {
 
     /** The focus ring shows only while the user moves around with the keyboard. */
     static boolean ring(Component c) { return keyboardFocus && c.isFocusOwner(); }
-
-    /** The user's choice, kept in the launcher's settings: "light" or dark (the default). */
-    static boolean lightChosen() { return "light".equals(I18n.setting("appearance")); }
-
-    static void palette(boolean lightMode) {
-        light = lightMode;
-        if (!lightMode) {
-            TITLE = new Color(0x121212); FRAME = new Color(0x1C1C1C); HEAD = new Color(0x242424);
-            WELL = new Color(0x161616); LINE = new Color(0x3A3A3A); HAIR = new Color(0x2A2A2A);
-            TEXT = new Color(0xEDEDED); STRONG = Color.WHITE; SOFT = new Color(0xCFCFCF); MUTED = new Color(0x909090); DIM = new Color(0x5C5C5C);
-            FAULT = new Color(0xFF4A3D); FAULT_TEXT = new Color(0xFF7A70); DANGER_HOVER = new Color(0x2A1614); DISABLED = new Color(0x1C1C1C);
-            ACCENT = new Color(0xFF6A1A); ACCENT_INK = new Color(0x161616); ACCENT_SEL = new Color(0x2E2017); ACCENT_SOFT = new Color(0xFFA36B);
-            START = new Color(0xFF6A1A); START_INK = new Color(0x161616);
-            BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xFF6A1A);
-            CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
-        } else {
-            TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
-            WELL = new Color(0xF4F4F1); LINE = new Color(0xCFCFC9); HAIR = new Color(0xE6E6E1);
-            TEXT = new Color(0x1D1E20); STRONG = new Color(0x0F1011); SOFT = new Color(0x33353A); MUTED = new Color(0x5C5F64); DIM = new Color(0x9A9CA1);
-            FAULT = new Color(0xD93A30); FAULT_TEXT = new Color(0xB3261E); DANGER_HOVER = new Color(0xFCE8E6); DISABLED = new Color(0xECECE8);
-            ACCENT = new Color(0xF2600F); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0xFCE6D8); ACCENT_SOFT = new Color(0xC2470A);
-            START = new Color(0x2EC4B6); START_INK = new Color(0x06201D);
-            BADGE = new Color(0xE5372E); UPDATE = new Color(0xC7362E);
-            CONTROL = new Color(0xECECE7); CONTROL_HOVER = new Color(0xE2E2DC); EDGE = new Color(0xDEDED9); NAV_ON = new Color(0xFCE3D2);
-        }
-    }
 
     /** The counts of a list (Bitwig, compatible, installed, updates): small, right-aligned, beside the tabs over the list. */
     static JLabel counts(JLabel stats) {
@@ -273,7 +335,7 @@ public final class Theme {
             String k = kind(b);
             if (k.equals("plain")) return;
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (!light) { paintFlat(g, b, k, on); super.paint(g, c); return; }
+            if (look.flat()) { paintFlat(g, b, k, on); super.paint(g, c); return; }
             Color bg = switch (k) {
                 case "primary" -> !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT.brighter() : ACCENT;
                 case "start" -> !b.isEnabled() ? CONTROL : m.isPressed() ? START.darker() : m.isRollover() ? START.brighter() : START;
@@ -355,7 +417,7 @@ public final class Theme {
         @Override protected void paintText(Graphics g, AbstractButton b, Rectangle r, String text) {
             String k = kind(b);
             boolean on = Boolean.TRUE.equals(b.getClientProperty("current"));
-            if (!light && b.isEnabled() && k.equals("primary")) { // outlined in orange, orange words
+            if (look.flat() && b.isEnabled() && k.equals("primary")) { // outlined in orange, orange words
                 Graphics2D g2 = (Graphics2D) g;
                 g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setColor(ACCENT);
@@ -977,16 +1039,9 @@ public final class Theme {
         return "<html><nobr><font color='" + hex(MUTED) + "'>" + safe.substring(0, colon + 1) + "</font>" + safe.substring(colon + 1) + "</nobr></html>";
     }
 
-    // Category colours after Bitwig's track colours; the light set is darker so it reads on the pale background.
-    private static final Color[] CATEGORY_DARK = { new Color(0xFF5A6E), new Color(0xFF8F3A), new Color(0xF2D34A), new Color(0xBBDD21), new Color(0x4FC42A),
-        new Color(0x26D098), new Color(0x1FD0E0), new Color(0x5CA8EE), new Color(0xC36EFF), new Color(0xFF6EC0) };
-    private static final Color[] CATEGORY_LIGHT = { new Color(0xC2283E), new Color(0xC45F0A), new Color(0x9A7B00), new Color(0x6E8A00), new Color(0x2F8A12),
-        new Color(0x12876A), new Color(0x0A8592), new Color(0x2F6FB8), new Color(0x8A3FC7), new Color(0xC23A86) };
-
-    /** A colour for each category of a list: the categories in alphabetical order take the palette in turn, so neighbours never share one. */
-    /** A colour from the category palette, by position: neighbours never share one. */
+    /** A colour from the look's category palette, by position: the categories in alphabetical order take it in turn, so neighbours never share one. */
     static Color categoryColour(int i) {
-        Color[] palette = light ? CATEGORY_LIGHT : CATEGORY_DARK;
+        Color[] palette = look.categories();
         return palette[Math.floorMod(i, palette.length)];
     }
 
@@ -1006,7 +1061,7 @@ public final class Theme {
 
     /** A row of tabs in a rounded well, like the sections in the top bar; the tabs are buttons of kind "nav". */
     static JPanel tabStrip(String name) {
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, light ? 2 : 0, 0)) {
+        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, look.tabGap(), 0)) {
             @Override protected void paintComponent(Graphics gr) {
                 Graphics2D g2 = (Graphics2D) gr.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -1056,10 +1111,6 @@ public final class Theme {
         return p;
     }
 
-    /**
-     * A section page: a title and a line under it, actions on the right, the body, and a footer
-     * with a status line on the left and actions on the right. Any part may be null.
-     */
     /**
      * A section with a list, the same on every such tab: an optional strip, the list beside its details (see split
      * with tools), and the foot. No title line: the tabs above name the page, and the counts (stats) are shown beside them.
@@ -1500,6 +1551,10 @@ public final class Theme {
         return area;
     }
 
+    /**
+     * A section page: a title and a line under it, actions on the right, the body, and a footer
+     * with a status line on the left and actions on the right. Any part may be null.
+     */
     static JPanel page(String title, JComponent subtitle, JComponent actions, JComponent body, JComponent footLeft, JComponent footRight) {
         JPanel p = new JPanel(new BorderLayout(0, 0));
         p.setBackground(WELL);
@@ -1745,7 +1800,7 @@ public final class Theme {
 
     /** The mark before a status: dot, tick, plus or cross, drawn so it never depends on a font's glyphs. */
     static void paintMark(Graphics2D g2, String kind, int x, int cy, Color color) {
-        if (!light && paintDot(g2, kind, x, cy)) return;
+        if (look.flat() && paintDot(g2, kind, x, cy)) return;
         g2.setColor(color);
         switch (kind) {
             case "update", "active" -> g2.fillOval(x + 1, cy - 4, 8, 8);

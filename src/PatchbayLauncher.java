@@ -652,7 +652,7 @@ public final class PatchbayLauncher {
         JButton discord = Theme.button("", "secondary");
         iconOnly(discord, discordIcon(), "Discord", t("The launcher's channel on the Bitwig Discord"));
         discord.addActionListener(e -> browse(DISCORD));
-        Theme.ModeSwitch mode = new Theme.ModeSwitch(Theme.light(), t("Light appearance"),
+        Theme.ModeSwitch mode = new Theme.ModeSwitch(!Theme.look().dark, t("Light appearance"),
             t("Dark appearance"), this::appearanceChosen);
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
@@ -759,20 +759,20 @@ public final class PatchbayLauncher {
         next.show();
     }
 
-    /** Dark or light: kept in the settings; the window is built again in the new colours, like after a language change. */
+    /** Dark or light from the switch on the bottom bar: kept in the settings; the window is built again in the new look, like after a language change. */
     private void appearanceChosen(boolean light) {
         if (busy) {
             JOptionPane.showMessageDialog(frame, t("Wait until the launcher finishes what it is doing."),
                 "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        I18n.remember("appearance", light ? "light" : "dark");
-        Theme.palette(light);
+        Theme.Look l = light ? Theme.Look.MODERN_LIGHT : Theme.Look.MODERN_DARK;
+        Theme.choose(l);
+        Theme.use(l);
         Theme.install();
         rebuild();
     }
 
-    /** A speech bubble, for the Discord link (drawn, not Discord's own logo). */
     /**
      * The Discord button's picture: res/discord.png when that file is in the build (an image Mario supplies),
      * otherwise the drawn speech bubble.
@@ -1267,7 +1267,7 @@ public final class PatchbayLauncher {
         String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
         select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes").contains(tabKey) ? tab : "patchbay");
         frame.setVisible(true);
-        WindowsTitleBar.paint(frame, !Theme.light(), Theme.TITLE, Theme.TEXT, Theme.LINE); // Windows: no white frame around the launcher
+        WindowsTitleBar.paint(frame, Theme.look().dark, Theme.TITLE, Theme.TEXT, Theme.LINE); // Windows: no white frame around the launcher
         // the first tab would take the keyboard focus and look selected; the page takes it instead
         content.setFocusable(true);
         content.requestFocusInWindow();
@@ -1785,11 +1785,11 @@ public final class PatchbayLauncher {
         if (args.length > 0 && args[0].equals("--selftest")) { SelfTest.run(args); return; }
         if (Platform.MAC) {
             System.setProperty("apple.awt.application.name", "Patchbay Launcher");
-            System.setProperty("apple.awt.application.appearance", Theme.lightChosen() ? "NSAppearanceNameAqua" : "NSAppearanceNameDarkAqua");
+            System.setProperty("apple.awt.application.appearance", Theme.chosenLook().dark ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");
         }
         try {
             Theme.loadFonts();
-            Theme.palette(Theme.lightChosen());
+            Theme.use(Theme.chosenLook());
         } catch (Throwable t) {
             startFailed(t);
             return;
@@ -1904,6 +1904,14 @@ public final class PatchbayLauncher {
                 check(entry.contains("Exec=\"/home/a b/x\\\\$y/patchbay-launcher\"") && entry.contains("StartupWMClass=PatchbayLauncher"),
                     "Linux: menu entry quotes the script's path");
             }
+            I18n.remember("look", "");
+            I18n.remember("appearance", "light");
+            boolean oldLight = Theme.chosenLook() == Theme.Look.MODERN_LIGHT;
+            I18n.remember("look", "classic");
+            boolean unknownLook = Theme.chosenLook() == Theme.Look.MODERN_LIGHT;
+            Theme.choose(Theme.Look.MODERN_DARK);
+            check(oldLight && unknownLook && Theme.chosenLook() == Theme.Look.MODERN_DARK && "dark".equals(I18n.setting("appearance")),
+                "look: light from settings before 0.9.11, an unknown look falls back, the choice is kept for older launchers too");
             check(I18n.CODES.equals(java.util.List.of("en", "de", "fr")) && I18n.needs("A", "b", "1.0", null).contains("b"), "three languages, requirement note built");
             Path trees = Files.createTempDirectory("trees");
             Files.writeString(trees.resolve("a_folders.tree.json"), "{\"tree\":[{\"path\":\"one/mod.json\"},{\"path\":\"src/two/mod.json\"}]}");
