@@ -845,11 +845,18 @@ public final class PatchbayLauncher {
             g2.setStroke(new BasicStroke(1.35f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             java.awt.geom.Path2D.Float p = new java.awt.geom.Path2D.Float();
             switch (this) {
-                case SETTINGS -> { // a hub with eight spokes
-                    g2.draw(new java.awt.geom.Ellipse2D.Float(5.7f, 5.7f, 4.6f, 4.6f));
-                    float[][] spokes = { { 8, 1.5f, 8, 3.5f }, { 8, 12.5f, 8, 14.5f }, { 1.5f, 8, 3.5f, 8 }, { 12.5f, 8, 14.5f, 8 },
-                        { 3.4f, 3.4f, 4.8f, 4.8f }, { 11.2f, 11.2f, 12.6f, 12.6f }, { 3.4f, 12.6f, 4.8f, 11.2f }, { 11.2f, 4.8f, 12.6f, 3.4f } };
-                    for (float[] l : spokes) p.append(new java.awt.geom.Line2D.Float(l[0], l[1], l[2], l[3]), false);
+                case SETTINGS -> { // a gear: eight teeth round a hole
+                    for (int i = 0; i < 8; i++) {
+                        double t = Math.toRadians(i * 45);
+                        double[][] corners = { { 5.2, -15 }, { 7, -9 }, { 7, 9 }, { 5.2, 15 } };
+                        for (int k = 0; k < corners.length; k++) {
+                            double r = corners[k][0], u = t + Math.toRadians(corners[k][1]);
+                            float gx = (float) (8 + r * Math.cos(u)), gy = (float) (8 + r * Math.sin(u));
+                            if (i == 0 && k == 0) p.moveTo(gx, gy); else p.lineTo(gx, gy);
+                        }
+                    }
+                    p.closePath();
+                    p.append(new java.awt.geom.Ellipse2D.Float(5.8f, 5.8f, 4.4f, 4.4f), false);
                 }
                 case GUIDE -> { // an open book
                     p.moveTo(2, 3); p.lineTo(6.5f, 3); p.quadTo(8, 3, 8, 4.5f); p.lineTo(8, 13); p.quadTo(8, 11.5f, 6.5f, 11.5f); p.lineTo(2, 11.5f); p.closePath();
