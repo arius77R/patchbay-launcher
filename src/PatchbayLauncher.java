@@ -550,11 +550,36 @@ public final class PatchbayLauncher {
         return l;
     }
 
-    /** The bar across the top: the name, the sections as tabs, the active Patchbay and the button that starts it. */
+    /**
+     * On a Mac the top bar stands in for the title bar: dragging its empty part moves the window and a double click
+     * zooms it, as on a title bar.
+     */
+    private void moveWindowBy(JComponent bar) {
+        java.awt.event.MouseAdapter drag = new java.awt.event.MouseAdapter() {
+            private Point from;
+            @Override public void mousePressed(java.awt.event.MouseEvent e) { from = e.getLocationOnScreen(); }
+            @Override public void mouseDragged(java.awt.event.MouseEvent e) {
+                if (from == null || (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) != 0) return;
+                Point now = e.getLocationOnScreen();
+                frame.setLocation(frame.getX() + now.x - from.x, frame.getY() + now.y - from.y);
+                from = now;
+            }
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (e.getClickCount() == 2) frame.setExtendedState(frame.getExtendedState() ^ Frame.MAXIMIZED_BOTH);
+            }
+        };
+        bar.addMouseListener(drag);
+        bar.addMouseMotionListener(drag);
+    }
+
+    /** The bar across the top: the sections as tabs, Patchbay's tab, the active Patchbay and the button that starts it. */
     private JComponent topBar() {
         JPanel bar = new JPanel(new BorderLayout(16, 0));
         bar.setBackground(Theme.TITLE);
-        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR), new EmptyBorder(11, 18, 11, 18)));
+        // on a Mac the window's red, yellow and green buttons sit on this bar: room for them at the left
+        bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR),
+            new EmptyBorder(11, Platform.MAC ? 84 : 18, 11, 18)));
+        if (Platform.MAC) moveWindowBy(bar);
 
         // left: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
         JPanel tabs = Theme.tabStrip(t("Sekcje", "Sections"));
@@ -1180,6 +1205,11 @@ public final class PatchbayLauncher {
         root.add(bottomBar(), BorderLayout.SOUTH);
         root.add(content, BorderLayout.CENTER);
         frame.setContentPane(root);
+        if (Platform.MAC) { // the top bar runs up under a see-through title bar: no grey strip over the launcher
+            frame.getRootPane().putClientProperty("apple.awt.fullWindowContent", true);
+            frame.getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
+            frame.getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
+        }
         java.net.URL iconUrl = PatchbayLauncher.class.getResource("/icon-128.png");
         if (iconUrl != null) frame.setIconImage(new ImageIcon(iconUrl).getImage());
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
