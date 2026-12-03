@@ -431,6 +431,7 @@ final class I18n {
         add("installed", "installiert", "installé");
         add("new", "neu", "nouveau");
         add("get", "holen", "obtenir");
+        add("More to get in Browse →", "Mehr zum Holen in Browse →", "Plus à obtenir dans Browse →");
         add("Kind", "Art", "Type");
         add("Refresh", "Neu laden", "Actualiser");
         add("Loading the mod list…", "Mod-Liste wird geladen…", "Chargement de la liste des mods…");

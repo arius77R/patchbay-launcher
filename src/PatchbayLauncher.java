@@ -437,6 +437,8 @@ public final class PatchbayLauncher {
             strip.add(b);
         }
         kindCards.setOpaque(false);
+        modsPanel.browseLink(() -> select("browse:mods"));
+        devicesPanel.browseLink(() -> select("browse:devices"));
         kindCards.add(modsPanel, "mods");
         kindCards.add(devicesPanel, "devices");
         kindCards.add(themesPanel, "themes");

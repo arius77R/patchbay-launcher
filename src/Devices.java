@@ -529,7 +529,7 @@ final class Devices {
             for (String o : new String[] { PatchbayLauncher.t("Wszystkie", "All"), PatchbayLauncher.t("Nowe", "New"), PatchbayLauncher.t("Usunięte", "Removed") })
                 showBox.addItem(o);
             showBox.setSelectedIndex(savedShow());
-            showBox.addActionListener(e -> { I18n.remember("devicesShown", String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
+            showBox.addActionListener(e -> { if (switching) return; I18n.remember(showKey(), String.valueOf(showBox.getSelectedIndex())); if (loaded) rebuild(); });
             showBox.setPreferredSize(new Dimension(110, 32));
             showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Pokaż", "Show"));
             showBox.setToolTipText(PatchbayLauncher.t("Pokaż", "Show"));
@@ -567,8 +567,22 @@ final class Devices {
         void browseMode(boolean on) {
             if (on == browse) return;
             browse = on;
+            onOff.browse(on);
+            switching = true; // each tab keeps its own Show, so New chosen in My gear doesn't empty Browse
+            int kept = 0;
+            try { kept = Math.max(0, Math.min(2, Integer.parseInt(String.valueOf(I18n.setting(showKey()))))); } catch (RuntimeException none) { }
+            showBox.setSelectedIndex(on ? kept : savedShow());
+            switching = false;
             if (loaded) rebuild();
         }
+
+        /** Where the Show choice is kept: one for My gear, one for Browse. */
+        private String showKey() { return browse ? "devicesShownBrowse" : "devicesShown"; }
+        /** True while browseMode puts back the Show choice of the tab, so the change isn't kept or listed twice. */
+        private boolean switching;
+
+        /** The link under the list in My gear opens this: the devices in Browse. */
+        void browseLink(Runnable open) { onOff.toBrowse(open); }
 
         /** Loads the list the first time the section is shown. */
         void shown() {
@@ -676,7 +690,7 @@ final class Devices {
                     every.add(row);
                     if (row.rank() != 2) mine.add(key(i));
                     if (gear && row.rank() == 2) continue; // My gear: only what is downloaded
-                    if (shownKeys.contains(key(i)) && shows(row, show) && onOff.accepts(row.rank() != 2, row.rank() == 0 || row.rank() == 1)) fresh.add(row);
+                    if (shownKeys.contains(key(i)) && shows(row, show) && (!gear || onOff.accepts(row.rank() != 2, row.rank() == 0 || row.rank() == 1))) fresh.add(row);
                 }
                 fresh.sort(order(sort));
                 SwingUtilities.invokeLater(() -> {

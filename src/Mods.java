@@ -836,7 +836,7 @@ final class Mods {
                 showChoice(saved);
             } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); } // first time: only the mods that can run
             if (showBox.getSelectedIndex() < 0) showChoice(SHOW_COMPATIBLE);
-            showBox.addActionListener(e -> { if (!filling) { I18n.remember("modsShow", String.valueOf(showChoice())); refilter(); } });
+            showBox.addActionListener(e -> { if (!filling) { I18n.remember(showKey(), String.valueOf(showChoice())); refilter(); } });
             showBox.setPreferredSize(new Dimension(140, 32));
             for (String o : new String[] { PatchbayLauncher.t("Stan", "Status"), PatchbayLauncher.t("Kategoria", "Category"), PatchbayLauncher.t("Najnowsze", "Newest") })
                 sortBox.addItem(o);
@@ -885,8 +885,19 @@ final class Mods {
         void browseMode(boolean on) {
             if (on == browse) return;
             browse = on;
+            onOff.browse(on);
+            filling = true; // each tab keeps its own Show, so Installed chosen in My gear doesn't empty Browse
+            try { showChoice(Integer.parseInt(String.valueOf(I18n.setting(showKey())))); } catch (RuntimeException none) { showChoice(SHOW_COMPATIBLE); }
+            if (showBox.getSelectedIndex() < 0) showChoice(SHOW_COMPATIBLE);
+            filling = false;
             refilter();
         }
+
+        /** Where the Show choice is kept: one for My gear, one for Browse. */
+        private String showKey() { return browse ? "modsShowBrowse" : "modsShow"; }
+
+        /** The link under the list in My gear opens this: the mods in Browse. */
+        void browseLink(Runnable open) { onOff.toBrowse(open); }
 
         private Path modsDir() {
             String v = PatchbayLauncher.currentVersion();
@@ -1336,7 +1347,7 @@ final class Mods {
                 if (!bundledShown && r.available() == null && partOfPatchbay(r)) continue; // Patchbay's own: hidden unless the Patchbay tab says otherwise
                 if (!browse && r.rank() == 2) continue; // My gear: only what is installed
                 if (!authorBox.accepts(authorOrOwner(r))) continue;
-                if (!onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue;
+                if (!browse && !onOff.accepts(r.installed() != null, switchedOn.contains(r.id()))) continue; // ON / OFF: My gear only
                 boolean off = unavailable(r);
                 boolean pass = switch (show) {
                     case SHOW_COMPATIBLE -> !off;

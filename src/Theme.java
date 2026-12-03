@@ -1388,6 +1388,10 @@ public final class Theme {
         private final String key;
         private final Runnable changed;
         private final JButton onKey = button("ON", "secondary"), offKey = button("OFF", "secondary");
+        /** In My gear, beside the keys: a link to the same list in Browse, where the things to get are. */
+        private final JLabel more = new JLabel(PatchbayLauncher.t("Więcej do pobrania w Browse →", "More to get in Browse →"));
+        private final JComponent row = row(8, onKey, offKey, more);
+        private Runnable toBrowse;
         private boolean on, off;
 
         OnOff(String settingsKey, Runnable changed) {
@@ -1400,7 +1404,31 @@ public final class Theme {
             offKey.setFocusable(false);
             onKey.addActionListener(e -> set(!on, off));
             offKey.addActionListener(e -> set(on, !off));
+            more.setFont(text(13f));
+            more.setForeground(SOFT);
+            more.setBorder(new EmptyBorder(0, 8, 0, 0));
+            more.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            more.setVisible(false);
+            more.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { more.setForeground(ACCENT); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { more.setForeground(SOFT); }
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) { if (toBrowse != null) toBrowse.run(); }
+            });
             show();
+        }
+
+        /** What the link beside the keys opens: the same list in Browse. */
+        void toBrowse(Runnable open) {
+            toBrowse = open;
+            more.setVisible(onKey.isVisible());
+        }
+
+        /** In Browse the keys are hidden and filter nothing: it is for getting things, ON and OFF are for what is installed. */
+        void browse(boolean inBrowse) {
+            onKey.setVisible(!inBrowse);
+            offKey.setVisible(!inBrowse);
+            more.setVisible(!inBrowse && toBrowse != null);
+            row.revalidate();
         }
 
         /** Sets both, keeps them and lists again. */
@@ -1418,7 +1446,7 @@ public final class Theme {
             return installed && (switchedOn ? on : off);
         }
 
-        JComponent keys() { return row(8, onKey, offKey); }
+        JComponent keys() { return row; }
 
         private void show() {
             Color dark = DIM; // pressed: the lamp lit in the accent colour; not pressed: dark, no frame
