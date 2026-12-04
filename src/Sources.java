@@ -807,7 +807,7 @@ final class Sources {
             column.removeAll();
             JPanel box = new JPanel(new BorderLayout());
             box.setOpaque(false);
-            box.setBorder(BorderFactory.createLineBorder(Theme.HAIR));
+            box.setBorder(Theme.listBorder());
             box.setAlignmentX(LEFT_ALIGNMENT);
             JPanel head = new JPanel(new BorderLayout(12, 0));
             head.setBackground(Theme.FRAME);
@@ -996,7 +996,7 @@ final class Sources {
         private JComponent section(String group) {
             JPanel box = new JPanel(new BorderLayout());
             box.setOpaque(false);
-            box.setBorder(BorderFactory.createLineBorder(Theme.HAIR));
+            box.setBorder(Theme.listBorder());
             box.setAlignmentX(LEFT_ALIGNMENT);
             JPanel head = new JPanel(new BorderLayout(12, 0));
             head.setBackground(Theme.FRAME);
@@ -1079,7 +1079,8 @@ final class Sources {
             JLabel m = Theme.wrapped(text, 204, Theme.TEXT, 12f);
             m.setOpaque(true);
             m.setBackground(Theme.WELL);
-            m.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE), new EmptyBorder(8, 10, 8, 10)));
+            m.setBorder(Theme.look().classic() ? new ClassicLook.Edge(true, 9, 11, 9, 11)
+                : BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE), new EmptyBorder(8, 10, 8, 10)));
             m.getAccessibleContext().setAccessibleDescription(text);
             return m;
         }

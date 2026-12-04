@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Classic look on macOS and Linux too,** not only on Windows. Where Tahoma, Segoe UI or Lucida Console are missing, the launcher's own fonts are used.
+- **Classic all through:** switches are check boxes, the looks in Settings are radio buttons, and the dark / light switch, the progress bar, the update bar, counts, menus, notes, the Sources lists and the divider are drawn like the rest.
+- **Fixed:** in Classic dark the table headings were black on dark grey; the "built-in" tag on a selected source was white on grey; the count in the Mods / Devices / Themes tabs was off centre; a progress bar stayed Classic after going back to a Modern look.
+
 ## 0.9.11
 
 - **Browse shows everything again:** in 0.9.10, ON / OFF and the Show choice kept from 0.9.9 also filtered Browse, so only installed mods were listed there. Now ON and OFF are in My gear only, and My gear and Browse each keep their own Show choice. Thanks to Alban1806 and Funkboy Pablo for the reports.
