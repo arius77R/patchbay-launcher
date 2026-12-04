@@ -113,7 +113,7 @@ final class Compat {
      */
     static Verdict check(Target target, String bitwig, String platform, String builtVersion, String builtPlatform, String builtArch) {
         if (bitwig == null) return new Verdict(State.UNKNOWN, "");
-        if (target == null) return new Verdict(State.UNAVAILABLE, fill(PatchbayLauncher.t("This Patchbay has no map for Bitwig {mine}, so it can't load any mod. Update Patchbay or Bitwig."), "", bitwig + " · " + platformName(platform)));
+        if (target == null) return new Verdict(State.UNAVAILABLE, fill(PatchbayLauncher.t("This Patchbay has no map for Bitwig {mine}, so it can't load any mod. Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map)."), "", bitwig + " · " + platformName(platform)));
         if (builtVersion == null || builtPlatform == null) return new Verdict(State.UNKNOWN, "");
         Build source = null;
         for (Build b : target.builds()) {

@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.11";
+    static final String VERSION = "0.9.12";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -268,8 +268,8 @@ public final class PatchbayLauncher {
     // ---------- install ----------
 
     /**
-     * Unpacks a Patchbay ZIP into installs/BML-<version>-<system>, copies the user's mods and themes
-     * from the version in use, and makes the new one current. The old folder is kept.
+     * Unpacks a Patchbay ZIP into installs/BML-<version>-<system>, copies the user's mods, themes and imported
+     * map packs from the version in use, and makes the new one current. The old folder is kept.
      */
     static void installZip(Path zip, String version, Consumer<String> status) throws IOException, InterruptedException {
         Path target = folderOf(version);
@@ -293,7 +293,7 @@ public final class PatchbayLauncher {
             }
         }
         if (previous != null && !previous.equals(version)) {
-            status.accept(t("Carrying over mods and themes…"));
+            status.accept(t("Carrying over mods, themes and maps…"));
             carryOver(folderOf(previous), target);
         }
         setCurrent(version);
@@ -334,7 +334,43 @@ public final class PatchbayLauncher {
                 }
             }
         }
+        return copied + carryMaps(from.resolve("maps"), to.resolve("maps"));
+    }
+
+    /**
+     * Copies the map packs (maps/<pack id>, imported in Patchbay) for the Bitwig builds the new install has no
+     * pack for. Patchbay stops when two packs match the installed Bitwig, or when a pack is broken, so a pack is
+     * copied only when its map.json names a target_jar_sha256 that no pack in the new install has.
+     */
+    static int carryMaps(Path from, Path to) throws IOException {
+        if (!Files.isDirectory(from)) return 0;
+        Set<String> targets = new HashSet<>(mapTargets(to).values());
+        int copied = 0;
+        for (Map.Entry<Path, String> pack : mapTargets(from).entrySet()) {
+            Path dest = to.resolve(pack.getKey().getFileName().toString());
+            if (Files.exists(dest) || !targets.add(pack.getValue())) continue;
+            copyTree(pack.getKey(), dest);
+            copied++;
+        }
         return copied;
+    }
+
+    /** The map packs in a maps folder with the Bitwig build each is for (its target_jar_sha256); broken ones are left out. */
+    static Map<Path, String> mapTargets(Path maps) throws IOException {
+        Map<Path, String> out = new LinkedHashMap<>();
+        if (!Files.isDirectory(maps)) return out;
+        try (Stream<Path> s = Files.list(maps)) {
+            for (Path dir : s.filter(Files::isDirectory).sorted().toList()) {
+                if (dir.getFileName().toString().startsWith(".")) continue;
+                try {
+                    String sha = Mods.Json.text(Mods.Json.object(Mods.Json.parse(Files.readString(dir.resolve("map.json")))), "target_jar_sha256");
+                    if (sha != null && !sha.isBlank()) out.put(dir, sha);
+                } catch (IOException | RuntimeException e) {
+                    // no or no readable map.json: not a pack Patchbay could use, so not carried over
+                }
+            }
+        }
+        return out;
     }
 
     static void copyTree(Path from, Path to) throws IOException {
@@ -1925,7 +1961,7 @@ public final class PatchbayLauncher {
         String list = covered.size() <= 6 ? String.join(", ", covered) : String.join(", ", covered.subList(0, 5)) + " … " + covered.get(covered.size() - 1);
         String message = "<html><body style='width:420px'><p><b>Patchbay " + patchbay + t(" doesn't support your Bitwig ") + bitwig + ".</b></p><br>"
             + "<p>" + t("Supported Bitwig versions (") + Compat.platformName(Platform.suffix()) + "): " + list + "</p><br><p>"
-            + t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Check the Patchbay section for a newer version, or install a supported Bitwig version.")
+            + t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map), or install a supported Bitwig version.")
             + "</p></body></html>";
         String cancel = t("Cancel"), anyway = t("Start anyway");
         int pick = JOptionPane.showOptionDialog(frame, message, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
@@ -2137,6 +2173,16 @@ public final class PatchbayLauncher {
             Files.createDirectories(oldDir.resolve("components"));
             Files.writeString(oldDir.resolve("components/theme.bte"), "t");
             Files.writeString(oldDir.resolve(Platform.startScript()), "#!/bin/sh\n");
+            // map packs imported in the older install: one for a Bitwig the new one lacks, one it already has, one broken
+            Files.createDirectories(oldDir.resolve("maps/imported-6.1.10"));
+            Files.writeString(oldDir.resolve("maps/imported-6.1.10/map.json"), "{\"id\":\"imported-6.1.10\",\"target_jar_sha256\":\"0123abcd\"}");
+            Files.createDirectories(oldDir.resolve("maps/broken"));
+            Files.writeString(oldDir.resolve("maps/broken/map.json"), "{");
+            Map<Path, String> shipped = mapTargets(folderOf(version).resolve("maps"));
+            check(!shipped.isEmpty(), "the new install ships map packs");
+            Files.createDirectories(oldDir.resolve("maps/same-bitwig-other-id"));
+            Files.writeString(oldDir.resolve("maps/same-bitwig-other-id/map.json"),
+                "{\"target_jar_sha256\":\"" + shipped.values().iterator().next() + "\"}");
             setCurrent(old);
             check(old.equals(currentVersion()), "switched to the older install");
             installZip(zip, version, s -> { });
@@ -2144,6 +2190,9 @@ public final class PatchbayLauncher {
             check(Files.isRegularFile(folderOf(version).resolve("mods/my-mod/mod.json")), "user mod carried over");
             check(Files.isRegularFile(folderOf(version).resolve("components/theme.bte")), "theme carried over");
             check(!Files.exists(folderOf(version).resolve("mods/browser-framework/OLD")), "shipped framework not replaced by the old copy");
+            check(Files.isRegularFile(folderOf(version).resolve("maps/imported-6.1.10/map.json")), "imported map pack carried over");
+            check(!Files.exists(folderOf(version).resolve("maps/broken")), "broken map pack not carried over");
+            check(!Files.exists(folderOf(version).resolve("maps/same-bitwig-other-id")), "no second pack for a Bitwig the new install has a pack for");
             check(Files.isDirectory(oldDir), "old install kept");
             check(installedVersions().get(0).equals(version), "newest listed first");
             if (args.length >= 4) modsTest(Path.of(args[3]), folderOf(version).resolve("mods"));

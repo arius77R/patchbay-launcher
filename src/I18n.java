@@ -120,7 +120,7 @@ final class I18n {
             "Quittez Bitwig Studio et la fenêtre Patchbay, puis réessayez.");
         add("Downloading ", "Download ", "Téléchargement de ");
         add("Unpacking…", "Entpacken…", "Décompression…");
-        add("Carrying over mods and themes…", "Mods und Themes werden übernommen…", "Reprise des mods et des thèmes…");
+        add("Carrying over mods, themes and maps…", "Mods, Themes und Maps werden übernommen…", "Reprise des mods, des thèmes et des cartes…");
         add("Done. Active version: ", "Fertig. Aktive Version: ", "Terminé. Version active : ");
         add("Patchbay is already running.", "Patchbay läuft bereits.", "Patchbay est déjà en cours d'exécution.");
         add("Starting Patchbay…", "Patchbay wird gestartet…", "Lancement de Patchbay…");
@@ -268,9 +268,9 @@ final class I18n {
         add("Checking the Bitwig version…", "Bitwig-Version wird geprüft…", "Vérification de la version de Bitwig…");
         add(" doesn't support your Bitwig ", " unterstützt dein Bitwig nicht: ", " ne prend pas en charge votre Bitwig ");
         add("Supported Bitwig versions (", "Unterstützte Bitwig-Versionen (", "Versions de Bitwig prises en charge (");
-        add("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Check the Patchbay section for a newer version, or install a supported Bitwig version.",
-            "Mit diesem Bitwig startet Patchbay nicht (es endet mit „exit code 1“). Sieh im Bereich Patchbay nach einer neueren Version oder installiere eine unterstützte Bitwig-Version.",
-            "Patchbay ne démarrera pas avec ce Bitwig (il s'arrête avec « exit code 1 »). Cherchez une version plus récente dans la section Patchbay, ou installez une version de Bitwig prise en charge.");
+        add("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map), or install a supported Bitwig version.",
+            "Mit diesem Bitwig startet Patchbay nicht (es endet mit „exit code 1“). Lade das Map-Paket für dein Bitwig aus dem Release „maps“ von Patchbay und füge es in Patchbay auf der Seite Maps hinzu (Import Map), oder installiere eine unterstützte Bitwig-Version.",
+            "Patchbay ne démarrera pas avec ce Bitwig (il s'arrête avec « exit code 1 »). Téléchargez le paquet de cartes pour votre Bitwig dans la version « maps » de Patchbay et ajoutez-le dans Patchbay, page Maps (Import Map), ou installez une version de Bitwig prise en charge.");
         add("Start anyway", "Trotzdem starten", "Démarrer quand même");
         add("Cancel", "Abbrechen", "Annuler");
         // switching off and uninstalling mods and devices
@@ -318,7 +318,9 @@ final class I18n {
         add("Built for exactly your Bitwig.", "Genau für dein Bitwig gebaut.", "Compilé exactement pour votre Bitwig.");
         add("Install anyway", "Trotzdem installieren", "Installer quand même");
         add("This mod won't run on your Bitwig, and Patchbay will show it as not available. Install it anyway?", "Dieser Mod läuft auf deinem Bitwig nicht, und Patchbay zeigt ihn als nicht verfügbar. Trotzdem installieren?", "Ce mod ne fonctionnera pas sur votre Bitwig, et Patchbay l'affichera comme indisponible. L'installer quand même ?");
-        add("This Patchbay has no map for Bitwig {mine}, so it can't load any mod. Update Patchbay or Bitwig.", "Dieses Patchbay hat keine Map für Bitwig {mine} und kann daher keinen Mod laden. Aktualisiere Patchbay oder Bitwig.", "Ce Patchbay n'a pas de carte pour Bitwig {mine} et ne peut donc charger aucun mod. Mettez à jour Patchbay ou Bitwig.");
+        add("This Patchbay has no map for Bitwig {mine}, so it can't load any mod. Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map).",
+            "Dieses Patchbay hat keine Map für Bitwig {mine} und kann daher keinen Mod laden. Lade das Map-Paket für dein Bitwig aus dem Release „maps“ von Patchbay und füge es in Patchbay auf der Seite Maps hinzu (Import Map).",
+            "Ce Patchbay n'a pas de carte pour Bitwig {mine} et ne peut donc charger aucun mod. Téléchargez le paquet de cartes pour votre Bitwig dans la version « maps » de Patchbay et ajoutez-le dans Patchbay, page Maps (Import Map).");
         add("The mod is built for Bitwig {built}. Patchbay's map for your Bitwig ({mine}) doesn't know that build, so it can't run.", "Der Mod ist für Bitwig {built} gebaut. Die Patchbay-Map für dein Bitwig ({mine}) kennt diesen Build nicht, daher kann er nicht laufen.", "Le mod est compilé pour Bitwig {built}. La carte Patchbay de votre Bitwig ({mine}) ne connaît pas cette version, il ne peut donc pas fonctionner.");
         add("Built for Bitwig {built}. Patchbay translates it to your Bitwig {mine}.", "Gebaut für Bitwig {built}. Patchbay übersetzt ihn für dein Bitwig {mine}.", "Compilé pour Bitwig {built}. Patchbay le traduit pour votre Bitwig {mine}.");
         add("The mod is built for Bitwig {built}, and Patchbay's map for your Bitwig ({mine}) has no translation from that build.", "Der Mod ist für Bitwig {built} gebaut, und die Patchbay-Map für dein Bitwig ({mine}) hat keine Übersetzung von diesem Build.", "Le mod est compilé pour Bitwig {built}, et la carte Patchbay de votre Bitwig ({mine}) n'a pas de traduction depuis cette version.");
