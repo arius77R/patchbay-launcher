@@ -5,9 +5,11 @@
  * The Java's output goes to %LOCALAPPDATA%\PatchbayLauncher\logs\launcher.log.
  *
  * Java, in order: PATCHBAY_LAUNCHER_JAVA; the Bitwig chosen in Patchbay's settings
- * (%LOCALAPPDATA%\BML\bml.properties, bitwig.executable); %ProgramFiles%\Bitwig Studio; JAVA_HOME.
+ * (%LOCALAPPDATA%\BML\bml.properties, bitwig.executable); %ProgramFiles%\Bitwig Studio; "Bitwig Studio" or
+ * "Program Files\Bitwig Studio" on another fixed drive; JAVA_HOME; else the user is asked for Bitwig's folder.
+ * A Bitwig found on another drive or chosen is saved as bitwig.executable, where Patchbay looks for it too.
  *
- * Build: x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c resources.o -o "Patchbay Launcher.exe"
+ * Build: x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c resources.o -lole32 -luuid -o "Patchbay Launcher.exe"
  */
 #ifndef UNICODE
 #define UNICODE
@@ -16,8 +18,10 @@
 #define _UNICODE
 #endif
 #include <windows.h>
+#include <shobjidl.h>
 #include <stdio.h>
 #include <wchar.h>
+#include "props.h"
 
 #define LONG_PATH 4096
 
@@ -28,9 +32,17 @@ static int is_file(const wchar_t *p) {
 
 static int lang(void) { return PRIMARYLANGID(GetUserDefaultUILanguage()); }
 
-static void fail(const wchar_t *pl, const wchar_t *de, const wchar_t *fr, const wchar_t *en) {
-    const wchar_t *m = lang() == LANG_POLISH ? pl : lang() == LANG_GERMAN ? de : lang() == LANG_FRENCH ? fr : en;
-    MessageBoxW(NULL, m, L"Patchbay Launcher", MB_OK | MB_ICONERROR);
+static const wchar_t *pick(const wchar_t *de, const wchar_t *fr, const wchar_t *en) {
+    return lang() == LANG_GERMAN ? de : lang() == LANG_FRENCH ? fr : en;
+}
+
+static void fail(const wchar_t *de, const wchar_t *fr, const wchar_t *en) {
+    MessageBoxW(NULL, pick(de, fr, en), L"Patchbay Launcher", MB_OK | MB_ICONERROR);
+}
+
+/* A question with OK and Cancel; 1 for OK. */
+static int ask(const wchar_t *de, const wchar_t *fr, const wchar_t *en, UINT icon) {
+    return MessageBoxW(NULL, pick(de, fr, en), L"Patchbay Launcher", MB_OKCANCEL | icon) == IDOK;
 }
 
 /* The folder part of a path, without the trailing backslash. */
@@ -44,46 +56,73 @@ static int env(const wchar_t *name, wchar_t *out, DWORD size) {
     return n > 0 && n < size;
 }
 
-/* bitwig.executable from a Java properties file (ISO-8859-1 with \ escapes); 1 when found. */
-static int bitwig_from_properties(const wchar_t *file, wchar_t *out, size_t size) {
+/* A whole file as text (NUL-terminated, to be freed); NULL when it can't be read. */
+static char *read_all(const wchar_t *file) {
     FILE *f = _wfopen(file, L"rb");
-    if (!f) return 0;
-    char line[8192];
-    int found = 0;
-    while (!found && fgets(line, sizeof line, f)) {
-        char *p = line;
-        while (*p == ' ' || *p == '\t') p++;
-        const char *key = "bitwig.executable";
-        size_t k = strlen(key);
-        if (strncmp(p, key, k) != 0) continue;
-        p += k;
-        while (*p == ' ' || *p == '\t') p++;
-        if (*p != '=' && *p != ':') continue;
-        p++;
-        while (*p == ' ' || *p == '\t') p++;
-        size_t o = 0;
-        for (; *p && *p != '\r' && *p != '\n' && o + 1 < size; p++) {
-            unsigned char c = (unsigned char) *p;
-            if (c == '\\' && p[1]) {
-                p++;
-                if (*p == 'u' && p[1] && p[2] && p[3] && p[4]) {
-                    char hex[5] = { p[1], p[2], p[3], p[4], 0 };
-                    out[o++] = (wchar_t) strtol(hex, NULL, 16);
-                    p += 4;
-                } else if (*p == 't') out[o++] = L'\t';
-                else out[o++] = (wchar_t) (unsigned char) *p;
-            } else {
-                out[o++] = (wchar_t) c;
-            }
-        }
-        out[o] = 0;
-        found = o > 0;
+    if (!f) return NULL;
+    char *text = NULL;
+    size_t n = 0;
+    char buf[8192];
+    for (size_t got; (got = fread(buf, 1, sizeof buf, f)) > 0; ) {
+        char *more = realloc(text, n + got + 1);
+        if (!more) { free(text); fclose(f); return NULL; }
+        text = more;
+        memcpy(text + n, buf, got);
+        n += got;
     }
     fclose(f);
+    if (!text) text = calloc(1, 1);
+    else text[n] = 0;
+    return text;
+}
+
+/* Patchbay's settings file: %LOCALAPPDATA%\BML\bml.properties; 0 without LOCALAPPDATA. */
+static int settings_file(wchar_t *file, size_t size) {
+    wchar_t base[LONG_PATH];
+    if (!env(L"LOCALAPPDATA", base, LONG_PATH)) return 0;
+    _snwprintf(file, size, L"%ls\\BML\\bml.properties", base);
+    file[size - 1] = 0;
+    return 1;
+}
+
+/* bitwig.executable in Patchbay's settings; 1 when found. */
+static int bitwig_from_settings(wchar_t *out, size_t size) {
+    wchar_t file[LONG_PATH];
+    if (!settings_file(file, LONG_PATH)) return 0;
+    char *text = read_all(file);
+    if (!text) return 0;
+    int found = bitwig_read(text, out, size);
+    free(text);
     return found;
 }
 
-/* jre\bin\javaw.exe next to a Bitwig Studio.exe; 1 when it exists. */
+/* Saves bitwig_exe as bitwig.executable in Patchbay's settings, the rest of the file kept. */
+static void save_bitwig(const wchar_t *bitwig_exe) {
+    wchar_t file[LONG_PATH], dir[LONG_PATH];
+    if (!settings_file(file, LONG_PATH)) return;
+    wcscpy(dir, file);
+    parent(dir);
+    CreateDirectoryW(dir, NULL);
+    char *old = read_all(file);
+    size_t size = (old ? strlen(old) : 0) + 6 * wcslen(bitwig_exe) + 64;
+    char *text = malloc(size);
+    size_t n = text ? bitwig_write(old ? old : "", bitwig_exe, text, size) : 0;
+    if (n > 0) {
+        wchar_t temp[LONG_PATH];
+        _snwprintf(temp, LONG_PATH, L"%ls.tmp", file);
+        temp[LONG_PATH - 1] = 0;
+        FILE *f = _wfopen(temp, L"wb");
+        if (f) {
+            int ok = fwrite(text, 1, n, f) == n;
+            ok = fclose(f) == 0 && ok;
+            if (!ok || !MoveFileExW(temp, file, MOVEFILE_REPLACE_EXISTING)) DeleteFileW(temp);
+        }
+    }
+    free(text);
+    free(old);
+}
+
+/* jre\bin\javaw.exe next to a Bitwig Studio.exe; 1 when both exist. */
 static int java_beside(const wchar_t *bitwig_exe, wchar_t *java, size_t size) {
     wchar_t dir[LONG_PATH];
     wcsncpy(dir, bitwig_exe, LONG_PATH - 1);
@@ -91,7 +130,70 @@ static int java_beside(const wchar_t *bitwig_exe, wchar_t *java, size_t size) {
     parent(dir);
     _snwprintf(java, size, L"%ls\\jre\\bin\\javaw.exe", dir);
     java[size - 1] = 0;
-    return is_file(java);
+    return is_file(bitwig_exe) && is_file(java);
+}
+
+/* Bitwig in "Bitwig Studio" or "Program Files\Bitwig Studio" on any fixed drive; 1 when found. */
+static int bitwig_on_drives(wchar_t *bitwig_exe, wchar_t *java, size_t size) {
+    static const wchar_t *places[] = { L"%lc:\\Bitwig Studio\\Bitwig Studio.exe", L"%lc:\\Program Files\\Bitwig Studio\\Bitwig Studio.exe" };
+    DWORD drives = GetLogicalDrives();
+    for (wchar_t d = L'A'; d <= L'Z'; d++) {
+        if (!(drives & (1u << (d - L'A')))) continue;
+        wchar_t root[] = { d, L':', L'\\', 0 };
+        if (GetDriveTypeW(root) != DRIVE_FIXED) continue;
+        for (size_t i = 0; i < sizeof places / sizeof places[0]; i++) {
+            _snwprintf(bitwig_exe, size, places[i], d);
+            bitwig_exe[size - 1] = 0;
+            if (java_beside(bitwig_exe, java, size)) return 1;
+        }
+    }
+    return 0;
+}
+
+/* The folder the user picks in Windows' folder dialog; 1 when one was picked. */
+static int pick_folder(wchar_t *out, size_t size) {
+    int picked = 0;
+    if (FAILED(CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) return 0;
+    IFileOpenDialog *dialog = NULL;
+    if (SUCCEEDED(CoCreateInstance(&CLSID_FileOpenDialog, NULL, CLSCTX_INPROC_SERVER, &IID_IFileOpenDialog, (void **) &dialog))) {
+        DWORD options = 0;
+        dialog->lpVtbl->GetOptions(dialog, &options);
+        dialog->lpVtbl->SetOptions(dialog, options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+        dialog->lpVtbl->SetTitle(dialog, pick(L"Ordner von Bitwig Studio wählen", L"Choisir le dossier de Bitwig Studio", L"Choose the Bitwig Studio folder"));
+        IShellItem *item = NULL;
+        if (SUCCEEDED(dialog->lpVtbl->Show(dialog, NULL)) && SUCCEEDED(dialog->lpVtbl->GetResult(dialog, &item))) {
+            PWSTR path = NULL;
+            if (SUCCEEDED(item->lpVtbl->GetDisplayName(item, SIGDN_FILESYSPATH, &path))) {
+                wcsncpy(out, path, size - 1);
+                out[size - 1] = 0;
+                picked = 1;
+                CoTaskMemFree(path);
+            }
+            item->lpVtbl->Release(item);
+        }
+        dialog->lpVtbl->Release(dialog);
+    }
+    CoUninitialize();
+    return picked;
+}
+
+/* Asks for Bitwig's folder until one with Bitwig Studio.exe and its Java is picked; 0 when the user gives up. */
+static int ask_for_bitwig(wchar_t *bitwig_exe, wchar_t *java, size_t size) {
+    if (!ask(L"Bitwig Studio wurde an seinem üblichen Ort nicht gefunden.\n\nKlicke auf OK und wähle den Ordner, in dem Bitwig Studio installiert ist (den mit Bitwig Studio.exe).",
+             L"Bitwig Studio est introuvable à son emplacement habituel.\n\nCliquez sur OK et choisissez le dossier où Bitwig Studio est installé (celui qui contient Bitwig Studio.exe).",
+             L"Bitwig Studio wasn't found in its usual place.\n\nClick OK and choose the folder Bitwig Studio is installed in (the one with Bitwig Studio.exe).",
+             MB_ICONINFORMATION)) return 0;
+    for (;;) {
+        wchar_t folder[LONG_PATH];
+        if (!pick_folder(folder, LONG_PATH)) return 0;
+        _snwprintf(bitwig_exe, size, L"%ls\\Bitwig Studio.exe", folder);
+        bitwig_exe[size - 1] = 0;
+        if (java_beside(bitwig_exe, java, size)) return 1;
+        if (!ask(L"In diesem Ordner sind Bitwig Studio.exe und sein Ordner jre nicht.\n\nKlicke auf OK und wähle den Ordner von Bitwig Studio.",
+                 L"Ce dossier ne contient pas Bitwig Studio.exe et son dossier jre.\n\nCliquez sur OK et choisissez le dossier de Bitwig Studio.",
+                 L"That folder doesn't have Bitwig Studio.exe and its jre folder.\n\nClick OK and choose the Bitwig Studio folder.",
+                 MB_ICONWARNING)) return 0;
+    }
 }
 
 static int find_java(wchar_t *java, size_t size) {
@@ -101,21 +203,24 @@ static int find_java(wchar_t *java, size_t size) {
         java[size - 1] = 0;
         return 1;
     }
-    if (env(L"LOCALAPPDATA", buf, LONG_PATH)) {
-        _snwprintf(file, LONG_PATH, L"%ls\\BML\\bml.properties", buf);
-        file[LONG_PATH - 1] = 0;
-        wchar_t chosen[LONG_PATH];
-        if (bitwig_from_properties(file, chosen, LONG_PATH) && java_beside(chosen, java, size)) return 1;
-    }
+    if (bitwig_from_settings(buf, LONG_PATH) && java_beside(buf, java, size)) return 1;
     if (env(L"ProgramFiles", buf, LONG_PATH)) {
         _snwprintf(file, LONG_PATH, L"%ls\\Bitwig Studio\\Bitwig Studio.exe", buf);
         file[LONG_PATH - 1] = 0;
         if (java_beside(file, java, size)) return 1;
     }
+    if (bitwig_on_drives(file, java, size)) {
+        save_bitwig(file);
+        return 1;
+    }
     if (env(L"JAVA_HOME", buf, LONG_PATH)) {
         _snwprintf(java, size, L"%ls\\bin\\javaw.exe", buf);
         java[size - 1] = 0;
         if (is_file(java)) return 1;
+    }
+    if (ask_for_bitwig(file, java, size)) {
+        save_bitwig(file);
+        return 1;
     }
     return 0;
 }
@@ -144,17 +249,15 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
     _snwprintf(jar, LONG_PATH, L"%ls\\app\\launcher.jar", dir);
     jar[LONG_PATH - 1] = 0;
     if (!is_file(jar)) {
-        fail(L"Brakuje pliku app\\launcher.jar obok programu.\n\nRozpakuj cały plik ZIP do jednego folderu i uruchom Patchbay Launcher.exe stamtąd (nie z podglądu ZIP).",
-             L"Die Datei app\\launcher.jar fehlt neben dem Programm.\n\nEntpacke die ganze ZIP-Datei in einen Ordner und starte Patchbay Launcher.exe von dort (nicht aus der ZIP-Vorschau).",
+        fail(L"Die Datei app\\launcher.jar fehlt neben dem Programm.\n\nEntpacke die ganze ZIP-Datei in einen Ordner und starte Patchbay Launcher.exe von dort (nicht aus der ZIP-Vorschau).",
              L"Le fichier app\\launcher.jar est absent à côté du programme.\n\nDécompressez tout le fichier ZIP dans un dossier et lancez Patchbay Launcher.exe depuis celui-ci (pas depuis l'aperçu du ZIP).",
              L"app\\launcher.jar is missing next to the program.\n\nUnpack the whole ZIP file into one folder and start Patchbay Launcher.exe from there (not from the ZIP preview).");
         return 2;
     }
     if (!find_java(java, LONG_PATH)) {
-        fail(L"Nie znaleziono Bitwig Studio.\n\nPatchbay Launcher działa na Javie wbudowanej w Bitwig Studio. Zainstaluj Bitwig Studio (domyślnie C:\\Program Files\\Bitwig Studio) i spróbuj ponownie.",
-             L"Bitwig Studio wurde nicht gefunden.\n\nPatchbay Launcher läuft mit der Java von Bitwig Studio. Installiere Bitwig Studio (standardmäßig C:\\Program Files\\Bitwig Studio) und versuche es erneut.",
-             L"Bitwig Studio est introuvable.\n\nPatchbay Launcher utilise le Java fourni avec Bitwig Studio. Installez Bitwig Studio (par défaut C:\\Program Files\\Bitwig Studio) et réessayez.",
-             L"Bitwig Studio wasn't found.\n\nPatchbay Launcher runs on the Java that comes with Bitwig Studio. Install Bitwig Studio (by default C:\\Program Files\\Bitwig Studio) and try again.");
+        fail(L"Bitwig Studio wurde nicht gefunden.\n\nPatchbay Launcher läuft mit der Java von Bitwig Studio. Installiere Bitwig Studio und starte Patchbay Launcher erneut; liegt es in einem eigenen Ordner, wähle diesen Ordner, wenn der Launcher danach fragt.",
+             L"Bitwig Studio est introuvable.\n\nPatchbay Launcher utilise le Java fourni avec Bitwig Studio. Installez Bitwig Studio et relancez Patchbay Launcher ; s'il est dans un autre dossier, choisissez ce dossier quand le launcher le demande.",
+             L"Bitwig Studio wasn't found.\n\nPatchbay Launcher runs on the Java that comes with Bitwig Studio. Install Bitwig Studio and start Patchbay Launcher again; if it's in a folder of its own, choose that folder when the launcher asks.");
         return 3;
     }
     static wchar_t cmd[3 * LONG_PATH + 128];

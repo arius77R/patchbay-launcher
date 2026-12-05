@@ -6,7 +6,9 @@ downloads mods and devices. Unofficial: not made by Bitwig GmbH or Patchbay's au
 
 Requirements
 - Windows 10 or 11 (64-bit)
-- Bitwig Studio installed (the launcher runs on the Java that comes with it)
+- Bitwig Studio installed (the launcher runs on the Java that comes with it).
+  Installed somewhere else, for example on drive D:? The launcher looks on every
+  drive, and if it still can't find Bitwig, it asks for Bitwig's folder once.
 
 First start
 1. Unpack the WHOLE ZIP file into an ordinary folder, e.g. C:\Patchbay Launcher.

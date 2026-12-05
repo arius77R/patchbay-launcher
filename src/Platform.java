@@ -130,13 +130,19 @@ final class Platform {
         }
     }
 
-    /** Bitwig Studio.exe: the one chosen in Patchbay's settings, else the default install place. */
+    /**
+     * Bitwig Studio.exe: the one chosen in Patchbay's settings, else the default install place, else the Bitwig whose
+     * Java runs the launcher (the one Patchbay Launcher.exe found, or PATCHBAY_LAUNCHER_JAVA's).
+     */
     static Path windowsBitwigExe() {
         Path chosen = chosenBitwig();
         if (chosen != null && Files.isRegularFile(chosen)) return chosen;
         String pf = System.getenv("ProgramFiles");
         Path def = Path.of(pf != null ? pf : "C:\\Program Files", "Bitwig Studio", "Bitwig Studio.exe");
-        return Files.isRegularFile(def) ? def : null;
+        if (Files.isRegularFile(def)) return def;
+        Path running = Path.of(System.getProperty("java.home")).getParent(); // …\Bitwig Studio\jre → …\Bitwig Studio
+        Path beside = running == null ? null : running.resolve("Bitwig Studio.exe");
+        return beside != null && Files.isRegularFile(beside) ? beside : null;
     }
 
     // ---------- processes ----------
