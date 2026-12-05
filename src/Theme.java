@@ -2170,9 +2170,10 @@ public final class Theme {
 
     /**
      * A status as in the lists, a mark and a word ("installed|active", "off|off", "new|add"), to stand in a row
-     * outside a table, on that row's ground.
+     * outside a table, on that row's ground. With a click (null: none) it is a key: the hand over it, the word in
+     * the link colour and underlined.
      */
-    static JComponent status(String kindAndText, Color ground, boolean picked) {
+    static JComponent status(String kindAndText, Color ground, boolean picked, Runnable click) {
         Status s = new Status();
         int bar = kindAndText.indexOf('|');
         s.kind = kindAndText.substring(0, bar);
@@ -2180,12 +2181,20 @@ public final class Theme {
         s.picked = picked;
         s.setBackground(ground);
         s.setPreferredSize(new Dimension(10 + 16 + s.getFontMetrics(medium(13f)).stringWidth(s.text) + 8, 22));
+        if (click != null) {
+            s.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            s.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override public void mouseEntered(java.awt.event.MouseEvent e) { s.hover = true; s.repaint(); }
+                @Override public void mouseExited(java.awt.event.MouseEvent e) { s.hover = false; s.repaint(); }
+                @Override public void mouseClicked(java.awt.event.MouseEvent e) { click.run(); }
+            });
+        }
         return s;
     }
 
     private static final class Status extends JComponent {
         String kind = "", text = "";
-        boolean picked;
+        boolean picked, hover;
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setColor(getBackground());
@@ -2193,7 +2202,7 @@ public final class Theme {
             if (text.isEmpty()) { g2.dispose(); return; }
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            Color color = ink(picked, statusColor(kind));
+            Color color = ink(picked, hover ? ACCENT_TEXT : statusColor(kind));
             int cy = getHeight() / 2, x = 10;
             if (!(picked && SELECT_INK != null && paintDot(g2, kind, x, cy, SELECT_INK))) paintMark(g2, kind, x, cy, color);
             g2.setFont(kind.equals("update") || kind.equals("active") ? medium(13f) : text(13f));
@@ -2205,7 +2214,9 @@ public final class Theme {
                 while (shown.length() > 1 && fm.stringWidth(shown + "…") > room) shown = shown.substring(0, shown.length() - 1);
                 shown += "…";
             }
-            g2.drawString(shown, x + 16, cy + (fm.getAscent() - fm.getDescent()) / 2);
+            int baseline = cy + (fm.getAscent() - fm.getDescent()) / 2;
+            g2.drawString(shown, x + 16, baseline);
+            if (hover) g2.drawLine(x + 16, baseline + 2, x + 16 + fm.stringWidth(shown), baseline + 2);
             g2.dispose();
         }
     }

@@ -222,6 +222,7 @@ final class I18n {
         add("Release page", "Release-Seite", "Page de la version");
         add("Mod page", "Mod-Seite", "Page du mod");
         add("add", "hinzufügen", "ajouter");
+        add("adding…", "wird hinzugefügt…", "ajout…");
         add("Links", "Links", "Liens");
         add("Preview: ", "Vorschau: ", "Aperçu : ");
         add(" and ", " und ", " et ");

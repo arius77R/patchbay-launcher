@@ -576,6 +576,7 @@ final class Sources {
         private boolean discoveredFailed;
         /** The repository picked in Source list and in Recommended (group and name), shown in the card beside each. */
         private String pickedFound, pickedRecommended;
+        private String adding; // the repository "+ add" was clicked for, added once it has been checked
         private final JPanel foundCard = new Theme.Card(new BorderLayout(), Theme.FRAME);
         private final JPanel recommendedCard = new Theme.Card(new BorderLayout(), Theme.FRAME);
         /** What GitHub said about a repository, and how many things it holds (-1: couldn't check); filled as they are picked. */
@@ -851,8 +852,39 @@ final class Sources {
         /** In the Source list, what the user has of a repository, as the lists say it: active (a dot), off (a ring) or to add (a plus). */
         private String state(Suggestion x) {
             Source mine = owned(x);
-            return mine == null ? "new|" + PatchbayLauncher.t("add")
+            return mine == null ? "new|" + (key(x).equals(adding) ? PatchbayLauncher.t("adding…") : PatchbayLauncher.t("add"))
                 : mine.enabled() ? "installed|" + PatchbayLauncher.t("active") : "off|" + PatchbayLauncher.t("off");
+        }
+
+        /**
+         * Whether a repository the user doesn't have can be added: once it has been checked, unless it holds nothing
+         * the launcher can get. One GitHub couldn't be asked about (at its limit, offline) can be added: its mods
+         * show once GitHub answers.
+         */
+        private boolean addable(Suggestion x) {
+            Holds held = counts.get(key(x));
+            return held != null && held.count() != 0;
+        }
+
+        /** "+ add" or "off" in a row of the Source list: the source added, or switched on, without going to the card. */
+        private void addFromRow(Suggestion x) {
+            Source mine = owned(x);
+            if (mine != null) {
+                if (!mine.enabled()) toggle(mine, true);
+                return;
+            }
+            if (adding != null) return; // one at a time
+            adding = key(x);
+            pick(x, true); // checks what the repository holds, when that isn't known yet
+            addWhenChecked(x);
+        }
+
+        /** Adds the repository "+ add" was clicked for once its check is in; one that holds nothing stays out, its card says why. */
+        private void addWhenChecked(Suggestion x) {
+            if (!key(x).equals(adding) || !counts.containsKey(key(x))) return;
+            adding = null;
+            if (addable(x)) addOnline(x, foundList);
+            else buildOnline();
         }
 
         /**
@@ -889,8 +921,9 @@ final class Sources {
             if (state != null) {
                 JPanel right = new JPanel(new GridBagLayout());
                 right.setOpaque(false);
-                JComponent status = Theme.status(state, row.getBackground(), selected);
-                status.addMouseListener(pick);
+                boolean key = !state.startsWith("installed|") && !key(x).equals(adding);
+                JComponent status = Theme.status(state, row.getBackground(), selected, key ? () -> addFromRow(x) : null);
+                if (!key) status.addMouseListener(pick);
                 right.add(status);
                 row.add(right, BorderLayout.EAST);
             }
@@ -924,6 +957,7 @@ final class Sources {
                     if (i != null) infos.put(key(x), i);
                     counts.put(key(x), count);
                     buildOnline();
+                    addWhenChecked(x);
                 });
             }, "repo-info").start();
         }
@@ -973,8 +1007,7 @@ final class Sources {
             card.add(Theme.scrolling(col), BorderLayout.CENTER);
 
             JButton addIt = Theme.button(on ? PatchbayLauncher.t("Already active") : mine != null ? PatchbayLauncher.t("Turn on") : PatchbayLauncher.t("Add to active"), "primary");
-            // one on the author's list can be added even when GitHub couldn't be asked; one found by topic only when it holds something
-            addIt.setEnabled(mine != null ? !on : count != null && (count > 0 || count < 0 && picked.contains(k)));
+            addIt.setEnabled(mine != null ? !on : addable(x));
             addIt.addActionListener(e -> { if (mine != null) toggle(mine, true); else addOnline(x, card); });
             JButton page = Theme.button(PatchbayLauncher.t("Repository page"), "secondary");
             page.addActionListener(e -> Platform.open("https://github.com/" + x.repo()));
