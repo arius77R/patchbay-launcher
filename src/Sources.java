@@ -964,7 +964,7 @@ final class Sources {
 
         /**
          * The card beside Source list and Recommended: who made the picked repository, what it is and holds, and
-         * Add to active (Turn on for a source the user has switched off).
+         * Add to active (Turn on or Turn off for a source the user has).
          */
         private void fillCard(JPanel card, Suggestion x, Set<String> picked) {
             card.removeAll();
@@ -1006,9 +1006,9 @@ final class Sources {
             add(col, table, 0);
             card.add(Theme.scrolling(col), BorderLayout.CENTER);
 
-            JButton addIt = Theme.button(on ? PatchbayLauncher.t("Already active") : mine != null ? PatchbayLauncher.t("Turn on") : PatchbayLauncher.t("Add to active"), "primary");
-            addIt.setEnabled(mine != null ? !on : addable(x));
-            addIt.addActionListener(e -> { if (mine != null) toggle(mine, true); else addOnline(x, card); });
+            JButton addIt = Theme.button(on ? PatchbayLauncher.t("Turn off") : mine != null ? PatchbayLauncher.t("Turn on") : PatchbayLauncher.t("Add to active"), on ? "secondary" : "primary");
+            addIt.setEnabled(mine != null || addable(x));
+            addIt.addActionListener(e -> { if (mine != null) toggle(mine, !on); else addOnline(x, card); });
             JButton page = Theme.button(PatchbayLauncher.t("Repository page"), "secondary");
             page.addActionListener(e -> Platform.open("https://github.com/" + x.repo()));
             JPanel south = new JPanel(new GridLayout(0, 1, 0, 8));

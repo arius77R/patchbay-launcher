@@ -188,7 +188,6 @@ final class I18n {
         add(" and repositories with the topic patchbay-mod, patchbay-devices or patchbay-themes", " und Repositorys mit dem Thema patchbay-mod, patchbay-devices oder patchbay-themes", " et les dépôts avec le sujet patchbay-mod, patchbay-devices ou patchbay-themes");
         add("from the list ", "aus der Liste ", "de la liste ");
         add(", not active yet", ", noch nicht aktiv", ", pas encore actives");
-        add("Already active", "Bereits aktiv", "Déjà active");
         add("Keep", "Behalten", "Garder");
         add("Guide", "Anleitung", "Guide");
         add("How to use the launcher", "So benutzt du den Launcher", "Comment utiliser le lanceur");
@@ -393,6 +392,7 @@ final class I18n {
         add("Turn off ", "Ausschalten: ", "Désactiver ");
         add("Turn on ", "Einschalten: ", "Activer ");
         add("Turn on", "Einschalten", "Activer");
+        add("Turn off", "Ausschalten", "Désactiver");
         add("built-in", "eingebaut", "intégrée");
         add("Edit", "Bearbeiten", "Modifier");
         add("Edit ", "Bearbeiten: ", "Modifier ");
