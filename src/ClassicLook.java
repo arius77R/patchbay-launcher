@@ -205,7 +205,7 @@ final class ClassicLook {
         else g2.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
         g2.fillRoundRect(x, y, w, h, 6, 6);
         g2.setColor(hot ? c("hover") : c("buttonOutline"));
-        g2.drawRoundRect(x, y, w - 1, h - 1, 6, 6);
+        Theme.roundRect(g2, x, y, w - 1, h - 1, 6);
         if (pal.style == Style.LUNA && hovered) {
             g2.setColor(c("hover"));
             g2.setStroke(new BasicStroke(1.5f));

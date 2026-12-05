@@ -469,12 +469,12 @@ public final class Theme {
                 default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
             }
             if (bg != null) { g2.setColor(bg); g2.fillRoundRect(0, 0, w, h, 6, 6); }
-            if (line != null) { g2.setColor(line); g2.drawRoundRect(0, 0, w - 1, h - 1, 6, 6); }
+            if (line != null) { g2.setColor(line); roundRect(g2, 0, 0, w - 1, h - 1, 6); }
             if (k.equals("nav") && on) { g2.setColor(ACCENT); g2.fillRect(0, h - 2, w, 2); }
             if (ring(b)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(2f));
-                g2.drawRoundRect(1, 1, w - 3, h - 3, 5, 5);
+                roundRect(g2, 1, 1, w - 3, h - 3, 5);
             }
             if (b.getClientProperty("badge") instanceof Integer n && n > 0) {
                 String s = String.valueOf(n);
@@ -605,7 +605,7 @@ public final class Theme {
             g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), 8, 8);
             g2.setColor(ring(comboBox) ? ACCENT : LINE);
             g2.setStroke(new BasicStroke(ring(comboBox) ? 1.5f : 1f));
-            g2.drawRoundRect(0, 0, c.getWidth() - 1, c.getHeight() - 1, 8, 8);
+            roundRect(g2, 0, 0, c.getWidth() - 1, c.getHeight() - 1, 8);
             g2.dispose();
             super.paint(g, c);
         }
@@ -708,7 +708,7 @@ public final class Theme {
             } else {
                 g2.setColor(enabled ? DIM : HAIR);
                 g2.setStroke(new BasicStroke(1.5f));
-                g2.drawRoundRect(x + 1, y + 1, 16, 16, 5, 5);
+                roundRect(g2, x + 1, y + 1, 16, 16, 5);
             }
             g2.dispose();
         }
@@ -724,7 +724,7 @@ public final class Theme {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(c.isFocusOwner() ? ACCENT : color);
-            g2.drawRoundRect(x, y, w - 1, h - 1, radius * 2, radius * 2);
+            roundRect(g2, x, y, w - 1, h - 1, radius * 2);
             g2.dispose();
         }
         @Override public Insets getBorderInsets(Component c) { return new Insets(pad.top, pad.left, pad.bottom, pad.right); }
@@ -764,7 +764,7 @@ public final class Theme {
             g2.setColor(fill);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
             g2.setColor(EDGE);
-            g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+            roundRect(g2, 0, 0, getWidth() - 1, getHeight() - 1, 8);
             g2.dispose();
         }
     }
@@ -805,7 +805,7 @@ public final class Theme {
             if (ring(this)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(1.5f));
-                g2.drawRoundRect(x - 2, y - 2, 39, 23, 24, 24);
+                roundRect(g2, x - 2, y - 2, 39, 23, 24);
             }
             g2.dispose();
         }
@@ -862,17 +862,29 @@ public final class Theme {
             g2.setColor(getModel().isRollover() ? CONTROL_HOVER : CONTROL);
             g2.fillRoundRect(x, y, w, h, h, h);
             g2.setColor(LINE);
-            g2.drawRoundRect(x, y, w - 1, h - 1, h, h);
+            roundRect(g2, x, y, w - 1, h - 1, h);
             int d = 18, ky = y + (h - d) / 2;
             g2.setColor(ACCENT);
             g2.fillOval(isSelected() ? x + 3 : x + w - 3 - d, ky, d, d);
             if (ring(this)) {
                 g2.setColor(ACCENT);
                 g2.setStroke(new BasicStroke(1.5f));
-                g2.drawRoundRect(x - 2, y - 2, w + 3, h + 3, h + 4, h + 4);
+                roundRect(g2, x - 2, y - 2, w + 3, h + 3, h + 4);
             }
             g2.dispose();
         }
+    }
+
+    /**
+     * drawRoundRect, with the line where it is asked for at every display scale. Java moves a line onto whole
+     * pixels; at 125 or 150 % on Windows that put the top and left lines of keys, fields and swatches half outside
+     * them, so they looked cut off there (issue #11).
+     */
+    static void roundRect(Graphics2D g, int x, int y, int w, int h, int arc) {
+        Object control = g.getRenderingHint(RenderingHints.KEY_STROKE_CONTROL);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.draw(new java.awt.geom.RoundRectangle2D.Float(x + 0.5f, y + 0.5f, w, h, arc, arc));
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, control);
     }
 
     /** The red ground of a count: a pill, or a plain square in Classic. */
@@ -957,7 +969,7 @@ public final class Theme {
                 g2.fillRoundRect(0, 0, w, h, 8, 8);
                 g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? LINE : EDGE);
                 g2.setStroke(new BasicStroke(ring(this) ? 2f : 1f));
-                g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+                roundRect(g2, 0, 0, w - 1, h - 1, 8);
             }
             // right: count and chevron
             String n = String.valueOf(count);
@@ -1230,7 +1242,7 @@ public final class Theme {
                 g2.setColor(WELL);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 8, 8);
                 g2.setColor(EDGE);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 8, 8);
+                roundRect(g2, 0, 0, getWidth() - 1, getHeight() - 1, 8);
                 g2.dispose();
             }
         };
@@ -1619,8 +1631,8 @@ public final class Theme {
             g2.setColor(ACCENT);
             g2.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g2.rotate(-Math.PI / 4, 7, 7);
-            g2.drawRoundRect(0, 4, 8, 6, 6, 6);
-            g2.drawRoundRect(6, 4, 8, 6, 6, 6);
+            roundRect(g2, 0, 4, 8, 6, 6);
+            roundRect(g2, 6, 4, 8, 6, 6);
             g2.dispose();
         }
     }
@@ -2000,7 +2012,6 @@ public final class Theme {
         };
     }
 
-    /** Words on a row: white on Classic's selected (dark blue) row, else as given. */
     /** On a selected row of a look with its own selection ink (Classic), every label inside takes that ink. */
     static void inkLabels(Container c) {
         if (SELECT_INK == null) return;
@@ -2012,6 +2023,7 @@ public final class Theme {
         }
     }
 
+    /** Words on a row: white on Classic's selected (dark blue) row, else as given. */
     static Color ink(boolean selected, Color colour) { return selected && SELECT_INK != null ? SELECT_INK : colour; }
 
     /** The favourite mark: a star, filled in the accent when on, an outline otherwise. Clicks are the table's to handle. */
@@ -2237,12 +2249,18 @@ public final class Theme {
 
     /** A list's view that draws the loading sign over the rows while its list says "loading". */
     private static final class LoadingViewport extends JViewport {
-        private final javax.swing.Timer turn = new javax.swing.Timer(60, e -> repaint());
+        /** Turns the sign while it is on screen; stops by itself once the list is read or out of sight. */
+        private final javax.swing.Timer turn = new javax.swing.Timer(60, e -> {
+            if (sign() == null || !isShowing()) ((javax.swing.Timer) e.getSource()).stop();
+            repaint();
+        });
+
+        private Object sign() { return getView() instanceof JComponent v ? v.getClientProperty("loading") : null; }
 
         @Override public void paint(Graphics g) {
             super.paint(g);
-            Object text = getView() instanceof JComponent v ? v.getClientProperty("loading") : null;
-            if (text == null) { turn.stop(); return; }
+            Object text = sign();
+            if (text == null) return;
             if (!turn.isRunning()) turn.start();
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -2258,7 +2276,7 @@ public final class Theme {
             } else {
                 g2.fillRoundRect(x, y, w, h, 10, 10);
                 g2.setColor(EDGE);
-                g2.drawRoundRect(x, y, w - 1, h - 1, 10, 10);
+                roundRect(g2, x, y, w - 1, h - 1, 10);
             }
             int r = 12, cx = getWidth() / 2, cy = y + 30;
             g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

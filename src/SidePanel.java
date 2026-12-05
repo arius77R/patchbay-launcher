@@ -24,7 +24,7 @@ final class SidePanel extends JPanel {
                 g2.setColor(colour);
                 g2.setStroke(new BasicStroke(1.6f));
                 if (Theme.look().classic()) g2.drawRect(x + 1, y + 1, 7, 7);
-                else g2.drawRoundRect(x + 1, y + 1, 8, 8, 4, 4);
+                else Theme.roundRect(g2, x + 1, y + 1, 8, 8, 4);
                 g2.dispose();
             }
         };

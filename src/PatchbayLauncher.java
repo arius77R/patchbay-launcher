@@ -233,6 +233,9 @@ public final class PatchbayLauncher {
     private static final Set<String> answered = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile long reuseUntil;
 
+    /** A Refresh click: GitHub is asked again, also right after the window was built again. */
+    static void askAgain() { reuseUntil = 0; }
+
     private static String cacheKey(String url) {
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8));
@@ -248,8 +251,7 @@ public final class PatchbayLauncher {
         if (Files.isRegularFile(body) && Files.isRegularFile(tag)) c.setRequestProperty("If-None-Match", Files.readString(tag).trim());
         try {
             int status;
-            Connection.waiting(true);
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; } finally { Connection.waiting(false); }
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
             Connection.answered(c, status);
             if (status == 304) return Files.readString(body);
             if (status == 403 || status == 429) throw new RateLimited();
@@ -287,8 +289,7 @@ public final class PatchbayLauncher {
         HttpURLConnection c = open(url);
         try {
             int status;
-            Connection.waiting(true);
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; } finally { Connection.waiting(false); }
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
             Connection.answered(c, status);
             if (status != 200) throw new IOException(t("Download failed: HTTP ") + status);
             long total = c.getContentLengthLong(), done = 0;
@@ -318,25 +319,7 @@ public final class PatchbayLauncher {
     static void installZip(Path zip, String version, Consumer<String> status) throws IOException, InterruptedException {
         Path target = folderOf(version);
         String previous = currentVersion();
-        Files.createDirectories(installs());
-        if (!Files.isRegularFile(target.resolve(Platform.startScript()))) {
-            status.accept(t("Unpacking…"));
-            Path tmp = Files.createTempDirectory(installs(), ".unpack-");
-            try {
-                Platform.unzip(zip, tmp);
-                Path unpacked = null;
-                try (Stream<Path> s = Files.list(tmp)) {
-                    for (Path p : s.toList()) if (Files.isRegularFile(p.resolve(Platform.startScript()))) unpacked = p;
-                }
-                if (unpacked == null) throw new IOException(t("No Patchbay for this system in the archive (")
-                    + Platform.startScript() + t(" missing)."));
-                if (Files.exists(target)) deleteTree(target);
-                Files.writeString(unpacked.resolve(ZIP_MARK), Mods.sha256(zip) + "\n");
-                Files.move(unpacked, target);
-            } finally {
-                deleteTree(tmp);
-            }
-        }
+        unpack(zip, version, status);
         if (previous != null && !previous.equals(version)) {
             status.accept(t("Carrying over mods, themes and maps…"));
             carryOver(folderOf(previous), target);
@@ -344,26 +327,58 @@ public final class PatchbayLauncher {
         setCurrent(version);
     }
 
+    /** Unpacks a Patchbay ZIP into its install folder, with the mark of the ZIP it came from; nothing when the folder is there. */
+    private static void unpack(Path zip, String version, Consumer<String> status) throws IOException, InterruptedException {
+        Path target = folderOf(version);
+        Files.createDirectories(installs());
+        if (Files.isRegularFile(target.resolve(Platform.startScript()))) return;
+        status.accept(t("Unpacking…"));
+        Path tmp = Files.createTempDirectory(installs(), ".unpack-");
+        try {
+            Platform.unzip(zip, tmp);
+            Path unpacked = null;
+            try (Stream<Path> s = Files.list(tmp)) {
+                for (Path p : s.toList()) if (Files.isRegularFile(p.resolve(Platform.startScript()))) unpacked = p;
+            }
+            if (unpacked == null) throw new IOException(t("No Patchbay for this system in the archive (")
+                + Platform.startScript() + t(" missing)."));
+            if (Files.exists(target)) deleteTree(target);
+            Files.writeString(unpacked.resolve(ZIP_MARK), Mods.sha256(zip) + "\n");
+            Files.move(unpacked, target);
+        } finally {
+            deleteTree(tmp);
+        }
+    }
+
     /**
      * Installs a rebuilt release of a version that is already unpacked: the old folder goes to installs/.replaced,
      * the new one is unpacked in its place and gets the user's mods, themes and imported maps from the old one
-     * (nothing the new one ships is replaced, so its newer frameworks stay). On failure the old folder comes back.
+     * first (the ones in use), then, as any install, from the version in use when that is another one. Nothing the
+     * new one ships is replaced, so its newer frameworks stay. On failure the old folder comes back.
      */
     static void reinstallZip(Path zip, String version, Consumer<String> status) throws IOException, InterruptedException {
         Path target = folderOf(version);
+        String previous = currentVersion(); // read while the folder is still in its place
         Path kept = installs().resolve(".replaced").resolve(target.getFileName().toString());
         if (Files.exists(kept)) deleteTree(kept); // an older replaced copy of the same version
         Files.createDirectories(kept.getParent());
-        Files.move(target, kept);
         try {
-            installZip(zip, version, status);
+            Files.move(target, kept);
+        } catch (IOException held) { // Windows: a file in it is open somewhere
+            throw new IOException(t("The installed version is in use and can't be replaced. Quit Bitwig Studio and the Patchbay window, then try again.")
+                + " (" + held.getMessage() + ")");
+        }
+        try {
+            unpack(zip, version, status);
+            status.accept(t("Carrying over mods, themes and maps…"));
+            carryOver(kept, target);
+            if (previous != null && !previous.equals(version)) carryOver(folderOf(previous), target);
         } catch (IOException | InterruptedException | RuntimeException e) {
             if (Files.exists(target)) deleteTree(target);
             Files.move(kept, target);
             throw e;
         }
-        status.accept(t("Carrying over mods, themes and maps…"));
-        carryOver(kept, target);
+        setCurrent(version);
     }
 
     /** The mods an install came with (its BUILD-INFO.json) whose folders are no longer in its mods folder. */
@@ -622,7 +637,7 @@ public final class PatchbayLauncher {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(Theme.ACCENT);
             g2.setStroke(new BasicStroke(2f));
-            g2.drawRoundRect(2, 2, 24, 24, 12, 12);
+            Theme.roundRect(g2, 2, 2, 24, 24, 12);
             g2.fillOval(8, 8, 5, 5);
             g2.fillOval(16, 16, 5, 5);
             g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -803,16 +818,6 @@ public final class PatchbayLauncher {
         JButton connection = Theme.connectionKey(); // GitHub: online, offline or at its limit, for the whole launcher
         connection.putClientProperty("small", true);
         connection.setFont(Theme.text(12f));
-        // while the launcher waits for GitHub: a running line beside the key, kept a moment so quick requests don't flicker it
-        Theme.Progress connecting = new Theme.Progress();
-        javax.swing.Timer settle = new javax.swing.Timer(600, e -> { if (!Connection.connecting()) connecting.stop(); });
-        settle.setRepeats(false);
-        Connection.onChange(() -> SwingUtilities.invokeLater(() -> {
-            if (Connection.connecting()) { if (!connecting.isVisible()) connecting.run(); settle.stop(); }
-            else settle.restart();
-        }));
-        right.add(connecting);
-        right.add(Box.createHorizontalStrut(10));
         right.add(connection);
         right.add(Box.createHorizontalStrut(12));
         right.add(aboutLauncher());
@@ -1339,7 +1344,7 @@ public final class PatchbayLauncher {
                 g2.setColor(on ? Theme.ACCENT_SEL : getModel().isRollover() && isEnabled() ? Theme.HEAD : Theme.WELL);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
                 g2.setColor(on ? Theme.ACCENT : Theme.ring(this) ? Theme.ACCENT : Theme.LINE);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 6, 6);
+                Theme.roundRect(g2, 0, 0, getWidth() - 1, getHeight() - 1, 6);
                 g2.dispose();
                 super.paintComponent(g);
             }
@@ -1377,7 +1382,7 @@ public final class PatchbayLauncher {
                     g2.fillRoundRect(x, y - 3, 14, 14, 5, 5);
                     g2.setColor(Theme.LINE);
                     g2.setStroke(new BasicStroke(1f));
-                    g2.drawRoundRect(x, y - 3, 13, 13, 5, 5);
+                    Theme.roundRect(g2, x, y - 3, 13, 13, 5);
                 }
                 g2.dispose();
             }
@@ -1680,7 +1685,8 @@ public final class PatchbayLauncher {
         String newest = list.get(0).version(), cur = currentVersion();
         versionBox.setSelectedItem(newest);
         if (showUpdate() && cur != null)
-            notifyUser(t("A new Patchbay version is available: ") + newest);
+            notifyUser(newest.equals(cur) ? t("Patchbay was rebuilt, update it on the Patchbay page: ") + newest
+                : t("A new Patchbay version is available: ") + newest);
         setBusy(false, "");
     }
 
@@ -1756,23 +1762,32 @@ public final class PatchbayLauncher {
         boolean fresh = release != null && rebuilt(release); // the same version rebuilt: downloaded again, put in place of the old one
         boolean alreadyUnpacked = Files.isRegularFile(folderOf(sel).resolve(Platform.startScript())) && !fresh;
         if (release == null && !alreadyUnpacked) return;
+        boolean inUse = sel.equals(currentVersion());
         setBusy(true, "");
         new Thread(() -> {
+            Path zip = data().resolve("downloads").resolve("BML-" + sel + "-" + Platform.suffix() + ".zip");
             try {
-                Path zip = data().resolve("downloads").resolve("BML-" + sel + "-" + Platform.suffix() + ".zip");
+                boolean replace = fresh;
                 if (!alreadyUnpacked) {
-                    download(release.url(), zip, (done, total) -> SwingUtilities.invokeLater(() -> {
-                        if (total > 0) bar.setValue((int) (done * 1000 / total));
-                        else bar.setIndeterminate(true);
-                        statusLabel.setText(t("Downloading ") + sel + ": " + done / 1_000_000 + " MB"
-                            + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
-                    }));
+                    try {
+                        download(release.url(), zip, (done, total) -> SwingUtilities.invokeLater(() -> {
+                            if (total > 0) bar.setValue((int) (done * 1000 / total));
+                            else bar.setIndeterminate(true);
+                            statusLabel.setText(t("Downloading ") + sel + ": " + done / 1_000_000 + " MB"
+                                + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
+                        }));
+                        // GitHub's own SHA-256 of the file: a damaged download is refused, and the install's mark stays true to it
+                        if (release.digest() != null && !Mods.sha256(zip).equalsIgnoreCase(release.digest()))
+                            throw new IOException("BML-" + sel + ": " + t("the SHA-256 doesn't match, the file was refused."));
+                    } catch (IOException noFile) {
+                        if (!fresh || inUse) throw noFile;
+                        replace = false; // the rebuilt file can't be had now: switch to the copy on disk as it is
+                    }
                 }
                 SwingUtilities.invokeLater(() -> bar.setIndeterminate(true));
                 Consumer<String> say = s -> SwingUtilities.invokeLater(() -> statusLabel.setText(s));
-                if (fresh) reinstallZip(zip, sel, say);
+                if (replace) reinstallZip(zip, sel, say);
                 else installZip(zip, sel, say);
-                Files.deleteIfExists(zip);
                 SwingUtilities.invokeLater(() -> {
                     setBusy(false, t("Done. Active version: ") + sel);
                     refreshLocal();
@@ -1787,6 +1802,8 @@ public final class PatchbayLauncher {
                     refreshLocal();
                     JOptionPane.showMessageDialog(frame, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
                 });
+            } finally {
+                try { Files.deleteIfExists(zip); } catch (IOException ignored) { } // 400 MB not left behind, also after a failure
             }
         }, "install").start();
     }
@@ -2349,6 +2366,20 @@ public final class PatchbayLauncher {
             check(!Files.exists(dir.resolve("mods/browser-framework/OLD-BUILD")), "rebuilt release brings its own frameworks");
             check(Files.isRegularFile(installs().resolve(".replaced").resolve(dir.getFileName().toString()).resolve(Platform.startScript())), "the replaced folder is kept");
             check(version.equals(currentVersion()) && installedVersions().contains(version) && installedVersions().size() == installedVersions().stream().distinct().count(), "still the same current version, listed once");
+            // rebuilt while another version is in use: the replaced folder's own copy of a mod wins over that version's
+            String older = installedVersions().stream().filter(v -> !v.equals(version)).findFirst().orElseThrow();
+            Files.writeString(dir.resolve("mods/my-mod/IN-USE"), "the copy in the rebuilt version");
+            check(Files.isRegularFile(folderOf(older).resolve("mods/my-mod/mod.json")), "the other version has its own copy of the mod");
+            setCurrent(older);
+            reinstallZip(zip, version, s -> { });
+            check(Files.isRegularFile(dir.resolve("mods/my-mod/IN-USE")), "rebuilt release takes its own folder's mods before another version's");
+            check(version.equals(currentVersion()), "the rebuilt version is the one in use afterwards");
+            // a failure on the way puts the old folder back
+            Files.writeString(dir.resolve("mods/my-mod/KEEP"), "x");
+            Path noZip = data().resolve("downloads").resolve("missing.zip");
+            boolean failed = false;
+            try { reinstallZip(noZip, version, s -> { }); } catch (IOException | RuntimeException e) { failed = true; }
+            check(failed && Files.isRegularFile(dir.resolve("mods/my-mod/KEEP")) && Files.isRegularFile(dir.resolve(Platform.startScript())), "a failed rebuild install leaves the old folder in place");
         }
 
         static void devicesTest(Path fixtures) throws Exception {
@@ -2589,6 +2620,9 @@ public final class PatchbayLauncher {
                 + "{\"name\":\"Patchbay-Launcher-9.9.9-windows.zip\",\"browser_download_url\":\"https://x/Patchbay-Launcher-9.9.9-windows.zip\"},"
                 + "{\"name\":\"Patchbay-Launcher-9.9.9-linux.tar.gz\",\"browser_download_url\":\"https://x/Patchbay-Launcher-9.9.9-linux.tar.gz\"},"
                 + "{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://x/SHA256SUMS.txt\"}]}";
+            String table = SelfUpdate.whatsNewHtml("| File | What it is |\n|---|---|\n| `a.zip` | Windows |\n\nAfter.");
+            check(table.contains("<th align='left' valign='top'>File</th>") && table.contains("<td valign='top'><code>a.zip</code></td>")
+                && !table.contains("---") && table.endsWith("</table><p>After.</p>"), "release notes: a table is shown as a table: " + table);
             SelfUpdate.Release r = SelfUpdate.parse(json);
             check(r != null && r.version().equals("9.9.9") && r.url().endsWith(SelfUpdate.assetSuffix()), "launcher release: this system's package " + (r == null ? null : r.url()));
             check(!Platform.MAC || "ab12".equals(r.sha256()), "launcher release: SHA-256 from GitHub's digest");

@@ -571,7 +571,7 @@ final class Devices {
                 switchDevices(mine.stream().map(Row::item).toList(), mine.stream().allMatch(r -> r.rank() == 3));
             });
             removeButton.addActionListener(e -> removeDevices(checkedRows().stream().filter(r -> r.rank() != 2).map(Row::item).toList()));
-            refreshButton.addActionListener(e -> reload());
+            refreshButton.addActionListener(e -> { PatchbayLauncher.askAgain(); reload(); });
             folderButton.addActionListener(e -> {
                 try { Files.createDirectories(root()); } catch (Exception ignored) { }
                 Platform.open(root().toString());
@@ -793,7 +793,7 @@ final class Devices {
             buildBox.setEnabled(!busy && buildBox.getItemCount() > 0);
         }
 
-        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        /** Reading the list from GitHub: busy, with the loading sign over the list; the line under the list stays for installing. */
         private void loading(String text) {
             busy = true;
             status.setText(text);

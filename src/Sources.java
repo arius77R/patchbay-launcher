@@ -607,7 +607,7 @@ final class Sources {
             add.addActionListener(e -> startNew(MODS));
             restoreButton.addActionListener(e -> restoreBuiltins());
             JButton refresh = Theme.button(PatchbayLauncher.t("Refresh"), "secondary");
-            refresh.addActionListener(e -> refreshOnline());
+            refresh.addActionListener(e -> { PatchbayLauncher.askAgain(); refreshOnline(); });
             refreshOnline = refresh;
             listActions = Theme.row(8, restoreButton, add);
             JPanel actions = Theme.row(8, listActions, refresh);

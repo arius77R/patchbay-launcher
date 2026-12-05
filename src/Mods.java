@@ -882,7 +882,7 @@ final class Mods {
             removeButton.addActionListener(e -> uninstallMods(checkedRows().stream().filter(r -> r.installed() != null).toList()));
             checkAllButton.addActionListener(e -> checkAll());
             updateAllButton.addActionListener(e -> installRows(all.stream().filter(r -> r.rank() == 0 && !unavailable(r)).toList()));
-            refreshButton.addActionListener(e -> reload());
+            refreshButton.addActionListener(e -> { PatchbayLauncher.askAgain(); reload(); });
             showSelected();
             refreshButtons();
         }
@@ -1473,7 +1473,7 @@ final class Mods {
             refreshButton.setEnabled(!busy);
         }
 
-        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        /** Reading the list from GitHub: busy, with the loading sign over the list; the line under the list stays for installing. */
         private void loading(String text) {
             busy = true;
             status.setText(text);

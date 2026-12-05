@@ -597,7 +597,7 @@ final class Themes {
             checkAllButton.addActionListener(e -> checkAll());
             installButton.addActionListener(e -> installChecked());
             removeButton.addActionListener(e -> removeThemes(checkedRows()));
-            refreshButton.addActionListener(e -> reload());
+            refreshButton.addActionListener(e -> { PatchbayLauncher.askAgain(); reload(); });
             addFileButton.setToolTipText(PatchbayLauncher.t("Add a theme from a .bte file on this computer (themes for Bitwig 6 only)"));
             addFileButton.addActionListener(e -> addFile());
             folderButton.addActionListener(e -> {
@@ -701,7 +701,7 @@ final class Themes {
             refreshButton.setEnabled(!busy);
         }
 
-        /** Reading the list from GitHub: busy, but the line under the list stays for installing; the bottom bar shows the wait for GitHub. */
+        /** Reading the list from GitHub: busy, with the loading sign over the list; the line under the list stays for installing. */
         private void loading(String text) {
             busy = true;
             status.setText(text);

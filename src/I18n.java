@@ -120,6 +120,8 @@ final class I18n {
             "Quittez Bitwig Studio et la fenêtre Patchbay, puis réessayez.");
         add("Downloading ", "Download ", "Téléchargement de ");
         add("Unpacking…", "Entpacken…", "Décompression…");
+        add("was rebuilt", "wurde neu gebaut", "a été reconstruit");
+        add("Patchbay was rebuilt, update it on the Patchbay page: ", "Patchbay wurde neu gebaut, aktualisiere es auf der Seite Patchbay: ", "Patchbay a été reconstruit, mettez-le à jour sur la page Patchbay : ");
         add("was rebuilt on ", "wurde neu gebaut am ", "a été reconstruit le ");
         add("Carrying over mods, themes and maps…", "Mods, Themes und Maps werden übernommen…", "Reprise des mods, des thèmes et des cartes…");
         add("Done. Active version: ", "Fertig. Aktive Version: ", "Terminé. Version active : ");
@@ -218,6 +220,14 @@ final class I18n {
             "). Lade die neue Version von der Release-Seite und ersetze damit den Ordner des Launchers; Einstellungen, Patchbay und Mods bleiben.",
             "). Téléchargez la nouvelle version sur la page de la version et remplacez le dossier du lanceur ; réglages, Patchbay et mods restent.");
         add("Release page", "Release-Seite", "Page de la version");
+        add("Mod page", "Mod-Seite", "Page du mod");
+        add("Links", "Links", "Liens");
+        add("Preview: ", "Vorschau: ", "Aperçu : ");
+        add(" and ", " und ", " et ");
+        add(" more", " weitere", " autres");
+        add("The installed version is in use and can't be replaced. Quit Bitwig Studio and the Patchbay window, then try again.",
+            "Die installierte Version wird benutzt und kann nicht ersetzt werden. Beende Bitwig Studio und das Patchbay-Fenster und versuche es erneut.",
+            "La version installée est utilisée et ne peut pas être remplacée. Quittez Bitwig Studio et la fenêtre Patchbay, puis réessayez.");
         add("Details: ", "Details: ", "Détails : ");
         add("a list: ", "eine Liste: ", "une liste : ");
         add(" theme repositories", " Theme-Repositorys", " dépôts de thèmes");

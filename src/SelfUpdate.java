@@ -48,7 +48,7 @@ final class SelfUpdate {
 
     /**
      * The "What's new" part of a release description as simple HTML: the lines under a "## What's new…" heading up to the next
-     * heading (the whole description when there is no such heading). Lists, **bold**, `code`, [links](…) and > notes are kept.
+     * heading (the whole description when there is no such heading). Lists, tables, **bold**, `code`, [links](…) and > notes are kept.
      */
     static String whatsNewHtml(String notes) {
         if (notes == null || notes.isBlank()) return null;
@@ -57,13 +57,24 @@ final class SelfUpdate {
         for (int i = 0; i < lines.length; i++) if (lines[i].toLowerCase(Locale.ROOT).startsWith("## what's new")) { from = i + 1; break; }
         for (int i = from; i < lines.length; i++) if (from > 0 && lines[i].startsWith("## ")) { to = i; break; }
         StringBuilder html = new StringBuilder();
-        boolean list = false;
+        boolean list = false, table = false;
         for (int i = from; i < to; i++) {
             String line = lines[i].strip();
             boolean item = line.startsWith("- ") || line.startsWith("* ");
+            boolean row = line.length() > 1 && line.startsWith("|");
             if (list && !item) { html.append("</ul>"); list = false; }
+            if (table && !row) { html.append("</table>"); table = false; }
             if (line.isEmpty()) continue;
-            if (item) {
+            if (row) { // a table: its first row is the heading, the |---|---| row under it only says so
+                if (line.matches("[|:\\-\\s]+")) continue;
+                String cell = table ? "td" : "th align='left'";
+                if (!table) { html.append("<table cellspacing='0' cellpadding='3'>"); table = true; }
+                html.append("<tr>");
+                String inner = line.substring(1, line.endsWith("|") ? line.length() - 1 : line.length());
+                for (String c : inner.split("\\|", -1))
+                    html.append("<").append(cell).append(" valign='top'>").append(inline(c.strip())).append("</").append(cell, 0, 2).append(">");
+                html.append("</tr>");
+            } else if (item) {
                 if (!list) { html.append("<ul style='margin-left:16px'>"); list = true; }
                 html.append("<li>").append(inline(line.substring(2))).append("</li>");
             } else if (line.startsWith(">")) {
@@ -75,6 +86,7 @@ final class SelfUpdate {
             }
         }
         if (list) html.append("</ul>");
+        if (table) html.append("</table>");
         return html.toString();
     }
 
