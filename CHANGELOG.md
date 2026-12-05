@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.12
+
+- **Fixed: mods asking for "Framework: Panels" although Patchbay was installed.** Patchbay 0.36.0-dev.17 was rebuilt on 23 November with newer frameworks under the same version number, so installs from before the rebuild kept the old Panels. The launcher now notices a rebuilt release, shows "Update available · 0.36.0-dev.17 was rebuilt on 23 Nov" and puts the new build in place. Your mods, themes and imported maps come over, and the download is checked against GitHub's SHA-256. If something fails on the way, the old folder is put back. Thanks to Kev Long, jj7452, Funkboy Pablo and Alban1806 for the reports.
+- **Maps for newer Bitwig builds:** map packs you added with Import Map come along when you switch Patchbay versions. When there is no map for your Bitwig, the launcher points to the pack in Patchbay's "maps" release and to Import Map on Patchbay's Maps page.
+- **Classic look on macOS and Linux too,** with every control drawn to match: check boxes, radio buttons, progress bar, menus, counts and dividers. Thanks to asanielofficial.
+- **Changing the look or language no longer reloads every list.** While a list loads, a turning sign with a short text sits over it. Thanks to Zacchino (#12).
+- **Outlines whole at 125 % and 150 % on Windows:** the top and left lines of keys, fields and cards no longer look cut off. Thanks to Zacchino (#11).
+- **Changing the display scale with the launcher open** no longer leaves the window in pieces: it is drawn again at the new scale.
+- **Sources › Source list** shows at the right of each row whether a source is active, switched off or still to add. A switched-off source can be turned on from its card. Long descriptions no longer make the list scroll sideways.
+- **What's new** shows tables from release notes as tables.
+
 ## 0.9.11
 
 - **Browse shows everything again:** in 0.9.10, ON / OFF and the Show choice kept from 0.9.9 also filtered Browse, so only installed mods were listed there. Now ON and OFF are in My gear only, and My gear and Browse each keep their own Show choice. Thanks to Alban1806 and Funkboy Pablo for the reports.
