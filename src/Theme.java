@@ -2229,13 +2229,64 @@ public final class Theme {
         return box;
     }
 
+    /** Over a list while it is read: a turning sign and the text (null takes it away). */
+    static void loadingSign(JComponent list, String text) {
+        list.putClientProperty("loading", text);
+        if (list.getParent() != null) list.getParent().repaint();
+    }
+
+    /** A list's view that draws the loading sign over the rows while its list says "loading". */
+    private static final class LoadingViewport extends JViewport {
+        private final javax.swing.Timer turn = new javax.swing.Timer(60, e -> repaint());
+
+        @Override public void paint(Graphics g) {
+            super.paint(g);
+            Object text = getView() instanceof JComponent v ? v.getClientProperty("loading") : null;
+            if (text == null) { turn.stop(); return; }
+            if (!turn.isRunning()) turn.start();
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setFont(text(13f));
+            FontMetrics fm = g2.getFontMetrics();
+            String line = String.valueOf(text);
+            int w = Math.min(getWidth() - 16, Math.max(180, fm.stringWidth(line) + 40)), h = 86;
+            int x = (getWidth() - w) / 2, y = Math.max(8, (getHeight() - h) / 2);
+            g2.setColor(FRAME);
+            if (look.classic()) {
+                g2.fillRect(x, y, w, h);
+                ClassicLook.edge(g2, x, y, w, h, false);
+            } else {
+                g2.fillRoundRect(x, y, w, h, 10, 10);
+                g2.setColor(EDGE);
+                g2.drawRoundRect(x, y, w - 1, h - 1, 10, 10);
+            }
+            int r = 12, cx = getWidth() / 2, cy = y + 30;
+            g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g2.setColor(HAIR);
+            g2.drawOval(cx - r, cy - r, 2 * r, 2 * r);
+            g2.setColor(ACCENT);
+            int start = (int) (System.currentTimeMillis() / 3 % 360);
+            g2.drawArc(cx - r, cy - r, 2 * r, 2 * r, -start, 90);
+            g2.setColor(TEXT);
+            g2.drawString(line, cx - fm.stringWidth(line) / 2, y + h - 16);
+            g2.dispose();
+        }
+
+        @Override public void removeNotify() {
+            turn.stop();
+            super.removeNotify();
+        }
+    }
+
     /** The line round a box of rows: a hairline, or Classic's sunken edge. */
     static javax.swing.border.Border listBorder() {
         return look.classic() ? new ClassicLook.Edge(true, 2, 2, 2, 2) : BorderFactory.createLineBorder(HAIR);
     }
 
     static JScrollPane framed(JComponent inside) {
-        JScrollPane s = new JScrollPane(inside);
+        JScrollPane s = new JScrollPane();
+        s.setViewport(new LoadingViewport());
+        s.setViewportView(inside);
         s.setBorder(look.classic() ? new ClassicLook.Edge(true, 2, 2, 2, 2) : BorderFactory.createLineBorder(EDGE));
         s.getViewport().setBackground(FIELD);
         return s;

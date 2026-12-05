@@ -705,12 +705,14 @@ final class Themes {
         private void loading(String text) {
             busy = true;
             status.setText(text);
+            Theme.loadingSign(table, text);
             refreshButtons();
         }
 
         private void setBusy(boolean b, String text) {
             busy = b;
             status.setText(text == null || text.isEmpty() ? " " : text);
+            Theme.loadingSign(table, null);
             if (b) progress.run(); else progress.stop();
             refreshButtons();
         }

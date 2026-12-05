@@ -205,10 +205,14 @@ public final class PatchbayLauncher {
         Path dir = data().resolve("cache").resolve("http");
         String key = cacheKey(url);
         Path body = dir.resolve(key + ".txt"), tag = dir.resolve(key + ".etag");
+        // the window built again for a new look or language: what this run already read is used as it is
+        if (System.currentTimeMillis() < reuseUntil && answered.contains(url) && Files.isRegularFile(body)) return Files.readString(body);
         IOException last = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
-                return fetchText(url, body, tag);
+                String text = fetchText(url, body, tag);
+                answered.add(url);
+                return text;
             } catch (RateLimited limited) {
                 last = limited;
                 break;
@@ -224,6 +228,10 @@ public final class PatchbayLauncher {
         if (Files.isRegularFile(body)) return Files.readString(body);
         throw last;
     }
+
+    /** The addresses GitHub answered in this run, and until when a rebuilt window takes their answers without asking again. */
+    private static final Set<String> answered = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static volatile long reuseUntil;
 
     private static String cacheKey(String url) {
         try {
@@ -891,6 +899,7 @@ public final class PatchbayLauncher {
 
     /** Builds the window again (new language or colours) at the same place, size and tab as the old one. */
     private void rebuild() {
+        reuseUntil = System.currentTimeMillis() + 60_000; // the new window shows the lists already read, without reading them again
         PatchbayLauncher next = new PatchbayLauncher();
         int state = frame.getExtendedState();
         frame.setExtendedState(Frame.NORMAL); // the size before maximizing, so un-maximizing still works
