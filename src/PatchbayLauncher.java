@@ -890,6 +890,44 @@ public final class PatchbayLauncher {
     private Rectangle normalBounds;
 
     /** Keeps the window's place and size (as it is when not maximized) for the next start. */
+    /**
+     * The display scale changed with the launcher open (Windows: Settings › Display, or another screen): Java keeps
+     * drawing through buffers made for the old scale and the window comes out in pieces until it is opened again.
+     * Checked once a second while the window is open; on a change the window is drawn afresh at the new scale.
+     */
+    private static void followScale(JFrame window) {
+        double[] last = { scaleOf(window) };
+        javax.swing.Timer check = new javax.swing.Timer(1000, e -> {
+            double now = scaleOf(window);
+            if (now == last[0]) return;
+            last[0] = now;
+            redrawAtScale(window);
+        });
+        check.start();
+        window.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent e) { check.stop(); }
+        });
+    }
+
+    private static double scaleOf(Window window) {
+        GraphicsConfiguration gc = window.getGraphicsConfiguration();
+        return gc == null ? 1 : gc.getDefaultTransform().getScaleX();
+    }
+
+    /** Swing's buffers made anew (the old ones keep the old scale), then the whole window laid out and drawn again. */
+    private static void redrawAtScale(JFrame window) {
+        RepaintManager.currentManager(window).setDoubleBufferingEnabled(false); // lets go of the old buffers
+        RepaintManager.setCurrentManager(new RepaintManager());
+        invalidateAll(window);
+        window.validate();
+        window.repaint();
+    }
+
+    private static void invalidateAll(Component c) {
+        c.invalidate();
+        if (c instanceof Container box) for (Component inside : box.getComponents()) invalidateAll(inside);
+    }
+
     private void saveWindow() {
         boolean max = (frame.getExtendedState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH;
         Rectangle r = max && normalBounds != null ? normalBounds : frame.getBounds();
@@ -1550,6 +1588,7 @@ public final class PatchbayLauncher {
             @Override public void componentMoved(java.awt.event.ComponentEvent e) { note(); }
             @Override public void componentResized(java.awt.event.ComponentEvent e) { note(); }
         });
+        followScale(frame);
         refreshLocal();
         String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "gear");
         String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
