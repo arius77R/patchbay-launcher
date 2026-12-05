@@ -120,6 +120,7 @@ final class I18n {
             "Quittez Bitwig Studio et la fenêtre Patchbay, puis réessayez.");
         add("Downloading ", "Download ", "Téléchargement de ");
         add("Unpacking…", "Entpacken…", "Décompression…");
+        add("was rebuilt on ", "wurde neu gebaut am ", "a été reconstruit le ");
         add("Carrying over mods, themes and maps…", "Mods, Themes und Maps werden übernommen…", "Reprise des mods, des thèmes et des cartes…");
         add("Done. Active version: ", "Fertig. Aktive Version: ", "Terminé. Version active : ");
         add("Patchbay is already running.", "Patchbay läuft bereits.", "Patchbay est déjà en cours d'exécution.");
@@ -570,7 +571,8 @@ final class I18n {
         add("Click Edit beside a source to change its settings, or + Add to add a new one. The switch turns a source on and off.",
             "Klicke bei einer Quelle auf Bearbeiten, um ihre Einstellungen zu ändern, oder auf + Hinzufügen für eine neue. Der Schalter schaltet eine Quelle ein und aus.",
             "Cliquez sur Modifier à côté d'une source pour changer ses réglages, ou sur + Ajouter pour en ajouter une. L'interrupteur active ou désactive une source.");
-        add("Mods and themes move to the new version.", "Mods und Themes werden in die neue Version übernommen.", "Les mods et les thèmes passent à la nouvelle version.");
+        add("Mods, themes and maps move to the new version.", "Mods, Themes und Maps ziehen in die neue Version um.", "Les mods, thèmes et cartes passent à la nouvelle version.");
+        add("The new build gets your mods, themes and maps.", "Der neue Build übernimmt deine Mods, Themes und Maps.", "La nouvelle version reprend vos mods, thèmes et cartes.");
     }
 
     /** "<mod> needs <id> [min version]" in the language in use; installedVersion is null when the needed mod is absent. */

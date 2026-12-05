@@ -28,7 +28,11 @@ public final class PatchbayLauncher {
     static String t(String en) { return I18n.t(en); }
 
     /** notes: the release's description on GitHub (Markdown), or null. */
-    record Release(String tag, String version, String url, String notes) { }
+    /**
+     * A Patchbay download: digest is its file's SHA-256 as GitHub gives it, updated when the file was last uploaded
+     * (both null when GitHub doesn't say). A release can be rebuilt under the same version: its file then changes.
+     */
+    record Release(String tag, String version, String url, String notes, String digest, java.time.Instant updated) { }
 
     // ---------- paths ----------
 
@@ -130,11 +134,43 @@ public final class PatchbayLauncher {
                 if (!m.matches()) continue;
                 String version = m.groupCount() > 0 ? m.group(1) : tag;
                 if (version == null) continue;
-                out.add(new Release(tag, version, url, notes));
+                String digest = Mods.Json.text(asset, "digest"), updated = Mods.Json.text(asset, "updated_at");
+                out.add(new Release(tag, version, url, notes,
+                    digest != null && digest.startsWith("sha256:") ? digest.substring(7) : null, instant(updated)));
             }
         }
         out.sort((a, b) -> compareVersions(b.version(), a.version()));
         return out;
+    }
+
+    private static java.time.Instant instant(String text) {
+        try {
+            return text == null ? null : java.time.Instant.parse(text);
+        } catch (java.time.format.DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    /** In an install folder: the SHA-256 of the ZIP it was unpacked from, so a rebuilt release can be told apart. */
+    static final String ZIP_MARK = ".launcher-zip";
+
+    /**
+     * True when the release's file changed after this version was installed (the same version rebuilt, e.g. with
+     * newer frameworks). Installs with the mark compare the file's SHA-256; older installs compare the folder's
+     * creation time with the file's upload time.
+     */
+    static boolean rebuilt(Release r) {
+        Path dir = folderOf(r.version());
+        if (!Files.isRegularFile(dir.resolve(Platform.startScript()))) return false;
+        try {
+            Path mark = dir.resolve(ZIP_MARK);
+            if (Files.isRegularFile(mark)) return r.digest() != null && !Files.readString(mark).strip().equalsIgnoreCase(r.digest());
+            if (r.updated() == null) return false;
+            java.time.Instant made = Files.readAttributes(dir, java.nio.file.attribute.BasicFileAttributes.class).creationTime().toInstant();
+            return made.isBefore(r.updated().minus(java.time.Duration.ofMinutes(10)));
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     static List<Release> fetchReleases() throws IOException {
@@ -287,6 +323,7 @@ public final class PatchbayLauncher {
                 if (unpacked == null) throw new IOException(t("No Patchbay for this system in the archive (")
                     + Platform.startScript() + t(" missing)."));
                 if (Files.exists(target)) deleteTree(target);
+                Files.writeString(unpacked.resolve(ZIP_MARK), Mods.sha256(zip) + "\n");
                 Files.move(unpacked, target);
             } finally {
                 deleteTree(tmp);
@@ -297,6 +334,28 @@ public final class PatchbayLauncher {
             carryOver(folderOf(previous), target);
         }
         setCurrent(version);
+    }
+
+    /**
+     * Installs a rebuilt release of a version that is already unpacked: the old folder goes to installs/.replaced,
+     * the new one is unpacked in its place and gets the user's mods, themes and imported maps from the old one
+     * (nothing the new one ships is replaced, so its newer frameworks stay). On failure the old folder comes back.
+     */
+    static void reinstallZip(Path zip, String version, Consumer<String> status) throws IOException, InterruptedException {
+        Path target = folderOf(version);
+        Path kept = installs().resolve(".replaced").resolve(target.getFileName().toString());
+        if (Files.exists(kept)) deleteTree(kept); // an older replaced copy of the same version
+        Files.createDirectories(kept.getParent());
+        Files.move(target, kept);
+        try {
+            installZip(zip, version, status);
+        } catch (IOException | InterruptedException | RuntimeException e) {
+            if (Files.exists(target)) deleteTree(target);
+            Files.move(kept, target);
+            throw e;
+        }
+        status.accept(t("Carrying over mods, themes and maps…"));
+        carryOver(kept, target);
     }
 
     /** The mods an install came with (its BUILD-INFO.json) whose folders are no longer in its mods folder. */
@@ -1531,13 +1590,14 @@ public final class PatchbayLauncher {
         String cur = currentVersion();
         String sel = (String) versionBox.getSelectedItem();
         startButton.setEnabled(!busy && cur != null);
-        installButton.setEnabled(!busy && sel != null && !sel.equals(cur));
+        boolean fresh = sel != null && release(sel) != null && rebuilt(release(sel));
+        installButton.setEnabled(!busy && sel != null && (!sel.equals(cur) || fresh));
         restoreButton.setVisible(cur != null && !missingBundled(folderOf(cur)).isEmpty());
         restoreButton.setEnabled(!busy);
         versionBox.setEnabled(!busy && versionBox.getItemCount() > 0);
         languageBox.setEnabled(!busy);
         if (sel == null || cur == null) installButton.setText(t("Install"));
-        else if (sel.equals(cur)) installButton.setText(t("Installed"));
+        else if (sel.equals(cur)) installButton.setText(fresh ? t("Update") : t("Installed"));
         else if (compareVersions(sel, cur) > 0) installButton.setText(t("Update"));
         else installButton.setText(t("Switch to this version"));
         showReleaseNotes(sel);
@@ -1667,8 +1727,9 @@ public final class PatchbayLauncher {
                 "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
             return;
         }
-        Release release = releases.stream().filter(r -> r.version().equals(sel)).findFirst().orElse(null);
-        boolean alreadyUnpacked = Files.isRegularFile(folderOf(sel).resolve(Platform.startScript()));
+        Release release = release(sel);
+        boolean fresh = release != null && rebuilt(release); // the same version rebuilt: downloaded again, put in place of the old one
+        boolean alreadyUnpacked = Files.isRegularFile(folderOf(sel).resolve(Platform.startScript())) && !fresh;
         if (release == null && !alreadyUnpacked) return;
         setBusy(true, "");
         new Thread(() -> {
@@ -1683,7 +1744,9 @@ public final class PatchbayLauncher {
                     }));
                 }
                 SwingUtilities.invokeLater(() -> bar.setIndeterminate(true));
-                installZip(zip, sel, s -> SwingUtilities.invokeLater(() -> statusLabel.setText(s)));
+                Consumer<String> say = s -> SwingUtilities.invokeLater(() -> statusLabel.setText(s));
+                if (fresh) reinstallZip(zip, sel, say);
+                else installZip(zip, sel, say);
                 Files.deleteIfExists(zip);
                 SwingUtilities.invokeLater(() -> {
                     setBusy(false, t("Done. Active version: ") + sel);
@@ -1708,15 +1771,26 @@ public final class PatchbayLauncher {
         if (!releases.isEmpty() && showUpdate()) versionBox.setSelectedItem(releases.get(0).version());
     }
 
+    /** The release of a version in the list from GitHub; null when it isn't there. */
+    private Release release(String version) {
+        return releases.stream().filter(r -> r.version().equals(version)).findFirst().orElse(null);
+    }
+
     /** The head of the versions part, the red count beside it and on the Patchbay tab; true when an update is waiting. */
     private boolean showUpdate() {
         String newest = releases.get(0).version(), cur = currentVersion();
-        boolean update = cur != null && compareVersions(newest, cur) > 0;
+        boolean rebuiltCur = cur != null && newest.equals(cur) && rebuilt(releases.get(0));
+        boolean update = cur != null && (compareVersions(newest, cur) > 0 || rebuiltCur);
+        String muted = "<font color='" + Theme.hex(Theme.MUTED) + "'>· ";
         if (cur == null) latestLabel.setText(t("Latest version: ") + newest);
-        else if (update) latestLabel.setText("<html>" + Theme.UpdateBar.title(1) + " <font color='" + Theme.hex(Theme.MUTED) + "'>· " + cur + " → " + newest + "</font></html>");
+        else if (rebuiltCur) latestLabel.setText("<html>" + Theme.UpdateBar.title(1) + " " + muted + cur + " " + t(releases.get(0).updated() == null ? "was rebuilt" : "was rebuilt on ")
+            + (releases.get(0).updated() == null ? "" : java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.ENGLISH)
+                .withZone(java.time.ZoneId.systemDefault()).format(releases.get(0).updated()))
+            + "</font></html>");
+        else if (update) latestLabel.setText("<html>" + Theme.UpdateBar.title(1) + " " + muted + cur + " → " + newest + "</font></html>");
         else latestLabel.setText(t("You have the latest version."));
         patchbayCount.set(update ? 1 : 0);
-        carryLabel.setText(update ? t("Mods and themes move to the new version.") : " ");
+        carryLabel.setText(rebuiltCur ? t("The new build gets your mods, themes and maps.") : update ? t("Mods, themes and maps move to the new version.") : " ");
         patchbayUpdate = update;
         patchbayTabBadge();
         return update;
@@ -2195,6 +2269,7 @@ public final class PatchbayLauncher {
             check(!Files.exists(folderOf(version).resolve("maps/same-bitwig-other-id")), "no second pack for a Bitwig the new install has a pack for");
             check(Files.isDirectory(oldDir), "old install kept");
             check(installedVersions().get(0).equals(version), "newest listed first");
+            rebuiltTest(zip, version);
             if (args.length >= 4) modsTest(Path.of(args[3]), folderOf(version).resolve("mods"));
             if (args.length >= 4) devicesTest(Path.of(args[3]));
             switchOffTest(folderOf(version).resolve("mods"));
@@ -2203,6 +2278,37 @@ public final class PatchbayLauncher {
             selfUpdateTest();
             editKeysTest();
             System.out.println("SELFTEST_OK");
+        }
+
+        /** A release rebuilt under the same version: told apart by its file, put in place with the user's mods, themes and maps. */
+        static void rebuiltTest(Path zip, String version) throws Exception {
+            String json = "[{\"tag_name\":\"v\",\"assets\":[{\"name\":\"BML-1.0.0-macos.zip\",\"browser_download_url\":\"https://x/BML-1.0.0-macos.zip\","
+                + "\"digest\":\"sha256:ABC\",\"updated_at\":\"2026-11-23T21:15:49Z\"}]}]";
+            Release parsed = parseReleases(json, Pattern.compile("BML-(.+)-macos\\.zip")).get(0);
+            check("ABC".equals(parsed.digest()) && parsed.updated().toString().equals("2026-11-23T21:15:49Z"), "release file's digest and upload time read");
+            Path dir = folderOf(version);
+            String sha = Mods.sha256(zip);
+            check(Files.readString(dir.resolve(ZIP_MARK)).strip().equals(sha), "the install keeps the SHA-256 of its ZIP");
+            Release same = new Release("t", version, "https://x", null, sha, java.time.Instant.now());
+            Release other = new Release("t", version, "https://x", null, "0000", java.time.Instant.now());
+            check(!rebuilt(same) && rebuilt(other), "a changed file under the same version is a rebuilt release");
+            // an install from an older launcher (no mark): its folder's age against the file's upload time
+            Files.move(dir.resolve(ZIP_MARK), dir.resolve(ZIP_MARK + ".off"));
+            check(rebuilt(new Release("t", version, "https://x", null, null, java.time.Instant.now().plus(java.time.Duration.ofDays(1))))
+                && !rebuilt(new Release("t", version, "https://x", null, null, java.time.Instant.parse("2020-01-01T00:00:00Z"))), "without the mark: uploaded after the install is rebuilt");
+            Files.move(dir.resolve(ZIP_MARK + ".off"), dir.resolve(ZIP_MARK));
+            // the user's things in the install, and a shipped framework that the rebuilt release has newer
+            Files.createDirectories(dir.resolve("mods/users-own"));
+            Files.writeString(dir.resolve("mods/users-own/mod.json"), "{}");
+            Files.createDirectories(dir.resolve("maps/imported-pack"));
+            Files.writeString(dir.resolve("maps/imported-pack/map.json"), "{\"target_jar_sha256\":\"feed\"}");
+            Files.writeString(dir.resolve("mods/browser-framework/OLD-BUILD"), "old");
+            reinstallZip(zip, version, s -> { });
+            check(Files.isRegularFile(dir.resolve("mods/users-own/mod.json")), "rebuilt release keeps the user's own mod");
+            check(Files.isRegularFile(dir.resolve("maps/imported-pack/map.json")), "rebuilt release keeps an imported map pack");
+            check(!Files.exists(dir.resolve("mods/browser-framework/OLD-BUILD")), "rebuilt release brings its own frameworks");
+            check(Files.isRegularFile(installs().resolve(".replaced").resolve(dir.getFileName().toString()).resolve(Platform.startScript())), "the replaced folder is kept");
+            check(version.equals(currentVersion()) && installedVersions().contains(version) && installedVersions().size() == installedVersions().stream().distinct().count(), "still the same current version, listed once");
         }
 
         static void devicesTest(Path fixtures) throws Exception {
