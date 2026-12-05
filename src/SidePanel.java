@@ -23,7 +23,8 @@ final class SidePanel extends JPanel {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g2.setColor(colour);
                 g2.setStroke(new BasicStroke(1.6f));
-                g2.drawRoundRect(x + 1, y + 1, 8, 8, 4, 4);
+                if (Theme.look().classic()) g2.drawRect(x + 1, y + 1, 7, 7);
+                else g2.drawRoundRect(x + 1, y + 1, 8, 8, 4, 4);
                 g2.dispose();
             }
         };
@@ -201,7 +202,8 @@ final class SidePanel extends JPanel {
                 g2.fillRect(0, 1, getWidth(), getHeight() - 2);
             } else if (on || over) {
                 g2.setColor(on ? Theme.CONTROL_HOVER : Theme.CONTROL);
-                g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
+                if (Theme.look().classic()) g2.fillRect(0, 1, getWidth(), getHeight() - 2);
+                else g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
             }
             Icon mark = on && Theme.SELECT_INK != null ? swatch(Theme.SELECT_INK) : entry.icon(); // white on Classic's dark blue
             mark.paintIcon(this, g2, 8, (getHeight() - mark.getIconHeight()) / 2);

@@ -506,10 +506,9 @@ final class I18n {
         add("Modern dark", "Modern dunkel", "Moderne sombre");
         add("Modern light", "Modern hell", "Moderne clair");
         add("default", "Standard", "par défaut");
-        add("Classic (Windows)", "Klassisch (Windows)", "Classique (Windows)");
-        add("Classic is listed on Windows only. Classic Look by asanielofficial, used with his permission.",
-            "Klassisch gibt es nur unter Windows. Classic Look von asanielofficial, mit seiner Erlaubnis verwendet.",
-            "Classique n'existe que sous Windows. Classic Look par asanielofficial, utilisé avec sa permission.");
+        add("Classic", "Klassisch", "Classique");
+        add("Classic Look by asanielofficial, used with his permission.", "Classic Look von asanielofficial, mit seiner Erlaubnis verwendet.",
+            "Classic Look par asanielofficial, utilisé avec sa permission.");
         add("The switch on the bottom bar flips dark and light.",
             "Der Schalter in der unteren Leiste wechselt zwischen dunkel und hell.",
             "L'interrupteur de la barre du bas passe de sombre à clair.");

@@ -51,7 +51,7 @@ public final class Theme {
 
     /**
      * A look: its colours and how it draws keys, fields, frames and the marks in lists. The layout and sizes are the
-     * same in every look; offered() keeps a look to the systems it is made for (Classic: Windows).
+     * same in every look.
      */
     enum Look {
         /** Patchbay's dark greys with the orange accent; buttons flat with a thin outline, states as dots and rings. */
@@ -84,7 +84,7 @@ public final class Theme {
             @Override Color[] categories() { return CATEGORY_LIGHT; }
         },
         /**
-         * Classic Look by asanielofficial (Windows only, with his permission; see ClassicLook): Windows Classic, Luna
+         * Classic Look by asanielofficial (with his permission; see ClassicLook): Windows Classic, Luna
          * or Aero, light or dark, in a colour, kept as three settings of their own. Raised keys and sunken fields,
          * lists on the "window" colour, the selection in its own colour with its own words.
          */
@@ -109,9 +109,11 @@ public final class Theme {
             @Override boolean dark() { return ClassicLook.pal != null && ClassicLook.pal.dark; }
             @Override Color[] categories() { return dark() ? CATEGORY_DARK : CATEGORY_CLASSIC; }
             @Override boolean classic() { return true; }
-            @Override String face() { return ClassicLook.pal != null && ClassicLook.pal.style == ClassicLook.Style.AERO ? "Segoe UI" : "Tahoma"; }
-            @Override String monoFace() { return "Lucida Console"; }
-            @Override boolean offered() { return Platform.WINDOWS; }
+            // Windows' own faces where the system has them (macOS has Tahoma and Monaco); else the bundled ones
+            @Override String face() {
+                return ClassicLook.pal != null && ClassicLook.pal.style == ClassicLook.Style.AERO ? installed("Segoe UI", "Tahoma") : installed("Tahoma");
+            }
+            @Override String monoFace() { return installed("Lucida Console", "Monaco"); }
         };
 
         /** As kept in the settings ("look"). */
@@ -130,13 +132,21 @@ public final class Theme {
         /** The system font the look uses instead of the bundled Inter and JetBrains Mono; null: the bundled ones. */
         String face() { return null; }
         String monoFace() { return null; }
-        /** Whether this system gets the look. */
-        boolean offered() { return true; }
-
         static Look of(String id) {
-            for (Look l : values()) if (l.id.equals(id) && l.offered()) return l;
+            for (Look l : values()) if (l.id.equals(id)) return l;
             return null;
         }
+    }
+
+    private static java.util.Set<String> families;
+
+    /** The first of these font families the system has; null when it has none of them. */
+    static String installed(String... names) {
+        if (families == null)
+            families = new java.util.HashSet<>(java.util.Arrays.asList(
+                GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames(Locale.ROOT)));
+        for (String n : names) if (families.contains(n)) return n;
+        return null;
     }
 
     private static Look look;
@@ -153,7 +163,7 @@ public final class Theme {
 
     /**
      * The user's choice, kept in the launcher's settings as "look"; settings from before 0.9.11 have only
-     * "appearance" (light or dark). A look this system doesn't get falls back to Modern dark.
+     * "appearance" (light or dark). An unknown one falls back to Modern dark.
      */
     static Look chosenLook() {
         Look l = Look.of(String.valueOf(I18n.setting("look")));
@@ -294,7 +304,8 @@ public final class Theme {
         // the right-click menu in our colours, not Metal's light grey
         d.put("PopupMenu.background", FRAME);
         d.put("PopupMenu.border", new javax.swing.plaf.BorderUIResource(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(EDGE), new EmptyBorder(4, 0, 4, 0))));
+            look.classic() ? new ClassicLook.Edge(false, 2, 2, 2, 2) : BorderFactory.createLineBorder(EDGE),
+            new EmptyBorder(look.classic() ? 2 : 4, 0, look.classic() ? 2 : 4, 0))));
         d.put("MenuItem.background", FRAME);
         d.put("MenuItem.foreground", TEXT);
         d.put("MenuItem.selectionBackground", ACCENT_SEL);
@@ -309,7 +320,7 @@ public final class Theme {
         d.put("PopupMenuSeparator.background", FRAME);
         d.put("ButtonUI", FlatButtonUI.class.getName());
         d.put("ScrollBarUI", (look.classic() ? ClassicLook.ScrollBar.class : ThinScrollBarUI.class).getName());
-        if (look.classic()) d.put("ProgressBarUI", ClassicLook.Progress.class.getName());
+        d.put("ProgressBarUI", look.classic() ? ClassicLook.Progress.class.getName() : "javax.swing.plaf.metal.MetalProgressBarUI");
         d.put("ComboBoxUI", FlatComboUI.class.getName());
         FontUIResource f = new FontUIResource(text(13f));
         for (String k : new String[] { "Label", "Button", "ComboBox", "TextField", "TextArea", "Table", "TableHeader",
@@ -389,8 +400,14 @@ public final class Theme {
             if (Boolean.TRUE.equals(c.getClientProperty("small"))) h = 28;
             if (Boolean.TRUE.equals(c.getClientProperty("mini"))) h = 22;
             int w = d.width + (look.classic() ? 12 : 0) + (c.getClientProperty("badge") instanceof Integer n && n > 0 ? 26 : 0)
-                + (c.getClientProperty("count") instanceof String count ? 6 + c.getFontMetrics(mono(11f)).stringWidth(count) : 0);
+                + (c.getClientProperty("count") instanceof String count ? countWidth(c, count) : 0);
             return new Dimension(w, h);
+        }
+
+        /** The room a tab's count takes after its name, the gap included. */
+        private static int countWidth(JComponent c, String count) {
+            return look.classic() ? 5 + c.getFontMetrics(text(12f)).stringWidth("(" + count + ")")
+                : 6 + c.getFontMetrics(mono(11f)).stringWidth(count);
         }
 
         @Override public void paint(Graphics g, JComponent c) {
@@ -481,6 +498,7 @@ public final class Theme {
                 if (k.equals("primary") || k.equals("start") || k.equals("nav") && on) g2.setFont(bold(b.getFont().getSize2D() + 1));
                 FontMetrics fm = g2.getFontMetrics();
                 int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0, push = b.getModel().isPressed() || on ? 1 : 0;
+                if (b.getClientProperty("count") instanceof String count) shift -= countWidth(b, count) / 2; // name and count centred together
                 if (!b.isEnabled() && ClassicLook.bevel()) { // Windows Classic: greyed words embossed in white
                     g2.setColor(ClassicLook.c("edge"));
                     BasicGraphicsUtils.drawStringUnderlineCharAt(b, g2, text, -1, r.x + shift + 1, r.y + fm.getAscent() + 1);
@@ -624,7 +642,7 @@ public final class Theme {
 
         @Override protected javax.swing.plaf.basic.ComboPopup createPopup() {
             javax.swing.plaf.basic.BasicComboPopup p = new javax.swing.plaf.basic.BasicComboPopup(comboBox);
-            p.setBorder(BorderFactory.createLineBorder(LINE));
+            p.setBorder(BorderFactory.createLineBorder(look.classic() ? ClassicLook.c("dark") : LINE));
             p.getList().setBackground(FRAME);
             p.getList().setForeground(TEXT);
             p.getList().setSelectionBackground(ACCENT_SEL);
@@ -770,6 +788,12 @@ public final class Theme {
             addActionListener(e -> changed.accept(isSelected()));
         }
         @Override protected void paintComponent(Graphics g) {
+            if (look.classic()) { // Classic: on or off is a check box
+                int x = (getWidth() - 13) / 2, y = (getHeight() - 13) / 2;
+                ClassicLook.checkBox(g, x, y, isSelected(), isEnabled());
+                if (ring(this)) ClassicLook.focus(g, x - 3, y - 3, 19, 19);
+                return;
+            }
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             boolean on = isSelected();
@@ -820,8 +844,18 @@ public final class Theme {
             getAccessibleContext().setAccessibleName(now);
         }
 
-        /** A plain track with an orange knob: at the left for light, at the right for dark. */
+        private void paintKeys(Graphics g) {
+            int x = (getWidth() - 52) / 2, y = (getHeight() - 24) / 2;
+            paintModeKeys(g, x, y, isSelected());
+            if (ring(this)) ClassicLook.focus(g, x + 3, y + 3, 46, 18);
+        }
+
+        /** A plain track with an orange knob: at the left for light, at the right for dark. Classic: two keys. */
         @Override protected void paintComponent(Graphics g) {
+            if (look.classic()) {
+                paintKeys(g);
+                return;
+            }
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             int w = 48, h = 24, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
@@ -839,6 +873,38 @@ public final class Theme {
             }
             g2.dispose();
         }
+    }
+
+    /** The red ground of a count: a pill, or a plain square in Classic. */
+    static void fillBadge(Graphics2D g2, int x, int y, int w, int h) {
+        g2.setColor(BADGE);
+        if (look.classic()) g2.fillRect(x, y, w, h);
+        else g2.fillRoundRect(x, y, w, h, h, h);
+    }
+
+    /**
+     * Classic: a sun and a moon on two keys side by side, the one in use held down.
+     */
+    private static void paintModeKeys(Graphics g, int x, int y, boolean light) {
+        ClassicLook.raised(g, x, y, 26, 24, light, false);
+        ClassicLook.raised(g, x + 26, y, 26, 24, !light, false);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        float sx = x + 13, mx = x + 39, cy = y + 12;
+        g2.setColor(light ? TEXT : DIM); // the sun
+        g2.fill(new java.awt.geom.Ellipse2D.Float(sx - 3.2f, cy - 3.2f, 6.4f, 6.4f));
+        for (int i = 0; i < 8; i++) {
+            double a = Math.PI / 4 * i;
+            float c = (float) Math.cos(a), s = (float) Math.sin(a);
+            g2.draw(new java.awt.geom.Line2D.Float(sx + c * 5.4f, cy + s * 5.4f, sx + c * 7.2f, cy + s * 7.2f));
+        }
+        g2.setColor(light ? DIM : TEXT); // the moon: a disc with another taken out of it
+        java.awt.geom.Area moon = new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(mx - 6, cy - 6, 12, 12));
+        moon.subtract(new java.awt.geom.Area(new java.awt.geom.Ellipse2D.Float(mx - 2, cy - 8.5f, 11, 11)));
+        g2.fill(moon);
+        g2.dispose();
     }
 
     /**
@@ -883,18 +949,22 @@ public final class Theme {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
-            g2.setColor(getModel().isRollover() ? CONTROL : FRAME);
-            g2.fillRoundRect(0, 0, w, h, 8, 8);
-            g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? LINE : EDGE);
-            g2.setStroke(new BasicStroke(ring(this) ? 2f : 1f));
-            g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+            if (look.classic()) { // Classic: a raised key
+                ClassicLook.raised(g2, 0, 0, w, h, getModel().isArmed() && getModel().isPressed(), getModel().isRollover());
+                if (ring(this)) ClassicLook.focus(g2, 4, 4, w - 8, h - 8);
+            } else {
+                g2.setColor(getModel().isRollover() ? CONTROL : FRAME);
+                g2.fillRoundRect(0, 0, w, h, 8, 8);
+                g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? LINE : EDGE);
+                g2.setStroke(new BasicStroke(ring(this) ? 2f : 1f));
+                g2.drawRoundRect(0, 0, w - 1, h - 1, 8, 8);
+            }
             // right: count and chevron
             String n = String.valueOf(count);
             g2.setFont(bold(12f));
             FontMetrics bm = g2.getFontMetrics();
             int bw = Math.max(20, bm.stringWidth(n) + 12), bx = w - 14 - 8 - 10 - bw, by = (h - 20) / 2;
-            g2.setColor(BADGE);
-            g2.fillRoundRect(bx, by, bw, 20, 20, 20);
+            fillBadge(g2, bx, by, bw, 20);
             g2.setColor(Color.WHITE);
             g2.drawString(n, bx + (bw - bm.stringWidth(n)) / 2, by + (20 + bm.getAscent() - bm.getDescent()) / 2);
             g2.setColor(MUTED);
@@ -1105,9 +1175,12 @@ public final class Theme {
                 @Override public void paint(Graphics g) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(over ? ACCENT : DIM);
                     int w = 4, h = 44;
-                    g2.fillRoundRect((getWidth() - w) / 2, (getHeight() - h) / 2, w, h, 4, 4);
+                    if (look.classic()) ClassicLook.raised(g2, (getWidth() - 7) / 2, (getHeight() - h) / 2, 7, h, false, over);
+                    else {
+                        g2.setColor(over ? ACCENT : DIM);
+                        g2.fillRoundRect((getWidth() - w) / 2, (getHeight() - h) / 2, w, h, 4, 4);
+                    }
                     g2.dispose();
                 }
             };
@@ -1457,14 +1530,18 @@ public final class Theme {
         @Override protected void paintComponent(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int y = (getHeight() - THICK) / 2;
-            g2.setColor(LINE);
-            g2.fillRoundRect(0, y, LENGTH, THICK, THICK, THICK);
-            g2.setColor(ACCENT);
-            if (total > 0) {
-                g2.fillRoundRect(0, y, Math.round(LENGTH * Math.min(1f, done / (float) total)), THICK, THICK, THICK);
+            int from = total > 0 ? 0 : Math.max(0, step - PIECE);
+            int to = total > 0 ? Math.round(LENGTH * Math.min(1f, done / (float) total)) : Math.min(LENGTH, step);
+            if (look.classic()) { // Classic: blocks in a sunken trough
+                int h = Math.min(14, getHeight());
+                Graphics2D trough = (Graphics2D) g.create(0, (getHeight() - h) / 2, LENGTH, h);
+                ClassicLook.blocks(trough, LENGTH, h, from, to);
+                trough.dispose();
             } else {
-                int from = Math.max(0, step - PIECE), to = Math.min(LENGTH, step);
+                int y = (getHeight() - THICK) / 2;
+                g2.setColor(LINE);
+                g2.fillRoundRect(0, y, LENGTH, THICK, THICK, THICK);
+                g2.setColor(ACCENT);
                 if (to > from) g2.fillRoundRect(from, y, to - from, THICK, THICK, THICK);
             }
             String text = label();
@@ -1749,7 +1826,7 @@ public final class Theme {
                     JLabel l = (JLabel) super.getTableCellRendererComponent(t, v == null ? "" : v.toString(), false, false, r, c);
                     l.setOpaque(true);
                     l.setBackground(CONTROL);
-                    l.setForeground(Color.BLACK);
+                    l.setForeground(TEXT);
                     l.setFont(text(13f));
                     l.setBorder(new ClassicLook.Edge(false, 0, 8, 0, 4));
                     return l;
@@ -1778,7 +1855,7 @@ public final class Theme {
             Component comp = checks.getTableCellRendererComponent(t, v, s, false, r, c);
             if (comp instanceof JCheckBox box) {
                 // the selected row is marked with an accent edge on its left, as in the design
-                box.setBorderPainted(s);
+                box.setBorderPainted(s && !look.classic());
                 box.setBorder(s ? BorderFactory.createMatteBorder(0, 2, 0, 0, ACCENT) : new EmptyBorder(0, 0, 0, 0));
                 box.setHorizontalAlignment(SwingConstants.CENTER);
                 box.setBackground(s ? ACCENT_SEL : FIELD);
@@ -1928,7 +2005,9 @@ public final class Theme {
     static void inkLabels(Container c) {
         if (SELECT_INK == null) return;
         for (Component k : c.getComponents()) {
-            if (k instanceof JLabel) k.setForeground(SELECT_INK);
+            if (k instanceof JLabel l) {
+                if (!l.isOpaque()) l.setForeground(SELECT_INK); // a chip keeps its words: it has its own grey ground
+            }
             else if (k instanceof Container inner) inkLabels(inner);
         }
     }
@@ -2150,11 +2229,26 @@ public final class Theme {
         return box;
     }
 
+    /** The line round a box of rows: a hairline, or Classic's sunken edge. */
+    static javax.swing.border.Border listBorder() {
+        return look.classic() ? new ClassicLook.Edge(true, 2, 2, 2, 2) : BorderFactory.createLineBorder(HAIR);
+    }
+
     static JScrollPane framed(JComponent inside) {
         JScrollPane s = new JScrollPane(inside);
         s.setBorder(look.classic() ? new ClassicLook.Edge(true, 2, 2, 2, 2) : BorderFactory.createLineBorder(EDGE));
         s.getViewport().setBackground(FIELD);
         return s;
+    }
+
+    /**
+     * The line round a note inside a Card, with its padding. Classic: the card's own raised edge does, so only a
+     * warning gets a line, square.
+     */
+    static javax.swing.border.Border noteBorder(Color line, int top, int left, int bottom, int right) {
+        if (look.classic() && (line.equals(EDGE) || line.equals(LINE)))
+            return new EmptyBorder(top + 1, left + 1, bottom + 1, right + 1);
+        return BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(line, 1, !look.classic()), new EmptyBorder(top, left, bottom, right));
     }
 
     /**
@@ -2164,7 +2258,7 @@ public final class Theme {
     static JComponent goneNote(boolean withdrawn, String reason, String thisOne, int width) {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
         Color edge = withdrawn ? FAULT_TEXT : ACCENT_SOFT;
-        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(edge, 1, true), new EmptyBorder(10, 10, 10, 10)));
+        box.setBorder(noteBorder(edge, 10, 10, 10, 10));
         box.add(label(withdrawn ? "!  " + PatchbayLauncher.t("Withdrawn by its author because of problems")
             : "!  " + PatchbayLauncher.t("Removed from the repository"), bold(13f), edge), BorderLayout.NORTH);
         String text = withdrawn
@@ -2179,7 +2273,7 @@ public final class Theme {
     /** The note on an installed mod no enabled source offers: added by hand, or its repository is gone. */
     static JComponent outsideNote(int width) {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
-        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(10, 10, 10, 10)));
+        box.setBorder(noteBorder(LINE, 10, 10, 10, 10));
         box.add(label(PatchbayLauncher.t("Not in your sources"), bold(13f), TEXT), BorderLayout.NORTH);
         box.add(wrapped(PatchbayLauncher.t("No source you have switched on offers this mod: it was added by hand, or its repository is gone. It still works, but the launcher won't update it."), width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -2190,7 +2284,7 @@ public final class Theme {
     /** The note for a mod that came with Patchbay: keep it, others need it. */
     static JComponent bundledNote(int width) {
         JPanel box = new Card(new BorderLayout(0, 6), WELL);
-        box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(LINE, 1, true), new EmptyBorder(10, 10, 10, 10)));
+        box.setBorder(noteBorder(LINE, 10, 10, 10, 10));
         box.add(label(PatchbayLauncher.t("Part of Patchbay"), bold(13f), TEXT), BorderLayout.NORTH);
         box.add(wrapped(PatchbayLauncher.t("This mod came with Patchbay. Other mods, devices or themes need it, so keep it. It is updated with a new Patchbay version."), width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);

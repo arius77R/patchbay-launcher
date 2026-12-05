@@ -16,7 +16,7 @@ import java.util.Map;
  * Classic Look by asanielofficial (github.com/asanielofficial/Classic-Look), used in Patchbay Launcher with its
  * author's permission: the palettes of its themes.json (Windows Classic, Luna, Aero; light and dark), the Color
  * setting and the drawing recipes of its THEMING.md, ported to Swing in his fork of this launcher. Everything is
- * built from edge() and raised(). Offered on Windows only, as the Classic look (Theme.Look.CLASSIC).
+ * built from edge() and raised(). It is the Classic look (Theme.Look.CLASSIC) on Windows, macOS and Linux.
  */
 final class ClassicLook {
     private ClassicLook() { }
@@ -244,6 +244,29 @@ final class ClassicLook {
         if (!on) return;
         g.setColor(enabled ? c("text") : mix(c("text"), c("window"), .5f));
         for (int i = 0; i < 7; i++) g.fillRect(x + 3 + i, y + (i < 3 ? 5 + i : 9 - i), 1, 3);
+    }
+
+    /** A 12 x 12 radio button: a round sunken well with a dot when chosen. */
+    static void radio(Graphics g, int x, int y, boolean on) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setColor(c("window"));
+        g2.fillOval(x, y, 12, 12);
+        g2.setStroke(new BasicStroke(1.2f));
+        if (bevel()) { // shaded above and left, lit below and right
+            g2.setColor(c("shadow"));
+            g2.drawArc(x, y, 12, 12, 45, 180);
+            g2.setColor(c("edge"));
+            g2.drawArc(x, y, 12, 12, 225, 180);
+        } else {
+            g2.setColor(c("border"));
+            g2.drawOval(x, y, 12, 12);
+        }
+        if (on) {
+            g2.setColor(c("text"));
+            g2.fillOval(x + 4, y + 4, 5, 5);
+        }
+        g2.dispose();
     }
 
     // ---------- borders and component looks ----------

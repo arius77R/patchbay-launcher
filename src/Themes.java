@@ -270,7 +270,8 @@ final class Themes {
         int n = slots > 0 ? slots : colours.size();
         double each = (width + 2.0) / n;
         for (int i = 0; i < colours.size(); i++) {
-            java.awt.geom.RoundRectangle2D swatch = new java.awt.geom.RoundRectangle2D.Double(x + i * each, y, each - 2, height, 6, 6);
+            int arc = Theme.look().classic() ? 0 : 6;
+            java.awt.geom.RoundRectangle2D swatch = new java.awt.geom.RoundRectangle2D.Double(x + i * each, y, each - 2, height, arc, arc);
             g.setColor(colours.get(i));
             g.fill(swatch);
             g.setColor(Theme.EDGE);

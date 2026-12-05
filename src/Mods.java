@@ -1127,7 +1127,7 @@ final class Mods {
             if (v.state() != Compat.State.UNKNOWN) { // one line when it runs here; why not, when it doesn't
                 boolean ok = v.state() != Compat.State.UNAVAILABLE;
                 JPanel box = new Theme.Card(new BorderLayout(0, 6), Theme.FRAME);
-                box.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ok ? Theme.EDGE : Theme.FAULT_TEXT, 1, true), new EmptyBorder(8, 10, 8, 10)));
+                box.setBorder(Theme.noteBorder(ok ? Theme.EDGE : Theme.FAULT_TEXT, 8, 10, 8, 10));
                 String where = bitwig() == null ? "" : " " + bitwig() + " · " + Compat.platformName(Platform.suffix());
                 String verdictText = (ok ? PatchbayLauncher.t("Compatible with your Bitwig") : PatchbayLauncher.t("Not compatible with your Bitwig")) + where;
                 JLabel head = Theme.label(ok ? "<html><font color='" + Theme.hex(Theme.ACCENT) + "'>✓</font>&nbsp; " + verdictText + "</html>" : "×  " + verdictText,

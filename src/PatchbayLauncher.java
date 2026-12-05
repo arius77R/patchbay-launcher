@@ -1091,8 +1091,7 @@ public final class PatchbayLauncher {
             g2.setFont(Theme.bold(12f));
             FontMetrics fm = g2.getFontMetrics();
             int w = Math.max(20, fm.stringWidth(n) + 12), x = getWidth() - w, y = (getHeight() - 20) / 2;
-            g2.setColor(Theme.BADGE);
-            g2.fillRoundRect(x, y, w, 20, 20, 20);
+            Theme.fillBadge(g2, x, y, w, 20);
             g2.setColor(Color.WHITE);
             g2.drawString(n, x + (w - fm.stringWidth(n)) / 2, y + (20 + fm.getAscent() - fm.getDescent()) / 2);
             g2.dispose();
@@ -1273,7 +1272,7 @@ public final class PatchbayLauncher {
         return row;
     }
 
-    /** The looks to pick from, each with three swatches of its colours; Classic is listed on Windows only, until it can be made. */
+    /** The looks to pick from, each with three swatches of its colours; Classic's style and colour appear under it while it is on. */
     private JComponent looks() {
         JPanel list = new JPanel();
         list.setOpaque(false);
@@ -1281,20 +1280,17 @@ public final class PatchbayLauncher {
         list.add(lookRow(Theme.Look.MODERN_DARK, t("Modern dark"), t("default"), new Color[] { new Color(0x121212), new Color(0x1C1C1C), new Color(0xFF6A1A) }));
         list.add(Box.createVerticalStrut(6));
         list.add(lookRow(Theme.Look.MODERN_LIGHT, t("Modern light"), "", new Color[] { new Color(0xFBFBF9), new Color(0xF4F4F1), new Color(0xF2600F) }));
-        if (Platform.WINDOWS) {
+        list.add(Box.createVerticalStrut(6));
+        list.add(lookRow(Theme.Look.CLASSIC, t("Classic"), "", new Color[] { new Color(0xC0C0C0), Color.WHITE, new Color(0x000080) }));
+        if (Theme.look().classic()) {
+            list.add(Box.createVerticalStrut(8));
+            list.add(classicChoice(t("Style"), "classicTheme", ClassicLook.themes(), Theme.classicTheme()));
             list.add(Box.createVerticalStrut(6));
-            list.add(lookRow(Theme.Look.CLASSIC, t("Classic (Windows)"), "", new Color[] { new Color(0xC0C0C0), Color.WHITE, new Color(0x000080) }));
-            if (Theme.look().classic()) {
-                list.add(Box.createVerticalStrut(8));
-                list.add(classicChoice(t("Style"), "classicTheme", ClassicLook.themes(), Theme.classicTheme()));
-                list.add(Box.createVerticalStrut(6));
-                list.add(classicChoice(t("Colour"), "classicColour", ClassicLook.colours(), Theme.classicColour()));
-            }
+            list.add(classicChoice(t("Colour"), "classicColour", ClassicLook.colours(), Theme.classicColour()));
         }
         list.add(Box.createVerticalStrut(6));
-        list.add(Theme.wrapped(Platform.WINDOWS
-            ? t("Classic is listed on Windows only. Classic Look by asanielofficial, used with his permission.")
-            : t("The switch on the bottom bar flips dark and light."), 330, Theme.MUTED, 12f));
+        list.add(Theme.wrapped(t("The switch on the bottom bar flips dark and light.") + " "
+            + t("Classic Look by asanielofficial, used with his permission."), 330, Theme.MUTED, 12f));
         return list;
     }
 
@@ -1319,11 +1315,18 @@ public final class PatchbayLauncher {
 
     /** One look to pick: framed in the accent when it is the one in use. */
     private JComponent lookRow(Theme.Look look, String name, String note, Color[] swatches) {
-        boolean on = look == Theme.look();
+        boolean on = look == Theme.look(), classic = Theme.look().classic();
+        boolean lit = on && !classic; // Classic marks the choice with its radio button, not a highlighted row
         JButton row = new JButton() {
             @Override protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                if (classic) {
+                    if (Theme.ring(this)) ClassicLook.focus(g2, 4, 4, getWidth() - 8, getHeight() - 8);
+                    g2.dispose();
+                    super.paintComponent(g);
+                    return;
+                }
                 g2.setColor(on ? Theme.ACCENT_SEL : getModel().isRollover() && isEnabled() ? Theme.HEAD : Theme.WELL);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
                 g2.setColor(on ? Theme.ACCENT : Theme.ring(this) ? Theme.ACCENT : Theme.LINE);
@@ -1334,6 +1337,8 @@ public final class PatchbayLauncher {
         };
         row.putClientProperty("kind", "plain");
         row.updateUI();
+        row.setContentAreaFilled(false);
+        row.setOpaque(false);
         row.setLayout(new BorderLayout(12, 0));
         row.setBorder(new EmptyBorder(0, 12, 0, 12));
         row.setPreferredSize(new Dimension(330, 38));
@@ -1342,6 +1347,17 @@ public final class PatchbayLauncher {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 int y = (getHeight() - 8) / 2; // the radio mark: an orange dot in a ring when chosen
+                if (classic) {
+                    ClassicLook.radio(g2, 1, y - 2, on);
+                    for (int i = 0; i < swatches.length; i++) {
+                        int x = 24 + i * 17;
+                        g2.setColor(swatches[i]);
+                        g2.fillRect(x, y - 3, 14, 14);
+                        ClassicLook.edge(g2, x, y - 3, 14, 14, true);
+                    }
+                    g2.dispose();
+                    return;
+                }
                 g2.setColor(Theme.ink(on, on ? Theme.ACCENT : Theme.MUTED));
                 g2.setStroke(new BasicStroke(1.4f));
                 g2.drawOval(1, y - 2, 12, 12);
@@ -1360,8 +1376,8 @@ public final class PatchbayLauncher {
         marks.setOpaque(false);
         marks.setPreferredSize(new Dimension(24 + swatches.length * 17, 20));
         row.add(marks, BorderLayout.WEST);
-        row.add(Theme.label(name, Theme.text(13f), Theme.ink(on, on ? Theme.STRONG : Theme.TEXT)), BorderLayout.CENTER);
-        row.add(Theme.label(note, Theme.text(12f), Theme.ink(on, Theme.MUTED)), BorderLayout.EAST);
+        row.add(Theme.label(name, Theme.text(13f), Theme.ink(lit, on ? Theme.STRONG : Theme.TEXT)), BorderLayout.CENTER);
+        row.add(Theme.label(note, Theme.text(12f), Theme.ink(lit, Theme.MUTED)), BorderLayout.EAST);
         row.getAccessibleContext().setAccessibleName(name + (note.isEmpty() ? "" : " (" + note + ")"));
         row.addActionListener(e -> lookChosen(look));
         row.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -2124,6 +2140,20 @@ public final class PatchbayLauncher {
 
     /** Offline checks (the 4th argument is a folder of fixtures: two release lists and two mod ZIPs): java -Dlauncher.data=<empty temp folder> -jar launcher.jar --selftest <BML zip> <its version>. */
     static final class SelfTest {
+        /** Classic is there on every system, and leaving it leaves none of its drawing behind. */
+        static void classicTest() {
+            Theme.Look before = Theme.look();
+            check(Theme.Look.of("classic") == Theme.Look.CLASSIC, "Classic is offered on this system");
+            Theme.use(Theme.Look.CLASSIC);
+            Theme.install();
+            check(new JProgressBar().getUI() instanceof ClassicLook.Progress, "Classic draws its progress bar in blocks");
+            Theme.use(Theme.Look.MODERN_DARK);
+            Theme.install();
+            check(!(new JProgressBar().getUI() instanceof ClassicLook.Progress), "a Modern look after Classic has no Classic progress bar");
+            Theme.use(before);
+            Theme.install();
+        }
+
         /** ⌘V and friends paste in text fields on macOS (Swing's own look only knows Ctrl). */
         static void editKeysTest() {
             UIDefaults d = new UIDefaults();
@@ -2277,6 +2307,7 @@ public final class PatchbayLauncher {
             sourcesTest();
             selfUpdateTest();
             editKeysTest();
+            classicTest();
             System.out.println("SELFTEST_OK");
         }
 
