@@ -661,12 +661,7 @@ final class Sources {
         private static JScrollPane scrolled(JPanel column) {
             column.setOpaque(false);
             column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-            JScrollPane scroll = new JScrollPane(column);
-            scroll.setBorder(BorderFactory.createEmptyBorder());
-            scroll.getViewport().setOpaque(false);
-            scroll.setOpaque(false);
-            scroll.getVerticalScrollBar().setUnitIncrement(16);
-            return scroll;
+            return Theme.scrolling(column); // as wide as its view: a long description is cut short, never scrolled sideways
         }
 
         /** Gets the recommended sources and searches GitHub by topic (in the background). */
@@ -777,7 +772,7 @@ final class Sources {
          * of sources, with a line when there are none, and the card for the picked repository beside it.
          */
         private void buildOnline() {
-            Set<String> picked = new HashSet<>(), active = active();
+            Set<String> picked = new HashSet<>();
             if (listed != null) for (Suggestion x : listed) picked.add(key(x));
             List<Suggestion> everything = null;
             if (listed != null && discovered != null) {
@@ -790,12 +785,12 @@ final class Sources {
             List<Suggestion> fresh = recommendedNow();
             fill(foundList, PatchbayLauncher.t("Source list"),
                 PatchbayLauncher.t("the list ") + LIST_REPO + PatchbayLauncher.t(" and repositories with the topic patchbay-mod, patchbay-devices or patchbay-themes"),
-                everything, discoveredFailed && listedFailed, picked, active, true);
+                everything, discoveredFailed && listedFailed, picked, true);
             fill(recommended, PatchbayLauncher.t("Recommended"),
                 PatchbayLauncher.t("from the list ") + LIST_REPO + PatchbayLauncher.t(", not active yet"),
-                fresh, listedFailed, picked, active, false);
-            fillCard(foundCard, find(everything, pickedFound), picked, active);
-            fillCard(recommendedCard, find(fresh, pickedRecommended), picked, active);
+                fresh, listedFailed, picked, false);
+            fillCard(foundCard, find(everything, pickedFound), picked);
+            fillCard(recommendedCard, find(fresh, pickedRecommended), picked);
         }
 
         private static Suggestion find(List<Suggestion> items, String key) {
@@ -803,7 +798,7 @@ final class Sources {
             return items.stream().filter(x -> key(x).equals(key)).findFirst().orElse(null);
         }
 
-        private void fill(JPanel column, String title, String hint, List<Suggestion> items, boolean failed, Set<String> picked, Set<String> active, boolean inFound) {
+        private void fill(JPanel column, String title, String hint, List<Suggestion> items, boolean failed, Set<String> picked, boolean inFound) {
             column.removeAll();
             JPanel box = new JPanel(new BorderLayout());
             box.setOpaque(false);
@@ -827,7 +822,7 @@ final class Sources {
                 none.setMaximumSize(new Dimension(Integer.MAX_VALUE, none.getPreferredSize().height));
                 list.add(none);
             } else {
-                for (Suggestion x : items) list.add(onlineRow(x, inFound && picked.contains(key(x)), inFound && active.contains(key(x)), inFound));
+                for (Suggestion x : items) list.add(onlineRow(x, inFound && picked.contains(key(x)), inFound ? state(x) : null, inFound));
             }
             box.add(list, BorderLayout.CENTER);
             box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
@@ -836,18 +831,35 @@ final class Sources {
             column.repaint();
         }
 
-        /** The repository's name (null: none) with its group and, when they hold, "recommended" and "active". */
-        private static JPanel tags(String repo, String group, boolean picked, boolean active) {
+        /** The repository's name (null: none) with its group and, when they hold, "recommended" and what the user has of it ("active", "off"; null: nothing). */
+        private static JPanel tags(String repo, String group, boolean picked, String has) {
             List<Component> parts = new ArrayList<>();
             if (repo != null) parts.add(Theme.label(repo, Theme.mono(13f), Theme.TEXT));
             parts.add(badge(groupName(group)));
             if (picked) parts.add(badge(PatchbayLauncher.t("recommended")));
-            if (active) parts.add(badge(PatchbayLauncher.t("active")));
+            if (has != null) parts.add(badge(has));
             return Theme.row(8, parts.toArray(new Component[0]));
         }
 
-        /** One repository on GitHub: its name, group and description; a click shows it in the card beside the list. */
-        private JComponent onlineRow(Suggestion x, boolean markPicked, boolean markActive, boolean inFound) {
+        /** The user's source for a repository on GitHub; null when they don't have it. */
+        private Source owned(Suggestion x) {
+            for (Source s : sources)
+                if (key(x).equals(s.group() + " " + s.repo().toLowerCase(Locale.ROOT))) return s;
+            return null;
+        }
+
+        /** In the Source list, what the user has of a repository, as the lists say it: active (a dot), off (a ring) or to add (a plus). */
+        private String state(Suggestion x) {
+            Source mine = owned(x);
+            return mine == null ? "new|" + PatchbayLauncher.t("add")
+                : mine.enabled() ? "installed|" + PatchbayLauncher.t("active") : "off|" + PatchbayLauncher.t("off");
+        }
+
+        /**
+         * One repository on GitHub: its name, group and description, and at the right (state, null for none) whether
+         * the user has it; a click shows it in the card beside the list.
+         */
+        private JComponent onlineRow(Suggestion x, boolean markPicked, String state, boolean inFound) {
             boolean selected = key(x).equals(inFound ? pickedFound : pickedRecommended);
             JPanel row = new JPanel(new BorderLayout(12, 0));
             row.setBackground(selected ? Theme.ACCENT_SEL : Theme.FIELD);
@@ -858,7 +870,7 @@ final class Sources {
             JPanel text = new JPanel();
             text.setOpaque(false);
             text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
-            JPanel top = tags(x.repo(), x.group(), markPicked, markActive);
+            JPanel top = tags(x.repo(), x.group(), markPicked, null);
             top.setAlignmentX(LEFT_ALIGNMENT);
             text.add(top);
             if (x.note() != null && !x.note().isBlank()) {
@@ -874,6 +886,14 @@ final class Sources {
                 @Override public void mouseClicked(java.awt.event.MouseEvent e) { pick(x, inFound); }
             };
             row.addMouseListener(pick);
+            if (state != null) {
+                JPanel right = new JPanel(new GridBagLayout());
+                right.setOpaque(false);
+                JComponent status = Theme.status(state, row.getBackground(), selected);
+                status.addMouseListener(pick);
+                right.add(status);
+                row.add(right, BorderLayout.EAST);
+            }
             for (Component c : text.getComponents()) c.addMouseListener(pick);
             for (Component c : top.getComponents()) c.addMouseListener(pick);
             row.setMaximumSize(new Dimension(Integer.MAX_VALUE, row.getPreferredSize().height));
@@ -908,8 +928,11 @@ final class Sources {
             }, "repo-info").start();
         }
 
-        /** The card beside Source list and Recommended: who made the picked repository, what it is and holds, and Add to active. */
-        private void fillCard(JPanel card, Suggestion x, Set<String> picked, Set<String> active) {
+        /**
+         * The card beside Source list and Recommended: who made the picked repository, what it is and holds, and
+         * Add to active (Turn on for a source the user has switched off).
+         */
+        private void fillCard(JPanel card, Suggestion x, Set<String> picked) {
             card.removeAll();
             JPanel col = new JPanel();
             col.setOpaque(false);
@@ -926,8 +949,9 @@ final class Sources {
             RepoInfo info = infos.get(k);
             Holds held = counts.get(k);
             Integer count = held == null ? null : held.count();
-            boolean on = active.contains(k);
-            add(col, tags(null, x.group(), picked.contains(k), on), 8);
+            Source mine = owned(x);
+            boolean on = mine != null && mine.enabled();
+            add(col, tags(null, x.group(), picked.contains(k), mine == null ? null : on ? PatchbayLauncher.t("active") : PatchbayLauncher.t("off")), 8);
             add(col, Theme.wrapped(x.repo().replace("/", "/\u200B"), 230, Theme.TEXT, 18f), 10);
             String about = info != null && info.description() != null && !info.description().isBlank() ? info.description() : x.note();
             if (about != null && !about.isBlank()) add(col, Theme.wrapped(about, 230, Theme.SOFT, 14f), 12);
@@ -948,10 +972,10 @@ final class Sources {
             add(col, table, 0);
             card.add(Theme.scrolling(col), BorderLayout.CENTER);
 
-            JButton addIt = Theme.button(on ? PatchbayLauncher.t("Already active") : PatchbayLauncher.t("Add to active"), "primary");
+            JButton addIt = Theme.button(on ? PatchbayLauncher.t("Already active") : mine != null ? PatchbayLauncher.t("Turn on") : PatchbayLauncher.t("Add to active"), "primary");
             // one on the author's list can be added even when GitHub couldn't be asked; one found by topic only when it holds something
-            addIt.setEnabled(!on && count != null && (count > 0 || count < 0 && picked.contains(k)));
-            addIt.addActionListener(e -> addOnline(x, card));
+            addIt.setEnabled(mine != null ? !on : count != null && (count > 0 || count < 0 && picked.contains(k)));
+            addIt.addActionListener(e -> { if (mine != null) toggle(mine, true); else addOnline(x, card); });
             JButton page = Theme.button(PatchbayLauncher.t("Repository page"), "secondary");
             page.addActionListener(e -> Platform.open("https://github.com/" + x.repo()));
             JPanel south = new JPanel(new GridLayout(0, 1, 0, 8));

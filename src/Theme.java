@@ -2168,6 +2168,21 @@ public final class Theme {
         return slash < 0 ? repo : repo.substring(0, slash);
     }
 
+    /**
+     * A status as in the lists, a mark and a word ("installed|active", "off|off", "new|add"), to stand in a row
+     * outside a table, on that row's ground.
+     */
+    static JComponent status(String kindAndText, Color ground, boolean picked) {
+        Status s = new Status();
+        int bar = kindAndText.indexOf('|');
+        s.kind = kindAndText.substring(0, bar);
+        s.text = kindAndText.substring(bar + 1);
+        s.picked = picked;
+        s.setBackground(ground);
+        s.setPreferredSize(new Dimension(10 + 16 + s.getFontMetrics(medium(13f)).stringWidth(s.text) + 8, 22));
+        return s;
+    }
+
     private static final class Status extends JComponent {
         String kind = "", text = "";
         boolean picked;

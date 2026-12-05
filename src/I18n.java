@@ -221,6 +221,7 @@ final class I18n {
             "). Téléchargez la nouvelle version sur la page de la version et remplacez le dossier du lanceur ; réglages, Patchbay et mods restent.");
         add("Release page", "Release-Seite", "Page de la version");
         add("Mod page", "Mod-Seite", "Page du mod");
+        add("add", "hinzufügen", "ajouter");
         add("Links", "Links", "Liens");
         add("Preview: ", "Vorschau: ", "Aperçu : ");
         add(" and ", " und ", " et ");
@@ -390,6 +391,7 @@ final class I18n {
         add("Add source: ", "Quelle hinzufügen: ", "Ajouter une source : ");
         add("Turn off ", "Ausschalten: ", "Désactiver ");
         add("Turn on ", "Einschalten: ", "Activer ");
+        add("Turn on", "Einschalten", "Activer");
         add("built-in", "eingebaut", "intégrée");
         add("Edit", "Bearbeiten", "Modifier");
         add("Edit ", "Bearbeiten: ", "Modifier ");
