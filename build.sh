@@ -54,7 +54,7 @@ if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
   (cd windows && x86_64-w64-mingw32-windres resources.rc -O coff -o "../$OUT/win/resources.o")
   x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s windows/launcher.c "$OUT/win/resources.o" -o "$WIN/Patchbay Launcher.exe"
   cp "$OUT/launcher.jar" "$WIN/app/launcher.jar"
-  cp windows/README.txt windows/PRZECZYTAJ.txt "$WIN/"
+  cp windows/README.txt "$WIN/"
   (cd "$OUT/win" && zip -qr -X "../Patchbay-Launcher-$VERSION-windows.zip" "Patchbay Launcher")
   echo "  Patchbay-Launcher-$VERSION-windows.zip"
 else

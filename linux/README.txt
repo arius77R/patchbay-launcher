@@ -1,5 +1,5 @@
-Patchbay Launcher 0.9.3 for Linux (beta)
-========================================
+Patchbay Launcher for Linux (beta)
+==================================
 
 Installs, updates and starts Patchbay (the mod loader for Bitwig Studio) and
 downloads mods and devices. Unofficial: not made by Bitwig GmbH or Patchbay's authors.
@@ -17,7 +17,7 @@ Requirements
 
 Install
 1. Unpack the archive anywhere, for example into your home folder:
-     tar -xzf Patchbay-Launcher-0.9.3-linux.tar.gz
+     tar -xzf Patchbay-Launcher-*-linux.tar.gz
 2. Start it: double-click "patchbay-launcher" in the folder (choose "Run" if
    asked), or in a terminal:
      ./Patchbay-Launcher/patchbay-launcher
