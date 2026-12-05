@@ -7,6 +7,7 @@
 - **Classic look on macOS and Linux too,** with every control drawn to match: check boxes, radio buttons, progress bar, menus, counts and dividers. Thanks to asanielofficial.
 - **Changing the look or language no longer reloads every list.** While a list loads, a turning sign with a short text sits over it. Thanks to Zacchino (#12).
 - **Outlines whole at 125 % and 150 % on Windows:** the top and left lines of keys, fields and cards no longer look cut off. Thanks to Zacchino (#11).
+- **Windows: Bitwig on another drive.** The launcher looks for Bitwig in "Bitwig Studio" and "Program Files\Bitwig Studio" on every drive and, if it still can't find it, asks for Bitwig's folder once. The choice is saved in Patchbay's settings, so Patchbay finds Bitwig too. Thanks to AG3ИT H for the report.
 - **Changing the display scale with the launcher open** no longer leaves the window in pieces: it is drawn again at the new scale.
 - **Sources › Source list** shows at the right of each row whether a source is active, switched off or still to add: "+ add" adds it and "off" switches it on, right from the row. The card beside the list has Turn on and Turn off. A source found by topic can be added also while GitHub is at its limit. Long descriptions no longer make the list scroll sideways.
 - **What's new** shows tables from release notes as tables.
