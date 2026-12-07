@@ -104,6 +104,84 @@ final class Platform {
         pb.directory(root.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
     }
 
+    /** Patchbay's script that prepares the ticked mods and starts Bitwig: what Load in its window runs. */
+    static Path launchScript(Path root) { return root.resolve(WINDOWS ? "launch-bitwig.cmd" : "launch-bitwig.sh"); }
+
+    /** The Bitwig to pass to launch-bitwig: the one Patchbay's settings name, on Windows also found elsewhere; null: the script's default. */
+    static Path bitwigForLaunch() {
+        if (WINDOWS) return windowsBitwigExe();
+        Path chosen = chosenBitwig();
+        return chosen != null ? chosen : BitwigChoice.autoDetect(MAC ? BitwigChoice.Os.MAC : BitwigChoice.Os.LINUX);
+    }
+
+    /** The command that runs launch-bitwig as Patchbay's BmlService does: sh on macOS and Linux, cmd.exe /c call on Windows. */
+    static List<String> launchCommand(Path script, Path bitwigOrNull) {
+        if (WINDOWS) {
+            StringBuilder c = new StringBuilder("call \"").append(script.toAbsolutePath().normalize()).append('"');
+            if (bitwigOrNull != null) c.append(" \"").append(bitwigOrNull.toString().replace("\"", "\"\"")).append('"');
+            return List.of("cmd.exe", "/d", "/s", "/c", c.toString());
+        }
+        List<String> cmd = new ArrayList<>(List.of("/bin/sh", script.toAbsolutePath().normalize().toString()));
+        if (bitwigOrNull != null) cmd.add(bitwigOrNull.toString());
+        return cmd;
+    }
+
+    /**
+     * The Java for Patchbay's preparer, when the launcher itself runs on Bitwig's Java (as Patchbay's window
+     * does); null otherwise, so the scripts find Bitwig's Java themselves (bml_find_java / find-java.cmd).
+     * A Flatpak Bitwig's Java isn't passed: it lives inside the sandbox.
+     */
+    static Path patchbayJava() {
+        Path home = Path.of(System.getProperty("java.home"));
+        String h = home.toString().replace('\\', '/').toLowerCase(Locale.ROOT);
+        if (!h.contains("bitwig") || h.contains("/flatpak/")) return null;
+        Path java = home.resolve("bin").resolve(WINDOWS ? "java.exe" : "java");
+        return Files.isRegularFile(java) ? java : null;
+    }
+
+    /**
+     * Starts launch-bitwig in root with the ticked mods, exactly as Patchbay's window does (BmlService.launch):
+     * BML_MOD_SELECTION_ACTIVE=1, the selection file, the IDs, debug off, and BML_JAVA when the launcher runs on
+     * Bitwig's Java. Its output (and errors) go to console. The caller writes the selection first (Mods.writeLaunchSelection).
+     */
+    static Process launchBitwig(Path root, Path bitwigOrNull, Path selection, List<String> ids, boolean debug, Path console) throws IOException {
+        Path script = launchScript(root);
+        if (!Files.isRegularFile(script)) throw new IOException(PatchbayLauncher.t("Patchbay's launch script is missing: ") + script);
+        Files.createDirectories(console.toAbsolutePath().getParent());
+        ProcessBuilder pb = new ProcessBuilder(launchCommand(script, bitwigOrNull)).directory(root.toFile()).redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.to(console.toFile()));
+        launchEnvironment(pb.environment(), selection, ids, debug, patchbayJava());
+        return pb.start();
+    }
+
+    /** The variables launch-bitwig reads, as Patchbay's window sets them (without its Debug session ones). */
+    static void launchEnvironment(Map<String, String> env, Path selection, List<String> ids, boolean debug, Path java) {
+        env.put("BML_MOD_SELECTION_ACTIVE", "1");
+        env.put("BML_ENABLED_MODS_FILE", selection.toAbsolutePath().toString());
+        env.put("BML_ENABLED_MOD_IDS", String.join(",", ids));
+        env.put("BML_TRACE_ENABLED", debug ? "1" : "0");
+        env.put("BML_DEBUG_VERBOSE", debug ? "1" : "0");
+        if (java != null) env.put("BML_JAVA", java.toString());
+        else env.remove("BML_JAVA");
+    }
+
+    /** What launch-bitwig's exit code means (its scripts and launch-bitwig-agent's); null for 0. */
+    static String launchExitMeaning(int code) {
+        return switch (code) {
+            case 0 -> null;
+            case 1 -> PatchbayLauncher.t("Preparing the mods failed. Most often Patchbay has no map for this Bitwig version; the log below says more.");
+            case 2, 6 -> PatchbayLauncher.t("Bitwig Studio wasn't found. Choose it in Patchbay's window, or install it in its usual place.");
+            case 3 -> PatchbayLauncher.t("Patchbay couldn't read what it prepared, or found no Java 21 to prepare with.");
+            case 4 -> PatchbayLauncher.t("Patchbay's agent for this system is missing: install this Patchbay version again.");
+            case 5 -> PatchbayLauncher.t("Bitwig is already running. Close it, then press Load again.");
+            case 7 -> PatchbayLauncher.t("Bitwig didn't appear within 30 seconds.");
+            case 8 -> PatchbayLauncher.t("Bitwig started, but Patchbay's tracer didn't confirm it.");
+            case 9 -> PatchbayLauncher.t("Bitwig couldn't be started.");
+            case 10 -> PatchbayLauncher.t("Bitwig started, but Patchbay's agent didn't confirm it loaded.");
+            default -> PatchbayLauncher.t("Patchbay stopped with exit code ") + code + ".";
+        };
+    }
+
     /** javaw.exe: the one running the launcher (Bitwig's), else Bitwig's in its usual place, else JAVA_HOME's. */
     static Path windowsJava() {
         List<Path> tries = new ArrayList<>();
@@ -118,7 +196,7 @@ final class Platform {
 
     /** The Bitwig executable chosen in Patchbay's settings (bitwig.executable in bml.properties), or null. */
     static Path chosenBitwig() {
-        Path props = patchbaySettings().resolve("bml.properties");
+        Path props = Devices.patchbaySettings().resolve("bml.properties");
         if (!Files.isRegularFile(props)) return null;
         Properties p = new Properties();
         try (InputStream in = Files.newInputStream(props)) {
@@ -137,12 +215,7 @@ final class Platform {
     static Path windowsBitwigExe() {
         Path chosen = chosenBitwig();
         if (chosen != null && Files.isRegularFile(chosen)) return chosen;
-        String pf = System.getenv("ProgramFiles");
-        Path def = Path.of(pf != null ? pf : "C:\\Program Files", "Bitwig Studio", "Bitwig Studio.exe");
-        if (Files.isRegularFile(def)) return def;
-        Path running = Path.of(System.getProperty("java.home")).getParent(); // …\Bitwig Studio\jre → …\Bitwig Studio
-        Path beside = running == null ? null : running.resolve("Bitwig Studio.exe");
-        return beside != null && Files.isRegularFile(beside) ? beside : null;
+        return BitwigChoice.autoDetect(BitwigChoice.Os.WINDOWS); // the usual places, every drive, then the Bitwig whose Java runs the launcher
     }
 
     // ---------- processes ----------
@@ -200,6 +273,44 @@ final class Platform {
     static String bitwigVersion() {
         String preview = System.getProperty("launcher.bitwig"); // offline preview: pretend this Bitwig version
         if (preview != null) return preview;
+        String v = bitwigVersionOf();
+        return v != null ? v : versionFromMaps(BitwigChoice.effective());
+    }
+
+    /**
+     * The version of the Bitwig whose bitwig.jar Patchbay's maps know, by the jar's SHA-256 (how Patchbay itself tells builds
+     * apart): for a Bitwig in a custom place, where no package manager or app bundle says. The hash is kept while the file stays.
+     */
+    static String versionFromMaps(Path exe) {
+        if (exe == null) return null;
+        try {
+            Path real = exe.toRealPath();
+            Path jar = MAC ? real.getParent().getParent().resolve("Java").resolve("bitwig.jar") : real.getParent().resolve("bin").resolve("bitwig.jar");
+            if (!Files.isRegularFile(jar)) return null;
+            String key = jar + "|" + Files.size(jar) + "|" + Files.getLastModifiedTime(jar).toMillis();
+            String sha;
+            synchronized (JAR_SHA) {
+                sha = JAR_SHA.get(key);
+                if (sha == null) {
+                    java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = Files.newInputStream(jar)) {
+                        byte[] buf = new byte[1 << 16];
+                        for (int n; (n = in.read(buf)) > 0; ) md.update(buf, 0, n);
+                    }
+                    sha = HexFormat.of().formatHex(md.digest());
+                    JAR_SHA.put(key, sha);
+                }
+            }
+            String current = PatchbayLauncher.currentVersion();
+            return Compat.versionBySha(current == null ? null : PatchbayLauncher.folderOf(current), sha, suffix());
+        } catch (IOException | java.security.NoSuchAlgorithmException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static final Map<String, String> JAR_SHA = new HashMap<>();
+
+    private static String bitwigVersionOf() {
         if (WINDOWS) {
             Path exe = windowsBitwigExe();
             if (exe == null) return null;
@@ -214,7 +325,10 @@ final class Platform {
                 return null;
             }
         }
-        if (LINUX) return linuxBitwigVersion();
+        if (LINUX) { // a Bitwig in a custom place: the package manager may name another one, or none
+            if (BitwigChoice.chosen() != null) { String v = versionFromMaps(BitwigChoice.effective()); if (v != null) return v; }
+            return linuxBitwigVersion();
+        }
         // macOS: the Bitwig chosen in Patchbay first (…/Bitwig Studio.app/Contents/MacOS/BitwigStudio), so both look at the same one
         List<String> apps = new ArrayList<>();
         for (Path p = chosenBitwig(); p != null; p = p.getParent()) {
@@ -392,7 +506,7 @@ final class Platform {
         String quoted = "\"" + script.toAbsolutePath().normalize().toString().replace("%", "%%")
             .replace("\\", "\\\\").replace("\"", "\\\"").replace("`", "\\`").replace("$", "\\$") + "\"";
         return "[Desktop Entry]\nType=Application\nName=Patchbay Launcher\n"
-            + "Comment=Install, update and start Patchbay for Bitwig Studio\n"
+            + "Comment=Install, update and open Patchbay for Bitwig Studio\n"
             + "Exec=" + quoted.replace("\\", "\\\\") + "\nIcon=" + icon.toAbsolutePath() + "\nTerminal=false\n"
             + "Categories=AudioVideo;Audio;\nStartupWMClass=PatchbayLauncher\n";
     }

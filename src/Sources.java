@@ -665,37 +665,66 @@ final class Sources {
             return Theme.scrolling(column); // as wide as its view: a long description is cut short, never scrolled sideways
         }
 
-        /** Gets the recommended sources and searches GitHub by topic (in the background). */
+        /**
+         * Gets the recommended sources (in the background). The topic search (3 Search API requests, which have their
+         * own, stricter limit) waits until the Source list tab is opened, so a start of the launcher doesn't spend them.
+         */
         void loadOnline() {
             new Thread(() -> {
-                List<Suggestion> picked, topics;
+                List<Suggestion> picked;
                 try {
                     picked = listed();
                 } catch (IOException | RuntimeException none) {
                     picked = null; // no network or GitHub busy: the tab says the list couldn't be had
                 }
+                List<Suggestion> p = picked;
+                SwingUtilities.invokeLater(() -> onlineLoaded(p));
+            }, "online-sources").start();
+            if (view.equals("found")) searchTopics();
+        }
+
+        /** Asks a running search's answer to be dropped: a Refresh started a new one. */
+        private int searchRound;
+        private boolean searching;
+
+        /** Searches GitHub by topic (in the background), once per opening of Source list or Refresh on it. */
+        void searchTopics() {
+            if (searching) return;
+            searching = true;
+            searchedOnce = true;
+            int round = ++searchRound;
+            new Thread(() -> {
+                List<Suggestion> topics;
                 try {
                     topics = discovered();
                 } catch (IOException | RuntimeException none) {
                     topics = null;
                 }
-                List<Suggestion> p = picked, t = topics;
-                SwingUtilities.invokeLater(() -> onlineLoaded(p, t));
-            }, "online-sources").start();
+                List<Suggestion> t = topics;
+                SwingUtilities.invokeLater(() -> {
+                    searching = false;
+                    if (round != searchRound) return;
+                    discoveredFailed = t == null;
+                    discovered = t == null ? List.of() : t;
+                    buildOnline();
+                });
+            }, "topic-search").start();
         }
 
-        private void onlineLoaded(List<Suggestion> picked, List<Suggestion> topics) {
+        /** True once the topic search ran (the self-test checks that a start doesn't run it). */
+        boolean searched() { return searchedOnce; }
+        private boolean searchedOnce;
+
+        private void onlineLoaded(List<Suggestion> picked) {
             listedFailed = picked == null;
             listed = picked == null ? List.of() : picked;
-            discoveredFailed = topics == null;
-            discovered = topics == null ? List.of() : topics;
             buildOnline();
             if (view.equals("recommended") && isShowing()) markSeen(); else countUnseen();
         }
 
         /**
          * Refresh: the active sources (Patchbay, mods, devices, themes, so a repository that is gone or back shows),
-         * the author's list, the topic search and the repositories' cards, from GitHub again.
+         * the author's list, the repositories' cards, and, when Source list is open, the topic search, from GitHub again.
          */
         void refreshOnline() {
             changed.run();
@@ -703,6 +732,8 @@ final class Sources {
             counts.clear();
             listed = null;
             discovered = null;
+            searching = false;
+            searchRound++; // a search still running is answered into nothing
             buildOnline();
             loadOnline();
         }
@@ -723,6 +754,7 @@ final class Sources {
             views.show(viewCards, which);
             listActions.setVisible(which.equals("active"));
             if (which.equals("recommended")) markSeen();
+            if (which.equals("found") && discovered == null) searchTopics();
         }
 
         private Set<String> seen() {

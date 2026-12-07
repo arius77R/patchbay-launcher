@@ -251,13 +251,13 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
     if (!is_file(jar)) {
         fail(L"Die Datei app\\launcher.jar fehlt neben dem Programm.\n\nEntpacke die ganze ZIP-Datei in einen Ordner und starte Patchbay Launcher.exe von dort (nicht aus der ZIP-Vorschau).",
              L"Le fichier app\\launcher.jar est absent à côté du programme.\n\nDécompressez tout le fichier ZIP dans un dossier et lancez Patchbay Launcher.exe depuis celui-ci (pas depuis l'aperçu du ZIP).",
-             L"app\\launcher.jar is missing next to the program.\n\nUnpack the whole ZIP file into one folder and start Patchbay Launcher.exe from there (not from the ZIP preview).");
+             L"app\\launcher.jar is missing next to the program.\n\nUnpack the whole ZIP file into one folder and run Patchbay Launcher.exe from there (not from the ZIP preview).");
         return 2;
     }
     if (!find_java(java, LONG_PATH)) {
         fail(L"Bitwig Studio wurde nicht gefunden.\n\nPatchbay Launcher läuft mit der Java von Bitwig Studio. Installiere Bitwig Studio und starte Patchbay Launcher erneut; liegt es in einem eigenen Ordner, wähle diesen Ordner, wenn der Launcher danach fragt.",
              L"Bitwig Studio est introuvable.\n\nPatchbay Launcher utilise le Java fourni avec Bitwig Studio. Installez Bitwig Studio et relancez Patchbay Launcher ; s'il est dans un autre dossier, choisissez ce dossier quand le launcher le demande.",
-             L"Bitwig Studio wasn't found.\n\nPatchbay Launcher runs on the Java that comes with Bitwig Studio. Install Bitwig Studio and start Patchbay Launcher again; if it's in a folder of its own, choose that folder when the launcher asks.");
+             L"Bitwig Studio wasn't found.\n\nPatchbay Launcher runs on the Java that comes with Bitwig Studio. Install Bitwig Studio and run Patchbay Launcher again; if it's in a folder of its own, choose that folder when the launcher asks.");
         return 3;
     }
     static wchar_t cmd[3 * LONG_PATH + 128];

@@ -1,7 +1,7 @@
 ﻿Patchbay Launcher for Windows
 =============================
 
-Installs, updates and starts Patchbay (the mod loader for Bitwig Studio) and
+Installs, updates and opens Patchbay (the mod loader for Bitwig Studio) and
 downloads mods and devices. Unofficial: not made by Bitwig GmbH or Patchbay's authors.
 
 Requirements

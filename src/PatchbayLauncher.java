@@ -16,13 +16,13 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 
 /**
- * Patchbay Launcher: installs, updates and starts Patchbay Mod Loader (BML) on macOS without a
+ * Patchbay Launcher: installs, updates and opens Patchbay Mod Loader (BML) on macOS without a
  * Terminal window. Everything it manages lives in ~/Library/Application Support/PatchbayLauncher.
  * Runs on the Java inside Bitwig Studio.app (java.base + java.desktop only).
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.12";
+    static final String VERSION = "0.9.13";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -185,8 +185,10 @@ public final class PatchbayLauncher {
 
     /** GitHub said no because of its request limit; retrying now will not help. */
     static final class RateLimited extends IOException {
-        RateLimited() {
-            super(t("GitHub is rate-limiting this address. Try again in an hour."));
+        /** until: when GitHub counts again (epoch seconds), -1 when it didn't say. */
+        RateLimited(long until) {
+            super(until > 0 ? t("GitHub is rate-limiting this address until ") + Connection.clock(until) + t(". Until then the launcher shows the lists it kept.")
+                : t("GitHub is rate-limiting this address. Try again in an hour."));
         }
     }
 
@@ -202,11 +204,16 @@ public final class PatchbayLauncher {
      * A failed request is tried once more before that, since a first failure often clears.
      */
     static String httpText(String url) throws IOException {
+        // the known sources' release lists and file trees come from catalog.json (one raw file, outside the hourly limit)
+        String fromCatalog = Catalog.answer(url);
+        if (fromCatalog != null) return fromCatalog;
         Path dir = data().resolve("cache").resolve("http");
         String key = cacheKey(url);
         Path body = dir.resolve(key + ".txt"), tag = dir.resolve(key + ".etag");
         // the window built again for a new look or language: what this run already read is used as it is
         if (System.currentTimeMillis() < reuseUntil && answered.contains(url) && Files.isRegularFile(body)) return Files.readString(body);
+        // read in the last FRESH_FOR (this run or an earlier one) and no Refresh since: the kept answer, no request at all
+        if (fresh(body)) return Files.readString(body);
         IOException last = null;
         for (int attempt = 0; attempt < 2; attempt++) {
             try {
@@ -233,8 +240,27 @@ public final class PatchbayLauncher {
     private static final Set<String> answered = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile long reuseUntil;
 
-    /** A Refresh click: GitHub is asked again, also right after the window was built again. */
-    static void askAgain() { reuseUntil = 0; }
+    /**
+     * A Refresh click: GitHub is asked again, also right after the window was built again, and answers kept
+     * before the click aren't taken as fresh.
+     */
+    static void askAgain() { reuseUntil = 0; askedAgainAt = System.currentTimeMillis(); Catalog.forget(); }
+
+    /** How long a kept answer is used without asking GitHub at all (starts of the launcher close together cost nothing). */
+    static final long FRESH_FOR = 20 * 60_000L;
+    private static volatile long askedAgainAt;
+
+    /** A kept answer younger than FRESH_FOR and written after the last Refresh click. */
+    static boolean fresh(Path body) {
+        if (Boolean.getBoolean("launcher.noFreshCache")) return false;
+        try {
+            if (!Files.isRegularFile(body)) return false;
+            long at = Files.getLastModifiedTime(body).toMillis(), now = System.currentTimeMillis();
+            return at >= askedAgainAt && at <= now + 60_000 && now - at < FRESH_FOR;
+        } catch (IOException unreadable) {
+            return false;
+        }
+    }
 
     private static String cacheKey(String url) {
         try {
@@ -253,8 +279,18 @@ public final class PatchbayLauncher {
             int status;
             try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
             Connection.answered(c, status);
-            if (status == 304) return Files.readString(body);
-            if (status == 403 || status == 429) throw new RateLimited();
+            if (status == 304) {
+                try { Files.setLastModifiedTime(body, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())); } catch (IOException ignored) { }
+                return Files.readString(body); // still the same: fresh again for FRESH_FOR
+            }
+            long left = Connection.header(c, "X-RateLimit-Remaining");
+            boolean retryAfter = c.getHeaderField("Retry-After") != null;
+            if ((status == 403 || status == 429) && Connection.limitedAnswer(status, left, retryAfter)) {
+                long at = Connection.header(c, "X-RateLimit-Reset");
+                if (at < 0 && retryAfter) at = System.currentTimeMillis() / 1000 + Math.max(1, Connection.header(c, "Retry-After"));
+                throw new RateLimited(at);
+            }
+            if (status == 403) throw new IOException("GitHub: HTTP 403 (" + url + ")"); // with requests left: not the limit
             if (status == 404) throw new Gone(url);
             if (status != 200) throw new IOException("GitHub: HTTP " + status + " (" + url + ")");
             String text;
@@ -480,6 +516,24 @@ public final class PatchbayLauncher {
     static boolean patchbayRunning() { return Platform.patchbayRunning(); }
     static void notifyUser(String text) { Platform.notifyUser(text); }
 
+    /** The window in use, so the Bitwig choice (made anywhere) can have its lists read again. */
+    private static volatile PatchbayLauncher current;
+
+    /** Bitwig's place changed (chosen here, or in Patchbay's own window): what the lists say about this Bitwig is read again. */
+    static void bitwigPlaceChanged() {
+        PatchbayLauncher w = current;
+        if (w == null) return;
+        listsAgain(w);
+        w.patchbayPanel.bitwigPlaceRead();
+    }
+
+    /** The other bars and the Mods and Devices lists read this Bitwig again (the panel's own bar was the one used). */
+    private static void listsAgain(PatchbayLauncher w) {
+        BitwigChoice.refreshBars();
+        w.modsPanel.reload();
+        w.devicesPanel.reload();
+    }
+
     static void startPatchbay() throws IOException {
         String v = currentVersion();
         if (v == null) throw new IOException(t("Patchbay isn't installed."));
@@ -496,7 +550,7 @@ public final class PatchbayLauncher {
     private final JComboBox<String> versionBox = new JComboBox<>();
     private final JButton installButton = Theme.button(" ", "primary");
     private final JButton restoreButton = Theme.button(t("Restore Patchbay's mods"), "secondary");
-    private final JButton startButton = Theme.button(t("Start Patchbay"), "start");
+    private final JButton startButton = Theme.button(t("Go Patchbay"), "start");
     private final JProgressBar bar = new JProgressBar(0, 1000);
     private final JLabel statusLabel = Theme.label(" ", Theme.text(13f), Theme.MUTED);
     private final JComboBox<String> languageBox = new JComboBox<>();
@@ -516,6 +570,17 @@ public final class PatchbayLauncher {
     private final Sources.Panel sourcesPanel = new Sources.Panel(this::sourcesChanged, this::newSourcesFound);
     private List<Release> releases = List.of();
     private boolean busy;
+    /** Patchbay inside the launcher: "Go Patchbay" opens it in place of the page (no second window). */
+    private final PatchbayPanel patchbayPanel = new PatchbayPanel(() -> {
+        String v = currentVersion();
+        return PatchbayBackend.detect(v == null ? null : folderOf(v));
+    });
+    /** True while the Patchbay panel is on screen in place of a page. */
+    private boolean panelShown;
+    /** The pages with the panel sliding over them. */
+    private SlideHost slideHost;
+    /** A new look or language picked while Load runs: the window is built again once it is over. */
+    private boolean rebuildAfterLoad;
 
     private void modUpdatesFound(int updates) {
         JButton b = nav.get("gear");
@@ -604,10 +669,16 @@ public final class PatchbayLauncher {
     }
 
     private void select(String key) {
+        if (key.equals("panel")) { // the Patchbay panel (a window rebuilt with it open, or -Dlauncher.tab=panel)
+            if (currentVersion() != null) { showPanel(); return; }
+            key = "patchbay";
+        }
         String kind = null;
         if (key.contains(":")) { kind = key.substring(key.indexOf(':') + 1); key = key.substring(0, key.indexOf(':')); } // e.g. browse:devices
         if (key.equals("mods") || key.equals("devices") || key.equals("themes")) { kind = key; key = "gear"; } // the tabs before My gear and Browse
         shownTab = key;
+        if (panelShown && slideHost != null) slideHost.jump(false); // a tab in the top bar: the panel goes at once
+        panelShown = false;
         boolean library = key.equals("gear") || key.equals("browse");
         cards.show(content, library ? "library" : key);
         barStatuses.show(barStatus, library ? shownKind : "none");
@@ -939,9 +1010,11 @@ public final class PatchbayLauncher {
     private Rectangle keptBounds;
     private int keptState = Frame.NORMAL;
     private String keptTab;
+    private boolean keptPanel;
 
     /** Builds the window again (new language or colours) at the same place, size and tab as the old one. */
     private void rebuild() {
+        if (patchbayPanel.loading()) { rebuildAfterLoad = true; return; } // Load runs in this window: built again once it is over
         reuseUntil = System.currentTimeMillis() + 60_000; // the new window shows the lists already read, without reading them again
         PatchbayLauncher next = new PatchbayLauncher();
         int state = frame.getExtendedState();
@@ -949,6 +1022,7 @@ public final class PatchbayLauncher {
         next.keptBounds = frame.getBounds();
         next.keptState = state & ~Frame.ICONIFIED;
         next.keptTab = shownTab;
+        next.keptPanel = panelShown; // the Patchbay panel open: open again over the same page
         boolean settingsOpen = settings != null && settings.isShowing(); // a look or language picked there: open again over the new window
         frame.dispose();
         next.show();
@@ -1071,6 +1145,17 @@ public final class PatchbayLauncher {
         card.add(body, BorderLayout.CENTER);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         return card;
+    }
+
+    /** Where Bitwig Studio is: found automatically, or pointed to (another drive, a custom folder). Patchbay uses the same place. */
+    private JPanel bitwigSection() {
+        BitwigChoice.Bar bar = new BitwigChoice.Bar(frame, PatchbayLauncher::bitwigPlaceChanged);
+        bar.setBusy(patchbayPanel.loading());
+        JPanel body = new JPanel(new BorderLayout(0, 8));
+        body.setOpaque(false);
+        body.add(Theme.wrapped(t("The launcher and Patchbay both use this Bitwig. If it isn't found, or yours is on another drive, choose it here."), 520, Theme.MUTED, 13f), BorderLayout.NORTH);
+        body.add(bar, BorderLayout.CENTER);
+        return section(Theme.label(t("Bitwig Studio"), Theme.bold(13f), Theme.TEXT), null, body);
     }
 
     /** Saving what the user set up into one file, and bringing it back. */
@@ -1295,7 +1380,7 @@ public final class PatchbayLauncher {
         settings.setLocationRelativeTo(frame);
         JPanel dim = new JPanel() { // the launcher darkened behind Settings
             @Override protected void paintComponent(Graphics g) {
-                g.setColor(new Color(0, 0, 0, 140));
+                g.setColor(Theme.look().dark() || Theme.look().classic() ? new Color(0, 0, 0, 140) : new Color(0x14, 0x15, 0x18, 96)); // light: a veil, not a black
                 g.fillRect(0, 0, getWidth(), getHeight());
             }
         };
@@ -1331,7 +1416,7 @@ public final class PatchbayLauncher {
         list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         list.add(lookRow(Theme.Look.MODERN_DARK, t("Modern dark"), t("default"), new Color[] { new Color(0x121212), new Color(0x1C1C1C), new Color(0xFF6A1A) }));
         list.add(Box.createVerticalStrut(6));
-        list.add(lookRow(Theme.Look.MODERN_LIGHT, t("Modern light"), "", new Color[] { new Color(0xFBFBF9), new Color(0xF4F4F1), new Color(0xF2600F) }));
+        list.add(lookRow(Theme.Look.MODERN_LIGHT, t("Modern light"), "", new Color[] { new Color(0xE5E5DF), new Color(0xFFFFFF), new Color(0xF2600F) }));
         list.add(Box.createVerticalStrut(6));
         list.add(lookRow(Theme.Look.CLASSIC, t("Classic"), "", new Color[] { new Color(0xC0C0C0), Color.WHITE, new Color(0x000080) }));
         if (Theme.look().classic()) {
@@ -1381,7 +1466,7 @@ public final class PatchbayLauncher {
                 }
                 g2.setColor(on ? Theme.ACCENT_SEL : getModel().isRollover() && isEnabled() ? Theme.HEAD : Theme.WELL);
                 g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
-                g2.setColor(on ? Theme.ACCENT : Theme.ring(this) ? Theme.ACCENT : Theme.LINE);
+                g2.setColor(on ? Theme.ACCENT : Theme.ring(this) ? Theme.ACCENT : Theme.CTRL);
                 Theme.roundRect(g2, 0, 0, getWidth() - 1, getHeight() - 1, 6);
                 g2.dispose();
                 super.paintComponent(g);
@@ -1442,6 +1527,8 @@ public final class PatchbayLauncher {
         JPanel col = new JPanel();
         col.setOpaque(false);
         col.setLayout(new BoxLayout(col, BoxLayout.Y_AXIS));
+        col.add(bitwigSection());
+        col.add(Box.createVerticalStrut(12));
         col.add(backupSection());
         col.add(Box.createVerticalStrut(12));
 
@@ -1467,10 +1554,35 @@ public final class PatchbayLauncher {
         col.add(section(null, null, memory));
         col.add(Box.createVerticalStrut(12));
 
-        JPanel about = new JPanel(new BorderLayout());
+        Set<String> skippedMaps = MapPacks.skippedVersions();
+        if (!skippedMaps.isEmpty()) {
+            JButton askAgain = Theme.button(t("Ask about maps again"), "secondary");
+            askAgain.addActionListener(e -> {
+                MapPacks.unskipAll();
+                if (settings != null) settings.dispose();
+                SwingUtilities.invokeLater(this::showSettings);
+            });
+            JPanel mapsSkip = new JPanel(new BorderLayout(12, 0));
+            mapsSkip.setOpaque(false);
+            mapsSkip.add(Theme.wrapped(t("You chose \"Don't ask again\" for map packs on these Bitwig versions: ")
+                + String.join(", ", skippedMaps) + t(". Ask again clears that, so Go Patchbay and Load offer the pack when one is available."),
+                420, Theme.MUTED, 13f), BorderLayout.CENTER);
+            mapsSkip.add(Theme.row(8, askAgain), BorderLayout.EAST);
+            col.add(section(null, null, mapsSkip));
+            col.add(Box.createVerticalStrut(12));
+        }
+
+        JPanel about = new JPanel(new BorderLayout(0, 10));
         about.setOpaque(false);
-        about.add(Theme.wrapped(aboutText(), 620, Theme.MUTED, 13f), BorderLayout.CENTER);
-        col.add(section(null, null, about));
+        about.add(Theme.wrapped(aboutText(), 620, Theme.MUTED, 13f), BorderLayout.NORTH);
+        JButton official = Theme.button("github.com/arius77R/patchbay-launcher", "secondary");
+        official.addActionListener(e -> browse(PROJECT));
+        JPanel note = new JPanel(new BorderLayout(12, 0));
+        note.setOpaque(false);
+        note.add(Theme.wrapped(officialNote(), 420, Theme.TEXT, 13f), BorderLayout.CENTER);
+        note.add(Theme.row(8, official), BorderLayout.EAST);
+        about.add(note, BorderLayout.CENTER);
+        col.add(section(Theme.label(t("About"), Theme.bold(13f), Theme.TEXT), null, about));
         col.setAlignmentX(Component.LEFT_ALIGNMENT);
         return col;
     }
@@ -1497,6 +1609,11 @@ public final class PatchbayLauncher {
     /** Who makes the launcher and where to report its problems: shown on hovering the two buttons in the bottom bar. */
     static String aboutText() {
         return t("Patchbay Launcher is an unofficial project made and supported by Marius R. It is not part of Patchbay: please report problems with the launcher on its GitHub page, not to the authors of Patchbay.");
+    }
+
+    /** Where the official launcher is published; the same sentence is at the top of the README. */
+    static String officialNote() {
+        return t("The official Patchbay Launcher is only published at github.com/arius77R/patchbay-launcher. Other copies or renamed versions are not made or supported by me.");
     }
 
     /** "Report a problem" and "Project page", small, for the bottom bar; hovering either explains whose project this is. */
@@ -1526,6 +1643,12 @@ public final class PatchbayLauncher {
     }
 
     private void show() {
+        // coming back from Patchbay's window: a Bitwig chosen there is taken over
+        frame.addWindowFocusListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowGainedFocus(java.awt.event.WindowEvent e) {
+                new Thread(() -> { if (BitwigChoice.sync()) SwingUtilities.invokeLater(PatchbayLauncher::bitwigPlaceChanged); }, "bitwig-sync").start();
+            }
+        });
         dockButton.addActionListener(e -> addToDockClicked());
         dockButton.setVisible(false);
         new Thread(() -> {
@@ -1549,13 +1672,39 @@ public final class PatchbayLauncher {
         root.setBackground(Theme.WELL);
         root.add(topBar(), BorderLayout.NORTH);
         root.add(bottomBar(), BorderLayout.SOUTH);
-        root.add(content, BorderLayout.CENTER);
+        slideHost = new SlideHost(content, patchbayPanel);
+        root.add(slideHost, BorderLayout.CENTER);
         frame.setContentPane(root);
+        // Esc: from the Patchbay panel back to the launcher's page
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0), "panelBack");
+        root.getActionMap().put("panelBack", new AbstractAction() {
+            @Override public void actionPerformed(java.awt.event.ActionEvent e) { if (panelShown && !patchbayPanel.escape()) hidePanel(); }
+        });
+        patchbayPanel.onBitwigChanged = () -> listsAgain(this);
+        JButton back = Theme.button("← " + t("Launcher"), "secondary");
+        back.setToolTipText(t("Back to the launcher (Esc)"));
+        back.addActionListener(e -> hidePanel());
+        Theme.Switch minimize = new Theme.Switch("true".equals(I18n.setting("minimizeAfterLoad")), t("Minimize Launcher after Load"),
+            on -> I18n.remember("minimizeAfterLoad", String.valueOf(on)));
+        JLabel minimizeLabel = Theme.label(t("Minimize Launcher after Load"), Theme.text(13f), Theme.MUTED);
+        minimizeLabel.setLabelFor(minimize);
+        minimizeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        minimizeLabel.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) { minimize.doClick(); }
+        });
+        JPanel minimizeRow = Theme.row(8, minimize, minimizeLabel);
+        minimizeRow.setLayout(new GridBagLayout());
+        patchbayPanel.actions.add(minimizeRow);
+        patchbayPanel.actions.add(Box.createHorizontalStrut(12));
+        patchbayPanel.actions.add(back);
+        patchbayPanel.onLoaded = this::waitForBitwig;
+        patchbayPanel.addPropertyChangeListener("loading", e -> loadingChanged(Boolean.TRUE.equals(e.getNewValue())));
         // Cmd+F (Ctrl+F on Windows and Linux): to the search field of the list on screen
         root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
             KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_F, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()), "search");
         root.getActionMap().put("search", new AbstractAction() {
             @Override public void actionPerformed(java.awt.event.ActionEvent e) {
+                if (panelShown) { patchbayPanel.find(); return; }
                 if (!shownTab.equals("gear") && !shownTab.equals("browse")) return;
                 if (shownKind.equals("mods")) modsPanel.focusSearch();
                 if (shownKind.equals("devices")) devicesPanel.focusSearch();
@@ -1568,7 +1717,7 @@ public final class PatchbayLauncher {
         }
         java.net.URL iconUrl = PatchbayLauncher.class.getResource("/icon-128.png");
         if (iconUrl != null) frame.setIconImage(new ImageIcon(iconUrl).getImage());
-        frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE); // closing asks first while Load runs
         frame.setMinimumSize(new Dimension(980, 640));
         if (keptBounds != null) {
             frame.setBounds(keptBounds);
@@ -1581,7 +1730,11 @@ public final class PatchbayLauncher {
             frame.setLocationRelativeTo(null);
         }
         frame.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowClosing(java.awt.event.WindowEvent e) { saveWindow(); }
+            @Override public void windowClosing(java.awt.event.WindowEvent e) {
+                if (!closeAllowed()) return;
+                saveWindow();
+                System.exit(0);
+            }
         });
         frame.addComponentListener(new java.awt.event.ComponentAdapter() {
             private void note() { if (frame.getExtendedState() == Frame.NORMAL) normalBounds = frame.getBounds(); }
@@ -1592,7 +1745,8 @@ public final class PatchbayLauncher {
         refreshLocal();
         String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "gear");
         String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
-        select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes").contains(tabKey) ? tab : "patchbay");
+        select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes", "panel").contains(tabKey) ? tab : "patchbay");
+        if (keptPanel && currentVersion() != null) { slideHost.jump(true); showPanel(); }
         frame.setVisible(true);
         if (Theme.look().classic()) // Classic Look: the title bar in its own title colours (Windows 11; Windows 10 keeps its own)
             WindowsTitleBar.paint(frame, Theme.look().dark(), ClassicLook.c("title1"), ClassicLook.c("titleText"), Theme.LINE);
@@ -2089,51 +2243,210 @@ public final class PatchbayLauncher {
         }, "launcher-self-update").start();
     }
 
+    /** "Go Patchbay": Patchbay's panel in this window (mods, ticks, Load), instead of Patchbay's own window. */
     private void start() {
-        if (patchbayRunning()) {
-            JOptionPane.showMessageDialog(frame, t("Patchbay is already running."),
-                "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
+        if (currentVersion() == null) return;
         setBusy(true, t("Checking the Bitwig version…"));
         new Thread(() -> {
+            boolean found = BitwigChoice.effective() != null || System.getProperty("launcher.bitwig") != null;
             String bitwig = Platform.bitwigVersion(), cur = currentVersion();
             Path root = cur == null ? null : folderOf(cur);
             List<String> covered = Compat.versions(root, Platform.suffix());
-            boolean unsupported = bitwig != null && !covered.isEmpty() && Compat.target(root, bitwig, Platform.suffix()) == null;
+            boolean noMap = bitwig != null && !covered.isEmpty() && Compat.target(root, bitwig, Platform.suffix()) == null;
+            MapCheck check = mapCheck(bitwig, cur, root);
             SwingUtilities.invokeLater(() -> {
                 setBusy(false, "");
-                if (!unsupported || startAnyway(bitwig, cur, covered)) launch();
+                if (!found) { // Bitwig Studio isn't where the launcher looks: offer to point to it (the panel's own Bitwig bar does too)
+                    int pick = bitwigNotFound();
+                    if (pick == 0) BitwigChoice.dialog(frame, () -> { bitwigPlaceChanged(); start(); });
+                    else if (pick == 1) showPanel();
+                    return;
+                }
+                mapDecision(frame, bitwig, cur, covered, check, noMap, t("Open anyway"),
+                    () -> getMap(check.offer(), bitwig, cur, PatchbayLauncher.this::showPanel),
+                    PatchbayLauncher.this::showPanel);
             });
         }, "bitwig-check").start();
     }
 
+    /** For the panel's Load: the map pack download with the launcher's progress bar, then AFTER runs. */
+    static void getMapThen(List<MapPacks.Pack> offer, String bitwig, String patchbay, Runnable after) {
+        PatchbayLauncher w = current;
+        if (w != null) w.getMap(offer, bitwig, patchbay, after);
+    }
+
+    /**
+     * Whether a map pack for this Bitwig is on offer: packs from the release list (via catalog.json when it answers,
+     * else GitHub's API / kept cache), minus ones already in maps/. reachable=false when offline or the limit left
+     * nothing to read — then Go Patchbay / Load must not ask and must not block.
+     */
+    record MapCheck(List<MapPacks.Pack> offer, boolean reachable) { }
+
+    static MapCheck mapCheck(String bitwig, String patchbay, Path root) {
+        try {
+            List<MapPacks.Pack> found = MapPacks.find(httpText(api()), Platform.suffix(), bitwig, patchbay);
+            return new MapCheck(MapPacks.notInstalled(found, root, bitwig, Platform.suffix()), true);
+        } catch (IOException | RuntimeException offline) {
+            return new MapCheck(List.of(), false);
+        }
+    }
+
+    /** The map packs on offer for this Bitwig; empty when none or offline (prefer mapCheck when the reachable flag matters). */
+    static List<MapPacks.Pack> mapPacksFor(String bitwig, String patchbay) {
+        Path root = patchbay == null ? null : folderOf(patchbay);
+        return mapCheck(bitwig, patchbay, root).offer();
+    }
+
+    /**
+     * Go Patchbay / Load: offer a missing pack, or warn when there is no map and nothing to download.
+     * Offline / limit (reachable=false): go on without asking. "Don't ask again" is per Bitwig version.
+     */
+    static void mapDecision(Component owner, String bitwig, String patchbay, List<String> covered,
+                            MapCheck check, boolean noMap, String goOn, Runnable getMap, Runnable goAhead) {
+        if (check == null || !check.reachable()) { goAhead.run(); return; } // offline / limit: do not block
+        boolean skip = MapPacks.skipped(bitwig);
+        if (!check.offer().isEmpty() && !skip) {
+            int pick = mapOfferPrompt(owner, bitwig, check.offer().get(0), goOn);
+            if (pick == 0) getMap.run();
+            else if (pick == 1) goAhead.run();
+            return;
+        }
+        if (noMap && !skip) {
+            int pick = mapPrompt(owner, bitwig, patchbay, covered, false, goOn);
+            if (pick == 1) goAhead.run();
+            return;
+        }
+        goAhead.run();
+    }
+
+    private void showPanel() {
+        panelShown = true;
+        barStatuses.show(barStatus, "none");
+        for (JButton b : nav.values()) { b.putClientProperty("current", false); b.repaint(); }
+        patchbayPanel.shown();
+        if (slideHost != null) slideHost.slide(true, null);
+    }
+
+    /** "← Launcher" or Esc: the panel slides away, the page it covered is back as it was. */
+    private void hidePanel() {
+        if (!panelShown) return;
+        panelShown = false;
+        slideHost.slide(false, () -> { if (!panelShown) select(shownTab); });
+    }
+
+    /** 0: Choose Bitwig…, 1: start anyway, otherwise cancelled. */
+    private int bitwigNotFound() {
+        String choose = t("Choose Bitwig…"), anyway = t("Start anyway"), cancel = t("Cancel");
+        return JOptionPane.showOptionDialog(frame, Theme.message(t("Bitwig Studio wasn't found, so Patchbay would say it hasn't been chosen. If it is installed somewhere else, for example on another drive, choose where.")),
+            "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, new String[] { choose, anyway, cancel }, choose);
+    }
+
+    /**
+     * A map pack for this Bitwig is on the release list and not installed yet: offer to get it.
+     * 0: Get map, 1: go on (goOn names the key); when "Don't ask again" is ticked on go-on, that Bitwig is remembered.
+     * The dialog names the proposed pack version when the file name has one (e.g. map pack 2.0.0-dev.15 for Bitwig 6.1.7).
+     */
+    static int mapOfferPrompt(Component owner, String bitwig, MapPacks.Pack pack, String goOn) {
+        JCheckBox quiet = new JCheckBox(t("Don't ask again for Bitwig ") + bitwig);
+        quiet.setOpaque(false);
+        String packVer = MapPacks.packVersion(pack, Platform.suffix(), bitwig);
+        String which = packVer == null
+            ? t("A map pack for your Bitwig is available.")
+            : t("Proposed: map pack ") + packVer + t(" for Bitwig ") + bitwig + ".";
+        String message = "<html><body style='width:420px'><p><b>" + t("Get the map for Bitwig ") + bitwig + "?</b></p><br>"
+            + "<p>" + which + " " + t("The launcher can download it and add it to Patchbay's maps folder, as Import Map would.")
+            + "</p></body></html>";
+        JPanel box = new JPanel(new BorderLayout(0, 12));
+        box.setOpaque(false);
+        box.add(new JLabel(message), BorderLayout.CENTER);
+        box.add(quiet, BorderLayout.SOUTH);
+        String cancel = t("Cancel"), anyway = goOn, get = t("Get the map for Bitwig ") + bitwig;
+        int pick = JOptionPane.showOptionDialog(owner, box, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+            null, new String[] { get, anyway, cancel }, get);
+        if (pick == 1 && quiet.isSelected()) MapPacks.skip(bitwig);
+        return pick;
+    }
+
     /**
      * Patchbay has no map for the installed Bitwig, so it would stop with "exit code 1": says so in words,
-     * with the Bitwig versions this Patchbay covers. True when the user starts it all the same.
+     * with the Bitwig versions this Patchbay covers. 0: get the map pack (when one is on offer), 1: go on all the same (goOn names it), otherwise cancelled.
      */
-    private boolean startAnyway(String bitwig, String patchbay, List<String> covered) {
+    static int mapPrompt(Component owner, String bitwig, String patchbay, List<String> covered, boolean canGet, String goOn) {
         String list = covered.size() <= 6 ? String.join(", ", covered) : String.join(", ", covered.subList(0, 5)) + " … " + covered.get(covered.size() - 1);
         String message = "<html><body style='width:420px'><p><b>Patchbay " + patchbay + t(" doesn't support your Bitwig ") + bitwig + ".</b></p><br>"
             + "<p>" + t("Supported Bitwig versions (") + Compat.platformName(Platform.suffix()) + "): " + list + "</p><br><p>"
-            + t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map), or install a supported Bitwig version.")
+            + (canGet ? t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). The launcher can get the map pack for your Bitwig from Patchbay's releases and add it, or you can install a supported Bitwig version.")
+                : t("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). Get the map pack for your Bitwig from Patchbay's \"maps\" release and add it on the Maps page in Patchbay (Import Map), or install a supported Bitwig version."))
             + "</p></body></html>";
-        String cancel = t("Cancel"), anyway = t("Start anyway");
-        int pick = JOptionPane.showOptionDialog(frame, message, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
-            null, new String[] { anyway, cancel }, cancel);
-        return pick == 0;
+        String cancel = t("Cancel"), anyway = goOn, get = t("Get the map for Bitwig ") + bitwig;
+        String[] keys = canGet ? new String[] { get, anyway, cancel } : new String[] { anyway, cancel };
+        int pick = JOptionPane.showOptionDialog(owner, message, "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
+            null, keys, canGet ? get : cancel);
+        return canGet ? pick : (pick == 0 ? 1 : -1);
     }
 
-    private void launch() {
-        try {
-            startPatchbay();
-            setBusy(true, t("Starting Patchbay…"));
-            javax.swing.Timer quit = new javax.swing.Timer(2500, e -> System.exit(0));
-            quit.setRepeats(false);
-            quit.start();
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(frame, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+    /** Downloads and adds the map pack for the user's Bitwig (what Import Map does by hand), then goes on (after). */
+    void getMap(List<MapPacks.Pack> offer, String bitwig, String patchbay, Runnable after) {
+        setBusy(true, t("Getting the map for Bitwig ") + bitwig + "…");
+        Path root = folderOf(patchbay);
+        new Thread(() -> {
+            IOException last = null;
+            for (MapPacks.Pack pack : offer) {
+                try {
+                    MapPacks.fetch(pack, root, (done, total) -> SwingUtilities.invokeLater(() -> {
+                        if (total > 0) bar.setValue((int) (done * 1000 / total)); else bar.setIndeterminate(true);
+                        statusLabel.setText(t("Getting the map for Bitwig ") + bitwig + ": " + done / 1_000_000 + " MB" + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
+                    }));
+                    SwingUtilities.invokeLater(() -> { setBusy(false, t("Map for Bitwig ") + bitwig + t(" added.")); modsPanel.reload(); devicesPanel.reload(); after.run(); });
+                    return;
+                } catch (IOException ex) {
+                    last = ex; // this pack failed: the next one on offer
+                }
+            }
+            String why = last == null ? "" : String.valueOf(last.getMessage());
+            SwingUtilities.invokeLater(() -> {
+                setBusy(false, "");
+                JOptionPane.showMessageDialog(frame, t("The map for Bitwig ") + bitwig + t(" couldn't be added: ") + why, "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+            });
+        }, "map-pack").start();
+    }
+
+    /**
+     * Load worked: Patchbay's script has started Bitwig. Its window takes a while; once Bitwig's process is there
+     * (asked every 500 ms, for up to 30 s) the panel says so and, when the switch is on, the launcher goes to the Dock
+     * or taskbar. Some Linux desktops ignore minimizing.
+     */
+    private void waitForBitwig() {
+        new Thread(() -> {
+            long until = System.currentTimeMillis() + Long.getLong("launcher.bitwigWaitMs", 30_000);
+            boolean up = false;
+            while (System.currentTimeMillis() < until && !(up = bitwigRunning())) {
+                try { Thread.sleep(500); } catch (InterruptedException stop) { return; }
+            }
+            boolean running = up;
+            SwingUtilities.invokeLater(() -> {
+                if (patchbayPanel.loading()) return;
+                patchbayPanel.status(running ? t("Bitwig is running with your mods.") : t("Bitwig hasn't appeared yet; it may still be starting."));
+                if (running && "true".equals(I18n.setting("minimizeAfterLoad")) && frame.isDisplayable())
+                    frame.setExtendedState(frame.getExtendedState() | Frame.ICONIFIED);
+            });
+        }, "bitwig-wait").start();
+    }
+
+    /** While Load runs the window isn't built again (look, language): that waits until Load is over. */
+    private void loadingChanged(boolean loading) {
+        if (!loading && rebuildAfterLoad) {
+            rebuildAfterLoad = false;
+            SwingUtilities.invokeLater(this::rebuild);
         }
+    }
+
+    /** Closing the window while Load runs: Patchbay goes on and starts Bitwig, but the launcher can't report how it went. */
+    private boolean closeAllowed() {
+        if (!patchbayPanel.loading()) return true;
+        String close = t("Close anyway"), stay = t("Keep the launcher open");
+        return JOptionPane.showOptionDialog(frame, t("Load is still running. Patchbay goes on preparing and starts Bitwig without the launcher, but you won't see whether it worked."),
+            "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, new String[] { close, stay }, stay) == 0;
     }
 
     public static void main(String[] args) throws Exception {
@@ -2152,7 +2465,10 @@ public final class PatchbayLauncher {
         SwingUtilities.invokeLater(() -> {
             try {
                 Theme.install();
-                new PatchbayLauncher().show();
+                BitwigChoice.sync(); // the Bitwig chosen here and in Patchbay's settings are one
+                PatchbayLauncher w = new PatchbayLauncher();
+                current = w;
+                w.show();
             } catch (Throwable t) {
                 startFailed(t);
             }
@@ -2234,6 +2550,525 @@ public final class PatchbayLauncher {
             check(Themes.failedNote(List.of()).isEmpty() && Themes.failedNote(List.of("a/b: x")).contains("a/b: x"), "a theme source that can't be read is named");
         }
 
+        /** A start reads the author's list only; the 3 topic searches (Search API) wait for the Source list tab. */
+        private static void fakeBitwig(Path exe, Path jar, byte[] jarBytes, boolean executable) throws IOException {
+            Files.createDirectories(exe.getParent());
+            Files.writeString(exe, "#!/bin/sh\nsleep 1\n");
+            if (executable) exe.toFile().setExecutable(true);
+            Files.createDirectories(jar.getParent());
+            Files.write(jar, jarBytes);
+        }
+
+        /** Pointing to Bitwig: per-system checks on fake installs on "another drive", the choice kept in the launcher's and Patchbay's settings, both ways. */
+        static void bitwigChoiceTest() throws Exception {
+            Path drive;
+            try { drive = Files.createDirectories(Path.of("/mnt/otherdrive")); } catch (IOException | RuntimeException e) { drive = Files.createTempDirectory("otherdrive"); }
+            drive = Files.createTempDirectory(drive, "t");
+            byte[] jar = "fake bitwig.jar 6.1.7".getBytes(StandardCharsets.UTF_8);
+            Path win = drive.resolve("Bitwig Studio"), winExe = win.resolve("Bitwig Studio.exe");
+            fakeBitwig(winExe, win.resolve("bin/bitwig.jar"), jar, false);
+            Path mac = drive.resolve("Volumes/Music/Bitwig Studio.app"), macExe = mac.resolve("Contents/MacOS/BitwigStudio");
+            fakeBitwig(macExe, mac.resolve("Contents/Java/bitwig.jar"), jar, true);
+            Path lin = drive.resolve("opt/bitwig-studio"), linExe = lin.resolve("bitwig-studio");
+            fakeBitwig(linExe, lin.resolve("bin/bitwig.jar"), jar, true);
+            Path linLink = drive.resolve("usr-bin/bitwig-studio");
+            Files.createDirectories(linLink.getParent());
+            Files.createSymbolicLink(linLink, linExe);
+            BitwigChoice.Os W = BitwigChoice.Os.WINDOWS, M = BitwigChoice.Os.MAC, L = BitwigChoice.Os.LINUX;
+
+            check(winExe.equals(BitwigChoice.check(winExe, W).exe()) && winExe.equals(BitwigChoice.check(win, W).exe())
+                && winExe.equals(BitwigChoice.check(win.resolve("bin"), W).exe()) && winExe.equals(BitwigChoice.check(drive, W).exe()),
+                "Windows: Bitwig Studio.exe, its folder, its bin folder or the folder above are all accepted");
+            check(BitwigChoice.check(win.resolve("bin/bitwig.jar"), W).problem() != null && BitwigChoice.check(drive.resolve("nope"), W).problem() != null,
+                "Windows: another file and a missing path are refused with a reason");
+            check(macExe.equals(BitwigChoice.check(mac, M).exe()) && macExe.equals(BitwigChoice.check(macExe, M).exe()) && macExe.equals(BitwigChoice.check(mac.getParent(), M).exe()),
+                "macOS: the .app, its executable and the folder holding it are accepted, and give the executable");
+            check(BitwigChoice.check(mac.resolve("Contents"), M).problem() != null, "macOS: a folder that isn't the app is refused");
+            check(linExe.equals(BitwigChoice.check(linExe, L).exe()) && linExe.equals(BitwigChoice.check(lin, L).exe())
+                && linExe.equals(BitwigChoice.check(lin.resolve("bin"), L).exe()) && linExe.equals(BitwigChoice.check(lin.getParent(), L).exe()),
+                "Linux: the program, its install folder, bin and the folder above are accepted");
+            check(linLink.equals(BitwigChoice.check(linLink, L).exe()), "Linux: a link like /usr/bin/bitwig-studio is accepted (Bitwig's files are beside what it points to)");
+            Path plain = drive.resolve("plain");
+            Files.createDirectories(plain);
+            Files.writeString(plain.resolve("bitwig-studio"), "x");
+            plain.resolve("bitwig-studio").toFile().setExecutable(true);
+            check(BitwigChoice.check(plain, L).problem() != null && BitwigChoice.check(plain.resolve("bitwig-studio"), L).problem().contains("bin/bitwig.jar"),
+                "Linux: a program without Bitwig's bin/bitwig.jar beside it is refused, naming the file");
+            Path flat = drive.resolve("var/lib/flatpak/app/com.bitwig.BitwigStudio/files/bitwig-studio");
+            fakeBitwig(flat.resolve("bitwig-studio"), flat.resolve("bin/bitwig.jar"), jar, true);
+            check(BitwigChoice.check(flat, L).ok() && BitwigChoice.check(flat, L).note() != null && BitwigChoice.check(lin, L).note() == null, "Linux: a Flatpak path is accepted with a note");
+
+            // the choice: kept in the launcher's settings and in Patchbay's, which keeps its other settings
+            Path props = Devices.patchbaySettings().resolve("bml.properties");
+            Files.createDirectories(props.getParent());
+            Files.writeString(props, "mods.disabled=a-mod\nui.mods.show=All\n");
+            I18n.remember("bitwigPath", "");
+            I18n.remember("bitwigSeen", "");
+            BitwigChoice.choose(winExe);
+            Properties kept = new Properties();
+            try (java.io.Reader r = Files.newBufferedReader(props, StandardCharsets.UTF_8)) { kept.load(r); }
+            check(winExe.toString().equals(I18n.setting("bitwigPath")) && winExe.toString().equals(kept.getProperty("bitwig.executable"))
+                && "a-mod".equals(kept.getProperty("mods.disabled")) && "All".equals(kept.getProperty("ui.mods.show")),
+                "choosing writes the launcher's setting and Patchbay's bitwig.executable, and keeps Patchbay's other settings");
+            check(BitwigChoice.chosen().equals(winExe) && !BitwigChoice.sync(), "the launcher's choice and Patchbay's agree: nothing to take over");
+            BitwigChoice.reset();
+            kept.clear();
+            try (java.io.Reader r = Files.newBufferedReader(props, StandardCharsets.UTF_8)) { kept.load(r); }
+            check(BitwigChoice.chosen() == null && kept.getProperty("bitwig.executable") == null && "a-mod".equals(kept.getProperty("mods.disabled")),
+                "Use auto-detect drops the choice from both and keeps Patchbay's other settings");
+
+            // both ways: Patchbay's own chooser writes the key; a lost key is written back
+            // the stand-in must match -Dlauncher.os (BitwigChoice.sync checks Os.current())
+            BitwigChoice.Os curOs = BitwigChoice.Os.current();
+            Path other = switch (curOs) {
+                case WINDOWS -> drive.resolve("opt2/Bitwig Studio/Bitwig Studio.exe");
+                case MAC -> drive.resolve("opt2/Bitwig Studio.app/Contents/MacOS/BitwigStudio");
+                case LINUX -> drive.resolve("opt2/bitwig-studio");
+            };
+            Path otherJar = switch (curOs) {
+                case WINDOWS, LINUX -> other.getParent().resolve("bin/bitwig.jar");
+                case MAC -> other.getParent().getParent().resolve("Java/bitwig.jar");
+            };
+            fakeBitwig(other, otherJar, "second".getBytes(StandardCharsets.UTF_8), curOs != BitwigChoice.Os.WINDOWS);
+            BitwigChoice.choose(switch (curOs) {
+                case WINDOWS -> winExe;
+                case MAC -> macExe;
+                case LINUX -> linExe;
+            });
+            boolean[] told = { false };
+            BitwigChoice.onExternalChange = () -> told[0] = true;
+            kept.clear();
+            try (java.io.Reader r = Files.newBufferedReader(props, StandardCharsets.UTF_8)) { kept.load(r); }
+            kept.setProperty("bitwig.executable", other.toString());
+            try (java.io.Writer w = Files.newBufferedWriter(props, StandardCharsets.UTF_8)) { kept.store(w, "BML configuration"); }
+            check(BitwigChoice.sync() && told[0] && other.toString().equals(I18n.setting("bitwigPath")), "a Bitwig chosen in Patchbay's own window becomes the launcher's choice");
+            check(!BitwigChoice.sync(), "…and is taken over once");
+            kept.setProperty("bitwig.executable", drive.resolve("gone/bitwig-studio").toString());
+            try (java.io.Writer w = Files.newBufferedWriter(props, StandardCharsets.UTF_8)) { kept.store(w, "BML configuration"); }
+            check(!BitwigChoice.sync() && other.toString().equals(BitwigChoice.patchbayValue()), "a path that isn't a Bitwig written into Patchbay's settings is put right with the launcher's choice");
+            kept.remove("bitwig.executable");
+            try (java.io.Writer w = Files.newBufferedWriter(props, StandardCharsets.UTF_8)) { kept.store(w, "BML configuration"); }
+            BitwigChoice.sync();
+            check(other.toString().equals(BitwigChoice.patchbayValue()), "a lost bitwig.executable (new settings folder) is written back from the launcher's choice");
+            check(other.equals(Platform.chosenBitwig()) && other.equals(BitwigChoice.effective()), "Patchbay's setting is what the launcher's own code reads: Load uses it");
+            BitwigChoice.onExternalChange = () -> { };
+
+            // the version of a Bitwig in a custom place: by its bitwig.jar's SHA-256 in the maps' builds.json
+            Path pb = Files.createTempDirectory("pb-root");
+            String sha = HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(jar));
+            Files.createDirectories(pb.resolve("maps/p1"));
+            Files.writeString(pb.resolve("maps/p1/builds.json"), "{\"builds\":[{\"build_key\":\"k\",\"bitwig_version\":\"6.1.7\",\"platform\":\"linux\",\"architecture\":\"x64\",\"bitwig_jar_sha256\":\"" + sha + "\"}]}");
+            check("6.1.7".equals(Compat.versionBySha(pb, sha, "linux")) && Compat.versionBySha(pb, sha, "windows") == null && Compat.versionBySha(pb, "00", "linux") == null,
+                "a Bitwig in a custom place is recognised by its bitwig.jar's SHA-256 in the maps");
+
+            I18n.remember("bitwigPath", "");
+            I18n.remember("bitwigSeen", "");
+            Files.writeString(props, "");
+        }
+
+        /** Mods list defaults as Patchbay's window shows them: no saved tick means on, except unavailable mods and ones set aside. */
+        static void modsDefaultTest() throws Exception {
+            Path settings = Files.createTempDirectory("modsdef");
+            String keep = System.getProperty("launcher.bmlsettings");
+            System.setProperty("launcher.bmlsettings", settings.toString());
+            try {
+                Map<String, Object> plain = Map.of("id", "a"), v3 = Map.of("id", "b", "manifest_version", 3.0);
+                check(Mods.enabledOrDefault("fresh", plain, false), "a mod just installed, with no saved tick, is on (as in Patchbay)");
+                check(!Mods.enabledOrDefault("fresh", plain, true), "no saved tick and not available on this Bitwig: off");
+                check(!Mods.enabledOrDefault("fresh", v3, false) && !Mods.enabledOrDefault("fresh", null, false), "a manifest_version 3 parent, or one that can't be read, starts off");
+                Files.writeString(settings.resolve("enabled-mods.properties"), "mod.fresh=false\nmod.on=true\n");
+                check(!Mods.enabledOrDefault("fresh", plain, false) && Mods.enabledOrDefault("on", v3, true), "a saved tick wins over the default");
+                check(!Mods.enabled("other"), "the plain tick reader (used by Load-time checks) still reads only saved ticks");
+                Files.writeString(settings.resolve("bml.properties"), "mods.disabled=x, y\n");
+                check(Mods.disabledInPatchbay().equals(Set.of("x", "y")), "mods set aside in Patchbay (mods.disabled) are read");
+            } finally {
+                if (keep == null) System.clearProperty("launcher.bmlsettings"); else System.setProperty("launcher.bmlsettings", keep);
+            }
+        }
+
+        /** Map packs for a Bitwig newer than the Patchbay zip (6.1.10, issue #14): found in the release list, checked, and added to maps/. */
+        static void mapPacksTest() throws Exception {
+            String json = "[{\"tag_name\":\"maps\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"digest\":\"sha256:AA\",\"updated_at\":\"2026-12-07T10:44:00Z\"},"
+                + "{\"name\":\"patchbay-map-windows-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/w15.zip\"},{\"name\":\"patchbay-map-linux-6.1.1-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/l611.zip\"}]},"
+                + "{\"tag_name\":\"0.36.0-dev.17\",\"assets\":[{\"name\":\"BML-0.36.0-dev.17-linux.zip\",\"browser_download_url\":\"https://x/BML.zip\"},"
+                + "{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.14.zip\",\"browser_download_url\":\"https://x/17/patchbay-map-linux-6.1.10-2.0.0-dev.14.zip\",\"updated_at\":\"2026-12-02T12:00:00Z\"}]}]";
+            List<MapPacks.Pack> found = MapPacks.find(json, "linux", "6.1.10", "0.36.0-dev.17");
+            check(found.size() == 2 && found.get(0).name().endsWith("dev.15.zip") && found.get(0).sha().equals("AA")
+                && found.get(1).name().endsWith("dev.14.zip"),
+                "packs for the user's Bitwig and platform only: newest pack version first (maps release beats older own release)");
+            check("2.0.0-dev.15".equals(MapPacks.packVersion(found.get(0), "linux", "6.1.10")), "pack version read from the file name");
+            check(MapPacks.find(json, "windows", "6.1.1", "x").isEmpty() && MapPacks.find(json, "linux", "6.1", "x").isEmpty(), "another Bitwig version (6.1 is not 6.1.10 or 6.1.1) or platform finds nothing");
+            // Equal pack versions: newer asset date wins; then own release
+            String equalJson = "[{\"tag_name\":\"maps\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/a.zip\",\"updated_at\":\"2026-12-01T00:00:00Z\"}]},"
+                + "{\"tag_name\":\"0.36.0-dev.17\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/own/a.zip\",\"updated_at\":\"2026-12-07T12:00:00Z\"}]}]";
+            List<MapPacks.Pack> equalDated = MapPacks.find(equalJson, "linux", "6.1.10", "0.36.0-dev.17");
+            check(equalDated.size() == 2 && "0.36.0-dev.17".equals(equalDated.get(0).tag())
+                && equalDated.get(0).updated().startsWith("2026-12-07"), "equal pack versions: newer asset date first");
+            String equalOwn = "[{\"tag_name\":\"maps\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/b.zip\"}]},"
+                + "{\"tag_name\":\"0.36.0-dev.17\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/own/b.zip\"}]}]";
+            List<MapPacks.Pack> equalOwnFirst = MapPacks.find(equalOwn, "linux", "6.1.10", "0.36.0-dev.17");
+            check(equalOwnFirst.size() == 2 && "0.36.0-dev.17".equals(equalOwnFirst.get(0).tag()), "equal pack versions and no dates: installed Patchbay's own release first");
+            check(PatchbayLauncher.compareVersions("2.0.0", "2.0.0-dev.15") > 0, "release 2.0.0 is newer than 2.0.0-dev.15");
+            Path work = Files.createTempDirectory("mappack");
+            Path zip = work.resolve("p.zip"), root = Files.createDirectories(work.resolve("install"));
+            String remap = "remap/linux-6.1.7__linux-6.1.10.tsv.gz";
+            byte[] r = "C\ta\tb\n".getBytes(StandardCharsets.UTF_8);
+            Path stage = Files.createDirectories(work.resolve("stage/linux-6.1.10-map1/remap"));
+            Files.write(stage.getParent().resolve(remap), r);
+            // builds.json must name the target build so Compat.target / notInstalled can see the installed pack
+            String builds = "{\"builds\":[{\"build_key\":\"linux-6.1.10\",\"bitwig_version\":\"6.1.10\",\"platform\":\"linux\",\"architecture\":\"x64\",\"bitwig_jar_sha256\":\"abc123\"}]}";
+            Files.writeString(stage.getParent().resolve("builds.json"), builds);
+            String map = "{\"format\":\"bml-map-pack-v2\",\"id\":\"linux-6.1.10-map1\",\"version\":\"2.0.0-dev.14\",\"target_build_key\":\"linux-6.1.10\",\"target_jar_sha256\":\"abc123\",\"file_sha256\":{\"builds.json\":\""
+                + Mods.sha256(stage.getParent().resolve("builds.json")) + "\",\"" + remap + "\":\"" + Mods.sha256(stage.getParent().resolve(remap)) + "\"}}";
+            Files.writeString(stage.getParent().resolve("map.json"), map);
+            zipFolder(work.resolve("stage"), zip);
+            List<MapPacks.Pack> offerBefore = MapPacks.notInstalled(found, root, "6.1.10", "linux");
+            check(offerBefore.size() == 2 && offerBefore.get(0).name().endsWith("dev.15.zip")
+                && offerBefore.get(1).name().endsWith("dev.14.zip"),
+                "pack available and not installed: newest offered first, older kept as download fallback");
+            String zipSha = Mods.sha256(zip);
+            check(MapPacks.install(zip, root, zipSha).equals("linux-6.1.10-map1") && Files.isRegularFile(root.resolve("maps/linux-6.1.10-map1/map.json"))
+                && Files.isRegularFile(root.resolve("maps/linux-6.1.10-map1").resolve(remap)), "a pack is unpacked into maps/<id>");
+            check(Files.isRegularFile(root.resolve("maps/linux-6.1.10-map1").resolve(MapPacks.SHA_FILE))
+                && MapPacks.installedShas(root).contains(zipSha.toLowerCase(Locale.ROOT)), "installer records the zip SHA next to the pack");
+            check(mapTargets(root.resolve("maps")).containsValue("abc123") && !Files.exists(root.resolve("maps").resolve(".incoming-")), "Patchbay's own reading finds the pack, no temp folder is left");
+            check(MapPacks.notInstalled(found, root, "6.1.10", "linux").isEmpty(), "pack installed: not offered again");
+            check(MapPacks.install(zip, root, null).equals("linux-6.1.10-map1"), "same pack again: identical content is a no-op (SHA may already be there)");
+            // Newest pack's zip SHA already recorded → no offer, even though an older pack's SHA differs
+            Path newestHave = Files.createDirectories(work.resolve("newest-have/maps/linux-6.1.10-map1"));
+            Files.writeString(newestHave.resolve("map.json"), map);
+            Files.writeString(newestHave.resolve(MapPacks.SHA_FILE), "aa"); // digest of found.get(0)
+            check(MapPacks.notInstalled(found, newestHave.getParent().getParent(), "6.1.10", "linux").isEmpty(),
+                "newest pack already installed (SHA): older pack not offered");
+            Path root2 = Files.createDirectories(work.resolve("install2"));
+            boolean wrong = false;
+            try { MapPacks.install(zip, root2, "00"); } catch (IOException e) { wrong = true; }
+            check(wrong && !Files.exists(root2.resolve("maps/linux-6.1.10-map1")), "a download whose SHA-256 differs from GitHub's is refused");
+            Files.writeString(stage.getParent().resolve(remap), "tampered");
+            Path bad = work.resolve("bad.zip");
+            zipFolder(work.resolve("stage"), bad);
+            boolean damaged = false;
+            try { MapPacks.install(bad, root2, null); } catch (IOException e) { damaged = true; }
+            try (Stream<Path> s = Files.list(root2.resolve("maps"))) { check(damaged && s.count() == 0, "a pack with a file that doesn't match its map.json is refused, nothing left behind"); }
+
+            // Built-in map + a different pack for the same Bitwig → offer; identical content → no offer
+            Path builtinRoot = Files.createDirectories(work.resolve("builtin"));
+            Path builtinPack = Files.createDirectories(builtinRoot.resolve("maps/linux-6.1.10-map1/remap"));
+            String builtinRemap = "remap/linux-6.1.7__linux-6.1.10.tsv.gz";
+            byte[] builtinBytes = "BUILT\ta\tb\n".getBytes(StandardCharsets.UTF_8);
+            Files.write(builtinPack.resolve("linux-6.1.7__linux-6.1.10.tsv.gz"), builtinBytes);
+            String builtinBuilds = "{\"builds\":[{\"build_key\":\"linux-6.1.10\",\"bitwig_version\":\"6.1.10\",\"platform\":\"linux\",\"architecture\":\"x64\",\"bitwig_jar_sha256\":\"abc123\"}]}";
+            Files.writeString(builtinPack.getParent().resolve("builds.json"), builtinBuilds);
+            String builtinMap = "{\"format\":\"bml-map-pack-v2\",\"id\":\"linux-6.1.10-map1\",\"version\":\"2.0.0-dev.11\",\"target_build_key\":\"linux-6.1.10\",\"target_jar_sha256\":\"abc123\",\"file_sha256\":{\"builds.json\":\""
+                + Mods.sha256(builtinPack.getParent().resolve("builds.json")) + "\",\"" + builtinRemap + "\":\"" + Mods.sha256(builtinPack.getParent().resolve(builtinRemap)) + "\"}}";
+            Files.writeString(builtinPack.getParent().resolve("map.json"), builtinMap);
+            check(Compat.target(builtinRoot, "6.1.10", "linux") != null, "fixture: built-in map covers Bitwig 6.1.10");
+            // Remote pack (https, no local bytes): built-in must not hide it — only zip SHA / content key can
+            check(!MapPacks.notInstalled(found, builtinRoot, "6.1.10", "linux").isEmpty(), "built-in map + available pack (no local zip to compare): still offered");
+            // Different pack on disk (file: URL): content key differs → offered
+            Path newerStage = Files.createDirectories(work.resolve("newer/linux-6.1.10-map1/remap"));
+            byte[] newerBytes = "NEWER\ta\tb\n".getBytes(StandardCharsets.UTF_8);
+            Files.write(newerStage.resolve("linux-6.1.7__linux-6.1.10.tsv.gz"), newerBytes);
+            Files.write(newerStage.resolve("linux-6.1.4__linux-6.1.10.tsv.gz"), "EXTRA\n".getBytes(StandardCharsets.UTF_8));
+            String newerBuilds = "{\"builds\":[{\"build_key\":\"linux-6.1.10\",\"bitwig_version\":\"6.1.10\",\"platform\":\"linux\",\"architecture\":\"x64\",\"bitwig_jar_sha256\":\"abc123\"}]}";
+            Files.writeString(newerStage.getParent().resolve("builds.json"), newerBuilds);
+            String newerRemap = "remap/linux-6.1.7__linux-6.1.10.tsv.gz", newerExtra = "remap/linux-6.1.4__linux-6.1.10.tsv.gz";
+            String newerMap = "{\"format\":\"bml-map-pack-v2\",\"id\":\"linux-6.1.10-map1\",\"version\":\"2.0.0-dev.15\",\"target_build_key\":\"linux-6.1.10\",\"target_jar_sha256\":\"abc123\",\"file_sha256\":{\"builds.json\":\""
+                + Mods.sha256(newerStage.getParent().resolve("builds.json")) + "\",\"" + newerRemap + "\":\"" + Mods.sha256(newerStage.getParent().resolve(newerRemap))
+                + "\",\"" + newerExtra + "\":\"" + Mods.sha256(newerStage.getParent().resolve(newerExtra)) + "\"}}";
+            Files.writeString(newerStage.getParent().resolve("map.json"), newerMap);
+            Path newerZip = work.resolve("newer.zip");
+            zipFolder(work.resolve("newer"), newerZip);
+            String newerSha = Mods.sha256(newerZip);
+            MapPacks.Pack newerPack = new MapPacks.Pack("patchbay-map-linux-6.1.10-2.0.0-dev.15.zip", newerZip.toUri().toString(), newerSha, "maps");
+            check(!MapPacks.notInstalled(List.of(newerPack), builtinRoot, "6.1.10", "linux").isEmpty(), "built-in map + different pack content: offered");
+            check(MapPacks.install(newerZip, builtinRoot, newerSha).equals("linux-6.1.10-map1")
+                && Files.isRegularFile(builtinRoot.resolve("maps/linux-6.1.10-map1").resolve(newerExtra)), "different pack replaces the built-in map for that Bitwig");
+            check(MapPacks.notInstalled(List.of(newerPack), builtinRoot, "6.1.10", "linux").isEmpty(), "after replace (zip SHA recorded): not offered again");
+            // Identical built-in vs pack → no offer (content key), without needing a prior launcher SHA
+            Path sameRoot = Files.createDirectories(work.resolve("same"));
+            Path sameStage = Files.createDirectories(work.resolve("same-stage/linux-6.1.10-map1/remap"));
+            byte[] sameBytes = "SAME\ta\tb\n".getBytes(StandardCharsets.UTF_8);
+            Files.write(sameStage.resolve("linux-6.1.7__linux-6.1.10.tsv.gz"), sameBytes);
+            String sameBuilds = "{\"builds\":[{\"build_key\":\"linux-6.1.10\",\"bitwig_version\":\"6.1.10\",\"platform\":\"linux\",\"architecture\":\"x64\",\"bitwig_jar_sha256\":\"abc123\"}]}";
+            Files.writeString(sameStage.getParent().resolve("builds.json"), sameBuilds);
+            String sameRemap = "remap/linux-6.1.7__linux-6.1.10.tsv.gz";
+            String sameMapJson = "{\"format\":\"bml-map-pack-v2\",\"id\":\"linux-6.1.10-map1\",\"version\":\"2.0.0-dev.15\",\"target_build_key\":\"linux-6.1.10\",\"target_jar_sha256\":\"abc123\",\"file_sha256\":{\"builds.json\":\""
+                + Mods.sha256(sameStage.getParent().resolve("builds.json")) + "\",\"" + sameRemap + "\":\"" + Mods.sha256(sameStage.getParent().resolve(sameRemap)) + "\"}}";
+            Files.writeString(sameStage.getParent().resolve("map.json"), sameMapJson);
+            Path sameZip = work.resolve("same.zip");
+            zipFolder(work.resolve("same-stage"), sameZip);
+            // Copy the same tree into maps/ as a "built-in" (no .launcher-sha)
+            Path sameBuiltin = Files.createDirectories(sameRoot.resolve("maps/linux-6.1.10-map1/remap"));
+            Files.write(sameBuiltin.resolve("linux-6.1.7__linux-6.1.10.tsv.gz"), sameBytes);
+            Files.copy(sameStage.getParent().resolve("builds.json"), sameBuiltin.getParent().resolve("builds.json"));
+            Files.copy(sameStage.getParent().resolve("map.json"), sameBuiltin.getParent().resolve("map.json"));
+            MapPacks.Pack samePack = new MapPacks.Pack("patchbay-map-linux-6.1.10-2.0.0-dev.15.zip", sameZip.toUri().toString(), Mods.sha256(sameZip), "maps");
+            check(MapPacks.notInstalled(List.of(samePack), sameRoot, "6.1.10", "linux").isEmpty(), "built-in map identical to pack (content key): not offered");
+            check(MapPacks.install(sameZip, sameRoot, Mods.sha256(sameZip)).equals("linux-6.1.10-map1")
+                && Files.isRegularFile(sameRoot.resolve("maps/linux-6.1.10-map1").resolve(MapPacks.SHA_FILE)), "identical install records the zip SHA and keeps the pack");
+
+            // Don't ask again: per Bitwig version; another version still asks
+            String keepSkip = I18n.setting("mapAskSkip");
+            try {
+                MapPacks.unskipAll();
+                check(!MapPacks.skipped("6.1.10") && MapPacks.skippedVersions().isEmpty(), "no versions skipped at first");
+                MapPacks.skip("6.1.10");
+                check(MapPacks.skipped("6.1.10") && !MapPacks.skipped("6.1.7"), "Don't ask again: that Bitwig is skipped, another still asks");
+                MapPacks.unskip("6.1.10");
+                check(!MapPacks.skipped("6.1.10"), "Settings can clear Don't ask again for one version");
+                MapPacks.skip("6.1.10");
+                MapPacks.skip("6.1.11");
+                MapPacks.unskipAll();
+                check(MapPacks.skippedVersions().isEmpty(), "Ask about maps again clears every skipped Bitwig");
+            } finally {
+                if (keepSkip == null) I18n.remember("mapAskSkip", ""); else I18n.remember("mapAskSkip", keepSkip);
+            }
+
+            // Offline / unreachable: reachable=false → Go Patchbay / Load go on without asking (no block)
+            MapCheck offline = new MapCheck(List.of(), false);
+            boolean[] went = { false }, got = { false };
+            mapDecision(null, "6.1.10", "x", List.of("6.1.7"), offline, true, "Open anyway", () -> got[0] = true, () -> went[0] = true);
+            check(went[0] && !got[0], "offline: no offer and start is not blocked");
+        }
+
+        private static void zipFolder(Path dir, Path zip) throws IOException {
+            try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip)); Stream<Path> s = Files.walk(dir)) {
+                for (Path p : s.filter(Files::isRegularFile).sorted().toList()) {
+                    out.putNextEntry(new java.util.zip.ZipEntry(dir.relativize(p).toString().replace('\\', '/')));
+                    Files.copy(p, out);
+                    out.closeEntry();
+                }
+            }
+        }
+
+        /** Patchbay's LINE in the embedded panel: the launcher's outline colour in a light look, the divider colour in a dark one. */
+        static void embedLineTest() {
+            Theme.Look before = Theme.look();
+            try {
+                Theme.use(Theme.Look.MODERN_LIGHT);
+                check(PatchbayEmbed.palette().get("LINE").equals(Theme.CTRL) && !Theme.CTRL.equals(Theme.LINE), "panel, Modern light: Patchbay's LINE is the outline colour, not the pale divider");
+                Theme.use(Theme.Look.MODERN_DARK);
+                check(PatchbayEmbed.palette().get("LINE").equals(Theme.LINE), "panel, Modern dark: Patchbay's LINE is the divider colour");
+            } finally {
+                Theme.use(before);
+            }
+        }
+
+        /** Modern light and the light Classic variants: words 4.5:1 on every ground they are drawn on, outlines of fields and keys 3:1 on white. */
+        static void lightContrastTest() throws Exception {
+            Theme.Look before = Theme.look();
+            String th = I18n.setting("classicTheme"), dk = I18n.setting("classicDark"), col = I18n.setting("classicColour");
+            try {
+                Theme.use(Theme.Look.MODERN_LIGHT);
+                Color[] grounds = { Theme.TITLE, Theme.WELL, Theme.FRAME, Theme.HEAD, Theme.CONTROL, Theme.CONTROL_HOVER, Theme.NAV_ON, Theme.ACCENT_SEL, Theme.DISABLED, Theme.FIELD, Theme.INPUT };
+                Color[] words = { Theme.TEXT, Theme.STRONG, Theme.SOFT, Theme.MUTED, Theme.DIM, Theme.ACCENT_TEXT, Theme.FAULT_TEXT, Theme.UPDATE };
+                String worst = null;
+                for (Color g : grounds) for (Color w : words) if (Theme.contrast(w, g) < 4.5) worst = Theme.hex(w) + " on " + Theme.hex(g) + " = " + String.format("%.2f", Theme.contrast(w, g));
+                check(worst == null, "Modern light: every word colour is 4.5:1 on every ground" + (worst == null ? "" : " (" + worst + ")"));
+                String cat = null;
+                for (Color c : Theme.look().categories()) for (Color g : new Color[] { Theme.FRAME, Theme.WELL, Theme.ACCENT_SEL }) if (Theme.contrast(c, g) < 4.5) cat = Theme.hex(c) + " on " + Theme.hex(g);
+                check(cat == null, "Modern light: category colours are 4.5:1 on the list, the page and the selected row" + (cat == null ? "" : " (" + cat + ")"));
+                check(Theme.contrast(Theme.ACCENT_INK, Theme.ACCENT) >= 4.5 && Theme.contrast(Theme.ACCENT_INK, Theme.START_HOVER) >= 4.5, "Modern light: the words on the orange key, resting and under the pointer, are 4.5:1");
+                check(Theme.contrast(Color.WHITE, Theme.BADGE) >= 4.5, "Modern light: the white count on its red badge is 4.5:1");
+                check(Theme.contrast(Theme.CTRL, Theme.FRAME) >= 3 && Theme.contrast(Theme.CTRL, Theme.CONTROL) >= 3 && Theme.contrast(Theme.CHECK_EDGE, Theme.FRAME) >= 3
+                    && Theme.contrast(Theme.TRACK_OFF, Theme.FRAME) >= 3 && Theme.contrast(Theme.ACCENT, Theme.FRAME) >= 3, "Modern light: outlines, check boxes, the off switch and the focus ring are 3:1 on white");
+                check(Theme.contrast(Theme.FRAME, Theme.WELL) > 1.1 && Theme.contrast(Theme.WELL, Theme.TITLE) > 1.05, "Modern light: bars, page and cards are three separate layers");
+                String bad = null;
+                for (ClassicLook.Choice t : ClassicLook.themes()) for (ClassicLook.Choice c : ClassicLook.colours()) {
+                    I18n.remember("classicTheme", t.id()); I18n.remember("classicColour", c.id()); I18n.remember("classicDark", "false");
+                    Theme.use(Theme.Look.CLASSIC);
+                    for (Color g : new Color[] { Theme.FRAME, Theme.FIELD }) for (Color w : new Color[] { Theme.TEXT, Theme.MUTED, Theme.DIM, Theme.ACCENT_TEXT, Theme.FAULT_TEXT, Theme.UPDATE })
+                        if (Theme.contrast(w, g) < 4.5) bad = t.id() + "/" + c.id() + ": " + Theme.hex(w) + " on " + Theme.hex(g);
+                }
+                check(bad == null, "Classic light (every theme and colour): the launcher's own word colours are 4.5:1 on the face and the window" + (bad == null ? "" : " (" + bad + ")"));
+            } finally {
+                I18n.remember("classicTheme", th == null ? "" : th); I18n.remember("classicDark", dk == null ? "" : dk); I18n.remember("classicColour", col == null ? "" : col);
+                Theme.use(before);
+            }
+        }
+
+        static void launchTest() throws Exception {
+            Path root = Files.createTempDirectory("bml-root");
+            Map<String, Object> v2 = Mods.Json.object(Mods.Json.parse("{\"manifest_version\":2,\"mod\":{\"id\":\"a\"}}"));
+            Map<String, Object> v3 = Mods.Json.object(Mods.Json.parse("{\"manifest_version\":3,\"mod\":{\"id\":\"p\"}}"));
+            Files.deleteIfExists(Mods.enabledFile());
+            check(Mods.enabledOrDefault("fresh-v2", v2, false) && !Mods.enabledOrDefault("fresh-v3", v3, false) && !Mods.enabledOrDefault("fresh-na", v2, true),
+                "no saved tick: on as in Patchbay, except a v3 parent or a mod not available on this Bitwig");
+            Mods.setEnabled("saved-off", false);
+            check(!Mods.enabledOrDefault("saved-off", v2, false) && !Mods.enabled("fresh-v2"), "a saved tick wins; the Mods list still reads only saved ticks");
+            check(Mods.verdict(null, "6.1.10", null).state() == Compat.State.UNAVAILABLE && Mods.verdict(null, null, null).state() == Compat.State.UNKNOWN,
+                "verdict without a map for the Bitwig: not available; Bitwig unknown: no verdict");
+            Files.createDirectories(root.resolve("loader/jvmti"));
+            Files.writeString(root.resolve("loader/jvmti/active-session.txt"), "pid=1");
+            Files.createDirectories(root.resolve("state"));
+            Files.writeString(root.resolve("state/prepare-progress.properties"), "state=done");
+            Map<String, Boolean> ticks = new LinkedHashMap<>();
+            ticks.put("b-mod", true); ticks.put("a-mod", true); ticks.put("c-mod", false);
+            List<String> ids = Mods.writeLaunchSelection(root, ticks);
+            String enabled = Files.readString(Mods.enabledFile());
+            check(ids.equals(List.of("a-mod", "b-mod")) && Files.readAllLines(Mods.selectionFile(root)).equals(ids), "launch-enabled-mods.txt: the ticked IDs, sorted");
+            check(!Files.exists(root.resolve("loader/jvmti/active-session.txt")) && !Files.exists(root.resolve("state/prepare-progress.properties")),
+                "before Load: stale agent session and progress file removed");
+            check(enabled.contains("mod.c-mod=false") && enabled.contains("mod.a-mod=true") && enabled.contains("mod.saved-off=false"), "ticks saved, other saved ticks kept");
+            Map<String, String> env = new HashMap<>(Map.of("BML_JAVA", "/stale/java"));
+            Platform.launchEnvironment(env, Mods.selectionFile(root), ids, false, null);
+            check("1".equals(env.get("BML_MOD_SELECTION_ACTIVE")) && "a-mod,b-mod".equals(env.get("BML_ENABLED_MOD_IDS")) && "0".equals(env.get("BML_TRACE_ENABLED"))
+                && "0".equals(env.get("BML_DEBUG_VERBOSE")) && !env.containsKey("BML_JAVA") && env.get("BML_ENABLED_MODS_FILE").endsWith("launch-enabled-mods.txt"),
+                "launch-bitwig variables as Patchbay sets them (no BML_JAVA unless on Bitwig's Java)");
+            check(Platform.launchExitMeaning(0) == null && Platform.launchExitMeaning(1).contains("map") && Platform.launchExitMeaning(5).contains("already running")
+                && Platform.launchExitMeaning(42).contains("42"), "launch-bitwig exit codes in words");
+            if (!Platform.WINDOWS) {
+                // a stand-in launch-bitwig.sh: writes its arguments and variables, prints a line, exits with the code in state/code
+                Files.writeString(root.resolve("launch-bitwig.sh"), "#!/bin/sh\n"
+                    + "ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\n"
+                    + "{ echo \"arg=$1\"; echo \"sel=$BML_MOD_SELECTION_ACTIVE\"; echo \"file=$BML_ENABLED_MODS_FILE\"; echo \"ids=$BML_ENABLED_MOD_IDS\";"
+                    + " echo \"trace=$BML_TRACE_ENABLED\"; echo \"cwd=$(pwd)\"; } > \"$ROOT/state/env.txt\"\n"
+                    + "printf 'label=Patching Bitwig classes\\nfraction=0.5000\\nstate=running\\n' > \"$ROOT/state/prepare-progress.properties\"\n"
+                    + "echo \"Preparing 2 mods\"; echo \"ERROR: no map\" >&2\n"
+                    + "exit $(cat \"$ROOT/state/code\")\n");
+                Files.writeString(root.resolve("state/code"), "1");
+                Path console = root.resolve("state/launch-console.log");
+                Process p = Platform.launchBitwig(root, Path.of("/opt/bitwig studio/bitwig-studio"), Mods.selectionFile(root), ids, false, console);
+                int code = p.waitFor();
+                Map<String, String> got = new HashMap<>();
+                for (String line : Files.readAllLines(root.resolve("state/env.txt"))) got.put(line.substring(0, line.indexOf('=')), line.substring(line.indexOf('=') + 1));
+                check(code == 1 && "/opt/bitwig studio/bitwig-studio".equals(got.get("arg")) && "1".equals(got.get("sel")) && "a-mod,b-mod".equals(got.get("ids"))
+                    && "0".equals(got.get("trace")) && got.get("file").endsWith("state/launch-enabled-mods.txt"), "fake launch-bitwig.sh: Bitwig as the argument, the variables, exit code 1");
+                check(Path.of(got.get("cwd")).toRealPath().equals(root.toRealPath()), "launch-bitwig runs in Patchbay's folder");
+                String out = Files.readString(console);
+                check(out.contains("Preparing 2 mods") && out.contains("ERROR: no map"), "its output and errors go to launch-console.log");
+                ScriptBackend.Progress pr = ScriptBackend.progress(root);
+                check(pr != null && Math.abs(pr.fraction() - 0.5) < 1e-6 && "Patching Bitwig classes".equals(pr.label()), "prepare-progress.properties read for the bar");
+                check(ScriptBackend.stageLabel(new ScriptBackend.Progress("running", "Patching Bitwig classes", .5, 3, 7, 40_000)).equals("Patching Bitwig classes · 3 / 7 mods · about 40 s left"),
+                    "stage line: label, mods done and time left");
+                // the backend's Load end to end with the stand-in script: ticks in, output and exit code out
+                Mods.setEnabled("a-mod", false);
+                List<String> heard = new ArrayList<>();
+                PatchbayBackend.Result res = new ScriptBackend(root).launch(Map.of("a-mod", true, "b-mod", false), false, new PatchbayBackend.Listener() {
+                    @Override public void stage(String label, double fraction) { }
+                    @Override public void log(String line) { synchronized (heard) { heard.add(line); } }
+                });
+                check(!res.ok() && res.exit() == 1 && res.problem().contains("map") && res.log().contains("ERROR: no map") && heard.contains("Preparing 2 mods"),
+                    "ScriptBackend Load: exit code 1 in words, the log's end, live lines");
+                check(Files.readAllLines(Mods.selectionFile(root)).equals(List.of("a-mod")) && Mods.enabled("a-mod") && !Mods.enabled("b-mod"), "ScriptBackend Load saved the ticks and the selection");
+                Files.writeString(root.resolve("state/code"), "0");
+                check(Platform.launchBitwig(root, null, Mods.selectionFile(root), ids, false, console).waitFor() == 0
+                    && "".equals(Files.readAllLines(root.resolve("state/env.txt")).get(0).substring(4)), "no Bitwig chosen: the script's default (no argument), exit 0");
+            }
+            Files.deleteIfExists(Mods.enabledFile());
+        }
+
+        /** catalog.json: answers the known sources' release pages, latest release and tree; anything else, or a bad catalog, goes to the API. */
+        /** Patchbay's window in the launcher: PatchbayStyle's colours from the real jar come out in the look's colours, nothing else changes. */
+        static void embedColoursTest(Path root) throws Exception {
+            Theme.Look was = Theme.look();
+            try {
+                for (Theme.Look look : List.of(Theme.Look.MODERN_DARK, Theme.Look.MODERN_LIGHT, Theme.Look.CLASSIC)) {
+                    Theme.use(look);
+                    Map<String, Color> palette = PatchbayEmbed.palette();
+                    try (PatchbayEmbed.Loader loader = new PatchbayEmbed.Loader(PatchbayEmbed.jar(root).toUri().toURL(), SelfTest.class.getClassLoader(), palette)) {
+                        Class<?> style = Class.forName("dev.bitwigre.bml.PatchbayStyle", true, loader);
+                        boolean all = true;
+                        for (String name : List.of("TITLE", "FRAME", "WELL", "TEXT", "MUTED", "ACCENT", "ACCENT_SEL", "FAULT", "CONTROL")) {
+                            java.lang.reflect.Field f = style.getDeclaredField(name);
+                            f.setAccessible(true);
+                            all &= (((Color) f.get(null)).getRGB() & 0xFFFFFF) == (palette.get(name).getRGB() & 0xFFFFFF);
+                        }
+                        check(all, "Patchbay's colours in " + look.id);
+                        java.lang.reflect.Field shadow = style.getDeclaredField("SHADOW"), line = style.getDeclaredField("LINE");
+                        shadow.setAccessible(true);
+                        line.setAccessible(true);
+                        check(look.dark() ? Color.BLACK.equals(shadow.get(null)) : shadow.get(null) == line.get(null), "Patchbay's black edges " + (look.dark() ? "kept" : "in the line colour") + " in " + look.id);
+                        check(Class.forName("dev.bitwigre.bml.PatchbayWindow", false, loader) != null, "Patchbay's window class loads with them");
+                    }
+                }
+            } finally {
+                Theme.use(was);
+            }
+        }
+
+        static void startupSearchTest() throws Exception {
+            String before = System.getProperty("launcher.fixtures");
+            System.setProperty("launcher.fixtures", Files.createTempDirectory("nofixtures").toString());
+            try {
+                Sources.Panel[] panel = new Sources.Panel[1];
+                SwingUtilities.invokeAndWait(() -> { panel[0] = new Sources.Panel(() -> { }, n -> { }); panel[0].loadOnline(); });
+                Thread.sleep(300);
+                check(!panel[0].searched(), "start: no topic search (Search API) until Source list is opened");
+                SwingUtilities.invokeAndWait(() -> panel[0].searchTopics());
+                check(panel[0].searched(), "Source list opened: the topic search runs");
+            } finally {
+                if (before == null) System.clearProperty("launcher.fixtures"); else System.setProperty("launcher.fixtures", before);
+            }
+        }
+
+        /** Not every 403 is the limit; kept answers are used for FRESH_FOR without a request, a Refresh asks again; the reset time is said. */
+        static void limitsTest() throws Exception {
+            check(!Connection.limitedAnswer(403, 12, false) && Connection.limitedAnswer(403, 0, false) && Connection.limitedAnswer(403, 12, true)
+                && Connection.limitedAnswer(429, -1, false) && !Connection.limitedAnswer(404, 12, false), "a 403 with requests left isn't the limit (unless Retry-After)");
+            long at = System.currentTimeMillis() / 1000 + 1800;
+            check(new RateLimited(at).getMessage().contains(Connection.clock(at)) && new RateLimited(-1).getMessage().contains("hour"), "limit message names the time GitHub counts again");
+            String url = "https://api.github.com/repos/fresh-test/none/releases?per_page=100";
+            Path body = data().resolve("cache").resolve("http").resolve(cacheKey(url) + ".txt");
+            Files.createDirectories(body.getParent());
+            Files.writeString(body, "[\"kept\"]");
+            String before = System.getProperty("launcher.catalog");
+            System.setProperty("launcher.catalog", body.resolveSibling("no-catalog.json").toString());
+            try {
+                check(fresh(body) && "[\"kept\"]".equals(httpText(url)), "an answer kept less than 20 minutes ago: used without asking GitHub");
+                Files.setLastModifiedTime(body, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 21 * 60_000L));
+                check(!fresh(body), "older than 20 minutes: GitHub is asked again (with its ETag)");
+                Files.setLastModifiedTime(body, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 1000));
+                askAgain();
+                check(!fresh(body), "after a Refresh click: answers kept before it aren't fresh");
+                Thread.sleep(50);
+                Files.writeString(body, "[\"newer\"]");
+                check(fresh(body), "an answer read after the Refresh is fresh again");
+            } finally {
+                Files.deleteIfExists(body);
+                if (before == null) System.clearProperty("launcher.catalog"); else System.setProperty("launcher.catalog", before);
+            }
+        }
+
+        /** catalog.json: answers the known sources' release pages, latest release and tree; anything else, or a bad catalog, goes to the API. */
+        static void catalogTest() throws Exception {
+            java.time.Instant now = java.time.Instant.parse("2026-12-07T12:00:00Z");
+            StringBuilder rel = new StringBuilder("[");
+            for (int i = 150; i >= 1; i--) rel.append(i < 150 ? "," : "").append("{\"tag_name\":\"v").append(i).append("\",\"prerelease\":").append(i == 150).append(",\"assets\":[]}");
+            rel.append("]");
+            String good = "{\"format\":1,\"generated_at\":\"2026-12-07T11:30:00Z\",\"repos\":{\"Some/Repo\":{\"releases\":" + rel + ",\"tree\":{\"truncated\":false,\"tree\":[{\"path\":\"one/mod.json\"}]}}}}";
+            check(Catalog.parse(good, now).containsKey("some/repo"), "catalog.json read, repositories by lower-case name");
+            check(Catalog.parse(good.replace("\"format\":1", "\"format\":2"), now).isEmpty() && Catalog.parse(good, now.plus(java.time.Duration.ofDays(3))).isEmpty()
+                && Catalog.parse("{oops", now).isEmpty() && Catalog.parse("<html>404</html>", now).isEmpty(), "catalog of another format, out of date or damaged: not used");
+            Path file = Files.createTempFile("catalog", ".json");
+            Files.writeString(file, good.replace("2026-12-07T11:30:00Z", java.time.Instant.now().toString()));
+            String before = System.getProperty("launcher.catalog");
+            System.setProperty("launcher.catalog", file.toString());
+            Catalog.forget();
+            try {
+                List<Object> p1 = Mods.Json.array(Mods.Json.parse(Catalog.answer("https://api.github.com/repos/some/repo/releases?per_page=100&page=1")));
+                List<Object> p2 = Mods.Json.array(Mods.Json.parse(Catalog.answer("https://api.github.com/repos/Some/Repo/releases?per_page=100&page=2")));
+                check(p1.size() == 100 && p2.size() == 50 && "v150".equals(Mods.Json.text(Mods.Json.object(p1.get(0)), "tag_name"))
+                    && "v1".equals(Mods.Json.text(Mods.Json.object(p2.get(49)), "tag_name")), "release pages answered from the catalog (100 + 50)");
+                check(Mods.Json.array(Mods.Json.parse(Catalog.answer("https://api.github.com/repos/some/repo/releases?per_page=100"))).size() == 100, "Patchbay's release list form too");
+                check("v149".equals(Mods.Json.text(Mods.Json.object(Mods.Json.parse(Catalog.answer("https://api.github.com/repos/some/repo/releases/latest"))), "tag_name")),
+                    "latest release: the newest that isn't a pre-release");
+                check(Set.of("one").equals(Mods.modFolders("some/repo", null)), "file tree answered from the catalog (modFolders without a request)");
+                check(Catalog.answer("https://api.github.com/repos/other/repo/releases?per_page=100") == null && Catalog.answer("https://api.github.com/repos/some/repo") == null
+                    && Catalog.answer("https://raw.githubusercontent.com/some/repo/HEAD/links.json") == null, "unknown repository or request: GitHub's API as before");
+                Files.writeString(file, "{\"format\":1,\"generated_at\":\"2020-01-01T00:00:00Z\",\"repos\":{}}");
+                Catalog.forget();
+                check(Catalog.answer("https://api.github.com/repos/some/repo/releases?per_page=100") == null && Catalog.status().contains("unusable"), "stale catalog: API fallback, said in System information");
+                System.setProperty("launcher.catalog", file.resolveSibling("no-such-catalog.json").toString());
+                Catalog.forget();
+                check(Catalog.answer("https://api.github.com/repos/some/repo/releases?per_page=100") == null && Catalog.status().startsWith("no catalog.json"), "no catalog.json (today's case): API fallback");
+            } finally {
+                if (before == null) System.clearProperty("launcher.catalog"); else System.setProperty("launcher.catalog", before);
+                Catalog.forget();
+            }
+        }
+
         static void check(boolean ok, String what) {
             System.out.println((ok ? "ok    " : "FAIL  ") + what);
             if (!ok) System.exit(1);
@@ -2305,6 +3140,22 @@ public final class PatchbayLauncher {
                 "the mods a Patchbay install came with are read from BUILD-INFO.json, missing ones found");
             check(copyMissingBundled(fresh, inst).equals(List.of("gone")) && "mine".equals(Files.readString(inst.resolve("mods/kept/mod.json")))
                 && missingBundled(inst).isEmpty(), "restoring Patchbay's mods adds only the missing ones, nothing overwritten");
+            startupSearchTest();
+            modsDefaultTest();
+            mapPacksTest();
+            lightContrastTest();
+            embedLineTest();
+            if (System.getProperty("launcher.bmlsettings") != null) { launchTest(); bitwigChoiceTest(); }
+            limitsTest();
+            catalogTest();
+            JPanel pages = new JPanel(), over = new JPanel();
+            SlideHost host = new SlideHost(pages, over);
+            host.setSize(800, 500);
+            host.slide(true, null); // shown at once while the window has no width... here it has: jump through the same path below
+            host.jump(true);
+            check(over.isVisible() && !pages.isVisible() && over.getX() == 0 && over.getWidth() == 800, "slide host: the panel in view over the pages");
+            host.jump(false);
+            check(!over.isVisible() && pages.isVisible() && over.getX() == 800, "slide host: the panel out at the right, the page back");
             if (args.length < 3) { System.out.println("SELFTEST_OK (logic only)"); return; }
 
             Path zip = Path.of(args[1]);
@@ -2331,6 +3182,7 @@ public final class PatchbayLauncher {
             check("6.1".equals(Compat.norm("6.1.0")) && "6.1.4".equals(Compat.norm("6.1.4")), "6.1.0 counts as 6.1");
             check(Files.isRegularFile(ui) && (Platform.WINDOWS || Files.isExecutable(ui)), Platform.startScript() + " in place" + (Platform.WINDOWS ? "" : " and runnable"));
             check(Files.isRegularFile(folderOf(version).resolve("loader/app/bml-control.jar")), "control jar present");
+            embedColoursTest(folderOf(version));
 
             // a fake older install with a user mod and a theme
             String old = "0.0.1-dev.1";

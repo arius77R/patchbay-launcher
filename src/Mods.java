@@ -548,6 +548,60 @@ final class Mods {
         Themes.store(enabledFile(), p, "BML enabled mods");
     }
 
+    /**
+     * Ticked as Patchbay's own window shows it (its EnabledModStore): the saved tick when there is one, else on,
+     * except for a mod not available on the installed Bitwig and for a manifest_version 3 parent, which start off.
+     * A mod just installed, with no saved tick, is therefore ON here as it is in Patchbay (enabled() above reads only saved ticks).
+     */
+    static boolean enabledOrDefault(String id, Map<String, Object> manifest, boolean unavailable) {
+        String raw = Themes.load(enabledFile()).getProperty("mod." + id);
+        if (raw != null) return Boolean.parseBoolean(raw.strip());
+        if (unavailable || manifest == null) return false;
+        return !(manifest.get("manifest_version") instanceof Double v && v.intValue() == 3);
+    }
+
+    /** The mods set aside with Patchbay's "Disable Mod" (mods.disabled in bml.properties): never ticked, never loaded. */
+    static Set<String> disabledInPatchbay() {
+        Set<String> out = new TreeSet<>();
+        for (String part : Themes.load(Devices.patchbaySettings().resolve("bml.properties")).getProperty("mods.disabled", "").split(","))
+            if (!part.isBlank()) out.add(part.strip());
+        return out;
+    }
+
+    /** Saves ticks the way Patchbay does before a Load: these mods' ticks set, every other saved tick kept. */
+    static void saveTicks(Map<String, Boolean> ticks) throws IOException {
+        Properties p = Themes.load(enabledFile());
+        for (Map.Entry<String, Boolean> e : new TreeMap<>(ticks).entrySet())
+            p.setProperty("mod." + e.getKey(), Boolean.toString(Boolean.TRUE.equals(e.getValue())));
+        Themes.store(enabledFile(), p, "BML enabled mod state. New discovered mods default to enabled.");
+    }
+
+    /**
+     * What Patchbay's window writes before it runs launch-bitwig (BmlService.launch): the ticks, the IDs to load in
+     * root/state/launch-enabled-mods.txt (sorted, one per line), and no stale agent session or progress file.
+     * Returns the IDs, sorted.
+     */
+    static List<String> writeLaunchSelection(Path root, Map<String, Boolean> ticks) throws IOException {
+        saveTicks(ticks);
+        List<String> ids = ticks.entrySet().stream().filter(e -> Boolean.TRUE.equals(e.getValue())).map(Map.Entry::getKey).sorted().toList();
+        Path state = root.resolve("state");
+        Files.createDirectories(state);
+        Files.write(selectionFile(root), ids, StandardCharsets.UTF_8);
+        Files.deleteIfExists(root.resolve("loader").resolve("jvmti").resolve("active-session.txt"));
+        Files.deleteIfExists(state.resolve("prepare-progress.properties"));
+        Files.deleteIfExists(state.resolve("launch-console.log"));
+        return ids;
+    }
+
+    static Path selectionFile(Path root) { return root.resolve("state").resolve("launch-enabled-mods.txt"); }
+
+    /** Where a mod stands on the user's Bitwig: target is the pack for it (null: Patchbay has no map), info from its manifest. */
+    static Compat.Verdict verdict(Compat.Target target, String bitwig, Info info) {
+        if (bitwig != null && target == null) return Compat.check(null, bitwig, Platform.suffix(), null, null, null);
+        if (info == null) return new Compat.Verdict(Compat.State.UNKNOWN, "");
+        return Compat.check(target, bitwig, Platform.suffix(), info.builtFor(), info.builtPlatform(), info.builtArch());
+    }
+
     /** Deletes a mod's folder from mods/ and its tick from Patchbay's list. Patchbay must be closed. */
     static void uninstall(String id, Path modsDir) throws IOException {
         Path folder = modsDir.resolve(id).normalize();
@@ -560,10 +614,11 @@ final class Mods {
     /** The switched-on mods on disk that need this one: they stop working without it. */
     static List<String> neededBy(String id, Path modsDir) {
         List<String> out = new ArrayList<>();
-        Properties on = Themes.load(enabledFile());
+        Set<String> aside = disabledInPatchbay();
         for (Installed other : installed(modsDir).values()) {
-            if (other.id().equals(id) || !"true".equals(on.getProperty("mod." + other.id()))) continue;
+            if (other.id().equals(id) || aside.contains(other.id())) continue;
             Map<String, Object> manifest = readManifest(modsDir.resolve(other.id()).resolve("mod.json"));
+            if (!enabledOrDefault(other.id(), manifest, false)) continue;
             if (manifest != null && requirements(manifest).stream().anyMatch(q -> q.id().equals(id))) out.add(other.name());
         }
         return out;
@@ -682,6 +737,8 @@ final class Mods {
         /** The Bitwig version when it can't be read from the system: chosen from the versions Patchbay has maps for. */
         private final JComboBox<String> bitwigBox = new JComboBox<>();
         private final JLabel bitwigLabel = Theme.label(PatchbayLauncher.t("Your Bitwig:"), Theme.text(13f), Theme.MUTED);
+        /** Shown with the Bitwig box, which appears when the Bitwig isn't found: points to where it is installed. */
+        private final JButton chooseBitwig = Theme.button(PatchbayLauncher.t("Choose Bitwig…"), "secondary");
         private String detectedBitwig;
         private boolean detecting = true, filling;
         private Compat.Target target;
@@ -858,6 +915,8 @@ final class Mods {
             });
             bitwigLabel.setVisible(false);
             bitwigBox.setVisible(false);
+            chooseBitwig.setVisible(false);
+            chooseBitwig.addActionListener(e -> BitwigChoice.dialog(SwingUtilities.getWindowAncestor(this), PatchbayLauncher::bitwigPlaceChanged));
             showBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Show"));
             showBox.setToolTipText(PatchbayLauncher.t("Show"));
             sortBox.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Sort"));
@@ -869,7 +928,7 @@ final class Mods {
                 @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refilter(); }
             });
             JComponent tools = SidePanel.over(side, Theme.labelled(PatchbayLauncher.t("Show"), showBox), Theme.toolbar(8, authorBox, sortBox, searchField), true);
-            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), Theme.row(8, bitwigLabel, bitwigBox), refreshButton, details,
+            JComponent body = Theme.split(tools, checkAllButton, SidePanel.beside(side, Theme.framed(table, onOff.link())), Theme.row(8, bitwigLabel, bitwigBox, chooseBitwig), refreshButton, details,
                 null, Theme.row(8, switchButton, removeButton, updateAllButton, installButton), pages,
                 onOff.keys(), progress); // ON / OFF under the categories; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Mods"), updateBar, body, null, null), BorderLayout.CENTER);
@@ -963,11 +1022,7 @@ final class Mods {
         }
 
         private Compat.Verdict verdict(Row row) {
-            Info info = infos.get(row.id());
-            String version = bitwig();
-            if (version != null && target == null) return Compat.check(null, version, Platform.suffix(), null, null, null);
-            if (info == null) return new Compat.Verdict(Compat.State.UNKNOWN, "");
-            return Compat.check(target, version, Platform.suffix(), info.builtFor(), info.builtPlatform(), info.builtArch());
+            return Mods.verdict(target, bitwig(), infos.get(row.id()));
         }
 
         /** Gone from its repository: removed, or withdrawn by its author. */
@@ -1347,6 +1402,14 @@ final class Mods {
             String v = PatchbayLauncher.currentVersion();
             Path root = v == null ? null : PatchbayLauncher.folderOf(v);
             target = Compat.target(root, bitwig(), Platform.suffix());
+            // ON as Patchbay's window shows it: a mod with no saved tick is on, unless it can't run on this Bitwig or Patchbay set it aside
+            Set<String> aside = disabledInPatchbay();
+            switchedOn.clear();
+            for (Installed i : have.values()) {
+                Map<String, Object> manifest = readManifest(modsDir().resolve(i.id()).resolve("mod.json"));
+                boolean na = target != null && manifest != null && Mods.verdict(target, bitwig(), infoOf(manifest)).state() == Compat.State.UNAVAILABLE;
+                if (!aside.contains(i.id()) && enabledOrDefault(i.id(), manifest, na)) switchedOn.add(i.id());
+            }
             fillBitwigBox(root);
             refilter();
         }
@@ -1366,6 +1429,7 @@ final class Mods {
             filling = false;
             bitwigLabel.setVisible(ask);
             bitwigBox.setVisible(ask);
+            chooseBitwig.setVisible(ask);
         }
 
         /** The list's order for a Sort choice; mods that can't run on this Bitwig always come last. */

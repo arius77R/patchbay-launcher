@@ -1,7 +1,7 @@
 Patchbay Launcher for Linux (beta)
 ==================================
 
-Installs, updates and starts Patchbay (the mod loader for Bitwig Studio) and
+Installs, updates and opens Patchbay (the mod loader for Bitwig Studio) and
 downloads mods and devices. Unofficial: not made by Bitwig GmbH or Patchbay's authors.
 
 Linux support is new: Patchbay's own Linux build is a pre-release for testers

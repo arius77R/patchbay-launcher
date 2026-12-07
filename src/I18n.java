@@ -101,7 +101,7 @@ final class I18n {
 
     static {
         // first tab
-        add("Start Patchbay", "Patchbay starten", "Lancer Patchbay");
+        add("Go Patchbay", "Zu Patchbay", "Aller à Patchbay");
         add("Mods", "Mods", "Mods");
         add("Patchbay isn't installed yet.", "Patchbay ist noch nicht installiert.", "Patchbay n'est pas encore installé.");
         add("Patchbay isn't installed.", "Patchbay ist nicht installiert.", "Patchbay n'est pas installé.");
@@ -126,7 +126,7 @@ final class I18n {
         add("Carrying over mods, themes and maps…", "Mods, Themes und Maps werden übernommen…", "Reprise des mods, des thèmes et des cartes…");
         add("Done. Active version: ", "Fertig. Aktive Version: ", "Terminé. Version active : ");
         add("Patchbay is already running.", "Patchbay läuft bereits.", "Patchbay est déjà en cours d'exécution.");
-        add("Starting Patchbay…", "Patchbay wird gestartet…", "Lancement de Patchbay…");
+        add("Opening Patchbay…", "Patchbay wird geöffnet…", "Ouverture de Patchbay…");
         add("System language", "Systemsprache", "Langue du système");
         add("Add to Dock", "Zum Dock hinzufügen", "Ajouter au Dock");
         add("Add Patchbay Launcher to the Dock, so it's one click away?",
@@ -284,6 +284,7 @@ final class I18n {
             "Mit diesem Bitwig startet Patchbay nicht (es endet mit „exit code 1“). Lade das Map-Paket für dein Bitwig aus dem Release „maps“ von Patchbay und füge es in Patchbay auf der Seite Maps hinzu (Import Map), oder installiere eine unterstützte Bitwig-Version.",
             "Patchbay ne démarrera pas avec ce Bitwig (il s'arrête avec « exit code 1 »). Téléchargez le paquet de cartes pour votre Bitwig dans la version « maps » de Patchbay et ajoutez-le dans Patchbay, page Maps (Import Map), ou installez une version de Bitwig prise en charge.");
         add("Start anyway", "Trotzdem starten", "Démarrer quand même");
+        add("Open anyway", "Trotzdem öffnen", "Ouvrir quand même");
         add("Cancel", "Abbrechen", "Annuler");
         // switching off and uninstalling mods and devices
         add("on", "an", "activé");
@@ -409,7 +410,6 @@ final class I18n {
         add("Folder in the repository (empty = all)", "Ordner im Repository (leer = alle)", "Dossier du dépôt (vide = tous)");
         add("Patchbay comes from one source at a time. Switching this one on switches the others off.", "Patchbay kommt immer aus einer Quelle. Wenn du diese einschaltest, werden die anderen ausgeschaltet.", "Patchbay provient d'une seule source à la fois. Activer celle-ci désactive les autres.");
         add("Check", "Prüfen", "Vérifier");
-        add("Add", "Hinzufügen", "Ajouter");
         add("Save", "Speichern", "Enregistrer");
         add("Remove source", "Quelle entfernen", "Supprimer la source");
         add("Type the repository as owner/name, for example polarity/bitwig-mods.", "Gib das Repository als Besitzer/Name ein, zum Beispiel polarity/bitwig-mods.", "Saisissez le dépôt sous la forme propriétaire/nom, par exemple polarity/bitwig-mods.");
@@ -471,7 +471,7 @@ final class I18n {
         add("Turn themes off", "Themes ausschalten", "Désactiver les thèmes");
         add("Close the Patchbay window, then try again.", "Schließe das Patchbay-Fenster und versuche es erneut.", "Fermez la fenêtre Patchbay, puis réessayez.");
         add("Theme set: \"", "Theme gesetzt: „", "Thème choisi : « ");
-        add("\". Start Patchbay and click Load.", "“. Starte Patchbay und klicke auf Load.", " ». Lancez Patchbay et cliquez sur Load.");
+        add("\". Go Patchbay and click Load.", "“. Geh zu Patchbay und klicke auf Load.", " ». Allez à Patchbay et cliquez sur Load.");
         add("Themes are off. Bitwig gets its own colours back at the next start.",
             "Themes sind aus. Bitwig bekommt beim nächsten Start seine eigenen Farben zurück.",
             "Les thèmes sont désactivés. Bitwig retrouve ses couleurs au prochain démarrage.");
@@ -544,7 +544,6 @@ final class I18n {
         add("Couldn't restore the backup: ", "Sicherung konnte nicht wiederhergestellt werden: ", "Impossible de restaurer la sauvegarde : ");
         add("This isn't a Patchbay Launcher settings backup.", "Das ist keine Einstellungs-Sicherung von Patchbay Launcher.", "Ce n'est pas une sauvegarde des réglages de Patchbay Launcher.");
         add("Cut", "Ausschneiden", "Couper");
-        add("Copy", "Kopieren", "Copier");
         add("Paste", "Einfügen", "Coller");
         add("Select all", "Alles auswählen", "Tout sélectionner");
         add("Wait until the launcher finishes what it is doing.", "Warte, bis der Launcher fertig ist.", "Attendez que le lanceur ait terminé.");
@@ -554,7 +553,6 @@ final class I18n {
         add("No permission to write in the folder ", "Keine Schreibrechte im Ordner ", "Pas le droit d'écrire dans le dossier ");
         add(". Download the new version from the project page.", ". Lade die neue Version von der Projektseite.", ". Téléchargez la nouvelle version depuis la page du projet.");
         add("Downloading the launcher ", "Launcher wird geladen: ", "Téléchargement du lanceur ");
-        add("Unpacking…", "Entpacken…", "Décompression…");
         add("The downloaded file differs from the release on GitHub. Try again.", "Die geladene Datei weicht vom Release auf GitHub ab. Versuche es erneut.", "Le fichier téléchargé diffère de la version sur GitHub. Réessayez.");
         add("The downloaded file holds no launcher.", "Die geladene Datei enthält keinen Launcher.", "Le fichier téléchargé ne contient pas de lanceur.");
         add("No sources. Click + Add or Restore built-in.", "Keine Quellen. Klicke auf + Hinzufügen oder Integrierte wiederherstellen.", "Aucune source. Cliquez sur + Ajouter ou Restaurer les sources intégrées.");
@@ -585,6 +583,168 @@ final class I18n {
             "Cliquez sur Modifier à côté d'une source pour changer ses réglages, ou sur + Ajouter pour en ajouter une. L'interrupteur active ou désactive une source.");
         add("Mods, themes and maps move to the new version.", "Mods, Themes und Maps ziehen in die neue Version um.", "Les mods, thèmes et cartes passent à la nouvelle version.");
         add("The new build gets your mods, themes and maps.", "Der neue Build übernimmt deine Mods, Themes und Maps.", "La nouvelle version reprend vos mods, thèmes et cartes.");
+        // 0.9.12.1: limits, pointing to Bitwig Studio
+        add(" Topic search (Source list) paused until ", " Themensuche (Source list) pausiert bis ", " Recherche par sujet (Source list) en pause jusqu'à ");
+        add(" Topic search: ", " Themensuche: ", " Recherche par sujet : ");
+        add(" left this minute.", " übrig in dieser Minute.", " restantes cette minute.");
+        add("Bitwig Studio", "Bitwig Studio", "Bitwig Studio");
+        add("Bitwig Studio couldn't be saved: ", "Bitwig Studio konnte nicht gespeichert werden: ", "Bitwig Studio n'a pas pu être enregistré : ");
+        add("Bitwig Studio found: ", "Bitwig Studio gefunden: ", "Bitwig Studio trouvé : ");
+        add("Bitwig Studio wasn't found.", "Bitwig Studio wurde nicht gefunden.", "Bitwig Studio est introuvable.");
+        add("Bitwig Studio · found automatically", "Bitwig Studio · automatisch gefunden", "Bitwig Studio · trouvé automatiquement");
+        add("Bitwig Studio · your choice", "Bitwig Studio · deine Wahl", "Bitwig Studio · votre choix");
+        add("Bitwig's files aren't beside it (%s), so this isn't a complete Bitwig Studio install.", "Bitwigs Dateien liegen nicht daneben (%s); das ist also keine vollständige Bitwig-Studio-Installation.", "Les fichiers de Bitwig ne sont pas à côté (%s) : ce n'est donc pas une installation complète de Bitwig Studio.");
+        add("Browse…", "Durchsuchen…", "Parcourir…");
+        add("Change…", "Ändern…", "Modifier…");
+        add("Choose Bitwig Studio", "Bitwig Studio auswählen", "Choisir Bitwig Studio");
+        add("Choose Bitwig…", "Bitwig wählen…", "Choisir Bitwig…");
+        add("Choose where it is installed.", "Wähle, wo es installiert ist.", "Choisissez où il est installé.");
+        add("GitHub is rate-limiting this address until ", "GitHub bremst diese Adresse bis ", "GitHub limite cette adresse jusqu'à ");
+        add("Nothing chosen.", "Nichts gewählt.", "Rien de choisi.");
+        add("Paste or pick the path.", "Füge den Pfad ein oder wähle ihn aus.", "Collez ou choisissez le chemin.");
+        add("Pick Bitwig Studio.app, or paste its path (for example /Volumes/Music/Bitwig Studio.app).",
+            "Wähle Bitwig Studio.app oder füge ihren Pfad ein (zum Beispiel /Volumes/Music/Bitwig Studio.app).",
+            "Choisissez Bitwig Studio.app, ou collez son chemin (par exemple /Volumes/Music/Bitwig Studio.app).");
+        add("Pick Bitwig Studio.exe, or paste the folder it is in (for example D:\\Bitwig Studio).",
+            "Wähle Bitwig Studio.exe oder füge den Ordner ein, in dem sie liegt (zum Beispiel D:\\Bitwig Studio).",
+            "Choisissez Bitwig Studio.exe, ou collez le dossier qui le contient (par exemple D:\\Bitwig Studio).");
+        add("Pick the bitwig-studio program, or paste Bitwig's install folder (for example /mnt/otherdrive/bitwig-studio).",
+            "Wähle das Programm bitwig-studio oder füge Bitwigs Installationsordner ein (zum Beispiel /mnt/otherdrive/bitwig-studio).",
+            "Choisissez le programme bitwig-studio, ou collez le dossier d'installation de Bitwig (par exemple /mnt/otherdrive/bitwig-studio).");
+        add("That isn't Bitwig Studio.app, nor a folder with it.", "Das ist weder Bitwig Studio.app noch ein Ordner, der sie enthält.", "Ce n'est ni Bitwig Studio.app, ni un dossier qui le contient.");
+        add("That isn't Bitwig Studio.exe, nor a folder with it.", "Das ist weder Bitwig Studio.exe noch ein Ordner, der sie enthält.", "Ce n'est ni Bitwig Studio.exe, ni un dossier qui le contient.");
+        add("That isn't Bitwig's bitwig-studio program, nor its install folder.", "Das ist weder Bitwigs Programm bitwig-studio noch sein Installationsordner.", "Ce n'est ni le programme bitwig-studio de Bitwig, ni son dossier d'installation.");
+        add("That isn't a valid path.", "Das ist kein gültiger Pfad.", "Ce n'est pas un chemin valide.");
+        add("That path doesn't exist.", "Dieser Pfad existiert nicht.", "Ce chemin n'existe pas.");
+        add("The launcher and Patchbay both use this Bitwig. If it isn't found, or yours is on another drive, choose it here.",
+            "Der Launcher und Patchbay benutzen beide dieses Bitwig. Wird es nicht gefunden oder liegt es auf einem anderen Laufwerk, wähle es hier.",
+            "Le lanceur et Patchbay utilisent tous deux ce Bitwig. S'il est introuvable, ou sur un autre disque, choisissez-le ici.");
+        add("The launcher and Patchbay look for Bitwig in its usual places. If yours is somewhere else, for example on another drive, point to it here: both use it from then on.",
+            "Der Launcher und Patchbay suchen Bitwig an den üblichen Orten. Liegt es woanders, zum Beispiel auf einem anderen Laufwerk, gib es hier an: beide benutzen es dann.",
+            "Le lanceur et Patchbay cherchent Bitwig aux endroits habituels. S'il est ailleurs, par exemple sur un autre disque, indiquez-le ici : tous deux l'utiliseront ensuite.");
+        add("This is the Flatpak version of Bitwig. It runs in a sandbox, and Patchbay starts the program directly, so mods may not load. The .deb or .rpm package works best.",
+            "Das ist die Flatpak-Version von Bitwig. Sie läuft in einer Sandbox, und Patchbay startet das Programm direkt; Mods werden daher vielleicht nicht geladen. Das .deb- oder .rpm-Paket funktioniert am besten.",
+            "C'est la version Flatpak de Bitwig. Elle tourne dans un bac à sable et Patchbay lance le programme directement : les mods risquent de ne pas se charger. Le paquet .deb ou .rpm convient le mieux.");
+        add("Use auto-detect", "Automatisch suchen", "Détection automatique");
+        add("Where is Bitwig Studio?", "Wo ist Bitwig Studio?", "Où est Bitwig Studio ?");
+        add("Bitwig Studio wasn't found, so Patchbay would say it hasn't been chosen. If it is installed somewhere else, for example on another drive, choose where.",
+            "Bitwig Studio wurde nicht gefunden, Patchbay würde also melden, dass es nicht gewählt wurde. Liegt es woanders, zum Beispiel auf einem anderen Laufwerk, wähle den Ort.",
+            "Bitwig Studio est introuvable : Patchbay dirait donc qu'il n'a pas été choisi. S'il est installé ailleurs, par exemple sur un autre disque, choisissez l'emplacement.");
+        add("Bitwig Studio wasn't found. If it is installed somewhere else, for example on another drive, choose where.",
+            "Bitwig Studio wurde nicht gefunden. Liegt es woanders, zum Beispiel auf einem anderen Laufwerk, wähle den Ort.",
+            "Bitwig Studio est introuvable. S'il est installé ailleurs, par exemple sur un autre disque, choisissez l'emplacement.");
+        add("Get the map for Bitwig ", "Map holen für Bitwig ", "Obtenir la map pour Bitwig ");
+        add("Getting the map for Bitwig ", "Hole die Map für Bitwig ", "Téléchargement de la map pour Bitwig ");
+        add("Map for Bitwig ", "Map für Bitwig ", "Map pour Bitwig ");
+        add(" added.", " hinzugefügt.", " ajoutée.");
+        add("The map for Bitwig ", "Die Map für Bitwig ", "La map pour Bitwig ");
+        add(" couldn't be added: ", " konnte nicht hinzugefügt werden: ", " n'a pas pu être ajoutée : ");
+        add("Don't ask again for Bitwig ", "Nicht mehr fragen für Bitwig ", "Ne plus demander pour Bitwig ");
+        add("A map pack for your Bitwig is available.",
+            "Ein Map-Paket für dein Bitwig ist verfügbar.",
+            "Un pack de map pour votre Bitwig est disponible.");
+        add("Proposed: map pack ", "Vorschlag: Map-Paket ", "Proposition : pack de map ");
+        add(" for Bitwig ", " für Bitwig ", " pour Bitwig ");
+        add("The launcher can download it and add it to Patchbay's maps folder, as Import Map would.",
+            "Der Launcher kann es herunterladen und in Patchbays maps-Ordner legen, wie Import Map.",
+            "Le lanceur peut le télécharger et l'ajouter au dossier maps de Patchbay, comme Import Map.");
+        // keep the old combined sentence for any leftover callers / older strings
+        add("A map pack for your Bitwig is available. The launcher can download it and add it to Patchbay's maps folder, as Import Map would.",
+            "Ein Map-Paket für dein Bitwig ist verfügbar. Der Launcher kann es herunterladen und in Patchbays maps-Ordner legen, wie Import Map.",
+            "Un pack de map pour votre Bitwig est disponible. Le lanceur peut le télécharger et l'ajouter au dossier maps de Patchbay, comme Import Map.");
+        add("Ask about maps again", "Wieder nach Maps fragen", "Redemander les maps");
+        add("You chose \"Don't ask again\" for map packs on these Bitwig versions: ",
+            "Du hast „Nicht mehr fragen“ für Map-Pakete auf diesen Bitwig-Versionen gewählt: ",
+            "Vous avez choisi « Ne plus demander » pour les packs de map sur ces versions de Bitwig : ");
+        add(". Ask again clears that, so Go Patchbay and Load offer the pack when one is available.",
+            ". „Wieder fragen“ hebt das auf, damit Go Patchbay und Load das Paket wieder anbieten, wenn eines da ist.",
+            ". « Redemander » efface cela, pour que Go Patchbay et Load proposent à nouveau le pack lorsqu'il est disponible.");
+        add("Patchbay won't start with this Bitwig (it stops with \"exit code 1\"). The launcher can get the map pack for your Bitwig from Patchbay's releases and add it, or you can install a supported Bitwig version.",
+            "Patchbay startet mit diesem Bitwig nicht (es endet mit \"exit code 1\"). Der Launcher kann das Map-Paket für dein Bitwig aus Patchbays Releases holen und hinzufügen, oder du installierst eine unterstützte Bitwig-Version.",
+            "Patchbay ne démarre pas avec ce Bitwig (il s'arrête avec \"exit code 1\"). Le lanceur peut récupérer le pack de map de votre Bitwig dans les releases de Patchbay et l'ajouter, ou vous installez une version de Bitwig prise en charge.");
+        add("This isn't a map pack: it should hold one folder.", "Das ist kein Map-Paket: Es sollte einen Ordner enthalten.", "Ce n'est pas un pack de map : il doit contenir un dossier.");
+        add("The map pack is damaged: ", "Das Map-Paket ist beschädigt: ", "Le pack de map est endommagé : ");
+        add("This Patchbay already has a map for that Bitwig.", "Dieses Patchbay hat bereits eine Map für dieses Bitwig.", "Ce Patchbay a déjà une map pour ce Bitwig.");
+        // 0.9.13: the Patchbay panel in the launcher's window, and GitHub's limits
+        add("Launcher", "Launcher", "Lanceur");
+        add("Back to the launcher (Esc)", "Zurück zum Launcher (Esc)", "Retour au lanceur (Échap)");
+        add("Minimize Launcher after Load", "Launcher nach Load minimieren", "Réduire le lanceur après Load");
+        add("Bitwig is running with your mods.", "Bitwig läuft mit deinen Mods.", "Bitwig tourne avec vos mods.");
+        add("Bitwig hasn't appeared yet; it may still be starting.", "Bitwig ist noch nicht zu sehen; es startet vielleicht noch.", "Bitwig n'est pas encore apparu ; il est peut-être encore en train de démarrer.");
+        add("Close anyway", "Trotzdem schließen", "Fermer quand même");
+        add("Keep the launcher open", "Launcher offen lassen", "Garder le lanceur ouvert");
+        add("Load is still running. Patchbay goes on preparing and starts Bitwig without the launcher, but you won't see whether it worked.",
+            "Load läuft noch. Patchbay bereitet weiter vor und startet Bitwig auch ohne den Launcher, aber du siehst dann nicht, ob es geklappt hat.",
+            "Load est encore en cours. Patchbay continue la préparation et démarre Bitwig sans le lanceur, mais vous ne verrez pas si cela a marché.");
+        add("Load", "Load", "Load");
+        add("Open Patchbay window", "Patchbay-Fenster öffnen", "Ouvrir la fenêtre de Patchbay");
+        add("Show log", "Log zeigen", "Afficher le journal");
+        add("Hide log", "Log ausblenden", "Masquer le journal");
+        add("Reading Patchbay's state…", "Lese den Zustand von Patchbay…", "Lecture de l'état de Patchbay…");
+        add("Bitwig: version unknown", "Bitwig: Version unbekannt", "Bitwig : version inconnue");
+        add("map ✓", "Map ✓", "carte ✓");
+        add("no map", "keine Map", "pas de carte");
+        add("No mods installed. Add some in My gear or Browse.", "Keine Mods installiert. Füge welche unter My gear oder Browse hinzu.", "Aucun mod installé. Ajoutez-en dans My gear ou Browse.");
+        add("ticked", "angehakt", "cochés");
+        add("disabled in Patchbay", "in Patchbay deaktiviert", "désactivés dans Patchbay");
+        add("This Patchbay has no launch script, so it can't load from the launcher. Use Patchbay's own window.",
+            "Diese Patchbay-Version hat kein Startskript und kann deshalb nicht aus dem Launcher laden. Nutze das Fenster von Patchbay.",
+            "Cette version de Patchbay n'a pas de script de lancement : elle ne peut pas charger depuis le lanceur. Utilisez la fenêtre de Patchbay.");
+        add("Bitwig is running. Close it before Load: mods are put in place when Bitwig starts.",
+            "Bitwig läuft. Schließe es vor Load: Mods werden beim Start von Bitwig eingesetzt.",
+            "Bitwig est ouvert. Fermez-le avant Load : les mods sont mis en place au démarrage de Bitwig.");
+        add("part of Patchbay", "Teil von Patchbay", "fait partie de Patchbay");
+        add("Disabled in Patchbay", "In Patchbay deaktiviert", "Désactivé dans Patchbay");
+        add("Not available on this Bitwig", "Auf diesem Bitwig nicht verfügbar", "Non disponible sur ce Bitwig");
+        add("Translated", "Übersetzt", "Traduit");
+        add("Bitwig is already running. Close it, then press Load again.", "Bitwig läuft bereits. Schließe es und drücke dann erneut Load.", "Bitwig est déjà ouvert. Fermez-le, puis appuyez de nouveau sur Load.");
+        add("Patchbay's own window is open. Close it first, so the two don't change the same ticks.",
+            "Das Fenster von Patchbay ist offen. Schließe es zuerst, damit nicht beide dieselben Haken ändern.",
+            "La fenêtre de Patchbay est ouverte. Fermez-la d'abord, pour que les deux ne modifient pas les mêmes coches.");
+        add("Bitwig Studio wasn't found. Choose it in Patchbay's window, or install it in its usual place.",
+            "Bitwig Studio wurde nicht gefunden. Wähle es im Fenster von Patchbay aus oder installiere es am üblichen Ort.",
+            "Bitwig Studio est introuvable. Choisissez-le dans la fenêtre de Patchbay, ou installez-le à son emplacement habituel.");
+        add("Load will most likely stop with \"exit code 1\". Add the map pack for your Bitwig in Patchbay's window (Maps, Import Map), or install a supported Bitwig version.",
+            "Load bricht dann sehr wahrscheinlich mit „exit code 1“ ab. Füge das Map-Paket für dein Bitwig im Fenster von Patchbay hinzu (Maps, Import Map) oder installiere eine unterstützte Bitwig-Version.",
+            "Load s'arrêtera très probablement avec « exit code 1 ». Ajoutez le pack de cartes de votre Bitwig dans la fenêtre de Patchbay (Maps, Import Map), ou installez une version de Bitwig prise en charge.");
+        add("Load anyway", "Trotzdem laden", "Charger quand même");
+        add("Preparing mods…", "Bereite Mods vor…", "Préparation des mods…");
+        add("Bitwig is starting with your mods.", "Bitwig startet mit deinen Mods.", "Bitwig démarre avec vos mods.");
+        add("Load failed.", "Load fehlgeschlagen.", "Load a échoué.");
+        add("Opening Patchbay's window…", "Öffne das Fenster von Patchbay…", "Ouverture de la fenêtre de Patchbay…");
+        add("Patchbay's window is opening. Press Refresh here after closing it.", "Das Fenster von Patchbay öffnet sich. Drücke hier Neu laden, wenn du es geschlossen hast.", "La fenêtre de Patchbay s'ouvre. Appuyez ici sur Actualiser après l'avoir fermée.");
+        add("Patchbay's launch script is missing: ", "Das Startskript von Patchbay fehlt: ", "Le script de lancement de Patchbay manque : ");
+        add("Preparing the mods failed. Most often Patchbay has no map for this Bitwig version; the log below says more.",
+            "Die Vorbereitung der Mods ist fehlgeschlagen. Meist hat Patchbay keine Map für diese Bitwig-Version; das Log unten sagt mehr.",
+            "La préparation des mods a échoué. Le plus souvent, Patchbay n'a pas de carte pour cette version de Bitwig ; le journal ci-dessous en dit plus.");
+        add("Patchbay couldn't read what it prepared, or found no Java 21 to prepare with.", "Patchbay konnte das Vorbereitete nicht lesen oder fand kein Java 21 für die Vorbereitung.", "Patchbay n'a pas pu lire ce qu'il a préparé, ou n'a pas trouvé de Java 21 pour préparer.");
+        add("Patchbay's agent for this system is missing: install this Patchbay version again.", "Der Agent von Patchbay für dieses System fehlt: installiere diese Patchbay-Version erneut.", "L'agent de Patchbay pour ce système manque : réinstallez cette version de Patchbay.");
+        add("Bitwig didn't appear within 30 seconds.", "Bitwig ist nicht innerhalb von 30 Sekunden erschienen.", "Bitwig n'est pas apparu dans les 30 secondes.");
+        add("Bitwig started, but Patchbay's tracer didn't confirm it.", "Bitwig wurde gestartet, aber der Tracer von Patchbay hat es nicht bestätigt.", "Bitwig a démarré, mais le traceur de Patchbay ne l'a pas confirmé.");
+        add("Bitwig couldn't be started.", "Bitwig konnte nicht gestartet werden.", "Bitwig n'a pas pu être démarré.");
+        add("Bitwig started, but Patchbay's agent didn't confirm it loaded.", "Bitwig wurde gestartet, aber der Agent von Patchbay hat das Laden nicht bestätigt.", "Bitwig a démarré, mais l'agent de Patchbay n'a pas confirmé son chargement.");
+        add("Patchbay stopped with exit code ", "Patchbay endete mit Exit-Code ", "Patchbay s'est arrêté avec le code de sortie ");
+        add("Starting Bitwig…", "Starte Bitwig…", "Démarrage de Bitwig…");
+        add("mods", "Mods", "mods");
+        add("about ", "noch etwa ", "environ ");
+        add(" s left", " s", " s restantes");
+        // 0.9.12.1: pointing to Bitwig Studio
+        // Patchbay's preparation stages (its PrepareProgress), shown beside the bar
+        add("Checking for changes", "Suche nach Änderungen", "Recherche de changements");
+        add("Loading the compatibility map", "Lade die Kompatibilitäts-Map", "Chargement de la carte de compatibilité");
+        add("Reading mods", "Lese Mods", "Lecture des mods");
+        add("Planning hooks", "Plane Hooks", "Planification des hooks");
+        add("Merging mod code", "Füge Mod-Code zusammen", "Fusion du code des mods");
+        add("Patching Bitwig classes", "Patche Bitwig-Klassen", "Modification des classes de Bitwig");
+        add("Verifying patched classes", "Prüfe gepatchte Klassen", "Vérification des classes modifiées");
+        add("Checking mod code links", "Prüfe Verweise im Mod-Code", "Vérification des liens du code des mods");
+        add("Writing reports", "Schreibe Berichte", "Écriture des rapports");
+        add("Updating component bindings", "Aktualisiere Komponenten-Bindungen", "Mise à jour des liaisons de composants");
+        // 0.9.12.2: the official note, About
+        add("The official Patchbay Launcher is only published at github.com/arius77R/patchbay-launcher. Other copies or renamed versions are not made or supported by me.",
+            "Der offizielle Patchbay Launcher wird nur unter github.com/arius77R/patchbay-launcher veröffentlicht. Andere Kopien oder umbenannte Versionen stammen nicht von mir und werden von mir nicht unterstützt.",
+            "Le Patchbay Launcher officiel n'est publié que sur github.com/arius77R/patchbay-launcher. Les autres copies ou versions renommées ne sont ni faites ni prises en charge par moi.");
+        add("About", "Über", "À propos");
     }
 
     /** "<mod> needs <id> [min version]" in the language in use; installedVersion is null when the needed mod is absent. */

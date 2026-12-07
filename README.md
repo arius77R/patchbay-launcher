@@ -2,7 +2,9 @@
 
 # Patchbay Launcher
 
-A small desktop app for macOS, Windows and Linux that installs, updates and starts [Patchbay](https://github.com/shaboogen-dev/Patchbay), the mod loader for Bitwig Studio, without Terminal or a console window. It also downloads and updates mods, devices and themes from GitHub.
+A small desktop app for macOS, Windows and Linux that installs, updates and opens [Patchbay](https://github.com/shaboogen-dev/Patchbay), the mod loader for Bitwig Studio, without Terminal or a console window. It also downloads and updates mods, devices and themes from GitHub.
+
+> **Official source.** The official Patchbay Launcher is only published at [github.com/arius77R/patchbay-launcher](https://github.com/arius77R/patchbay-launcher). Other copies or renamed versions are not made or supported by me.
 
 > **Unofficial, made and supported by [Marius R (arius77R)](https://github.com/arius77R).** Patchbay Launcher is a separate project from Patchbay: it is not made by the authors of Patchbay, the mods or the devices it downloads, nor by Bitwig GmbH. **Questions and problems with the launcher go to this repository's [Issues](../../issues)**, not to Patchbay. Bitwig and Bitwig Studio are trademarks of Bitwig GmbH.
 >
@@ -36,7 +38,7 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 
 ## What it does
 
-- **Patchbay:** lists Patchbay releases, downloads and unpacks the one for your system, carries your mods and themes over to the new version, keeps the previous version, and starts Patchbay. It notifies you when a new version is out. **Restore Patchbay's mods** puts back the frameworks that came with Patchbay if one was uninstalled.
+- **Patchbay:** lists Patchbay releases, downloads and unpacks the one for your system, carries your mods and themes over to the new version, keeps the previous version, and opens Patchbay in the launcher window (**Go Patchbay**). It notifies you when a new version is out. **Restore Patchbay's mods** puts back the frameworks that came with Patchbay if one was uninstalled.
 - **My gear and Browse:** My gear lists what you have installed (mods, devices, themes) to switch on and off, update and uninstall; Browse lists everything your sources offer, with "+ get" on what you don't have yet. Both have the categories at the left and Show, Author, Sort and Search over the list.
 - **Mods:** a catalogue from the mod repositories with checkboxes, "Tick all", "Update all" and details. Filter by Show, Author and Search; the **ON** and **OFF** keys under the list show only the switched-on or only the switched-off mods. It checks each mod against your Bitwig the way Patchbay does (with the map packs in the installed Patchbay), shows which mods won't run on your Bitwig and why, and lets you show only the ones that work. Mods are installed the same way as Patchbay's own **Add Mod…**, with a SHA-256 check and their required mods. The details show the mod's picture, its guide and the author's links.
 - **Devices:** `.bwdevice`, `.bwmodulator` and `.bwmodule` files, picked for your Bitwig version, checked against GitHub and added to Patchbay's Device Folders. The same Show, Author, Search, ON and OFF as in Mods.
@@ -56,7 +58,7 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 
 Built-in sources: [shaboogen-dev/Patchbay](https://github.com/shaboogen-dev/Patchbay), [shaboogen-dev/Mods](https://github.com/shaboogen-dev/Mods), [polarity/bitwig-mods](https://github.com/polarity/bitwig-mods), [polarity/bitwig-devices](https://github.com/polarity/bitwig-devices), [csabacsaba/bw6themes](https://github.com/csabacsaba/bw6themes). The theme source is borrowed for now, mainly to test the Themes section (MIT licence; its author hasn't been asked yet, so thanks to csabacsaba), and may change.
 
-GitHub allows 60 requests an hour without signing in; the launcher caches what it can, and the connection lamp says when the limit is reached.
+GitHub allows 60 requests an hour without signing in (and 10 a minute for its search, which the launcher uses only on Sources › Source list); the launcher keeps answers for 20 minutes, reads the known sources from the list's catalog.json when there is one, and the connection lamp says when the limit is reached and when GitHub counts again.
 
 ## For mod authors
 

@@ -40,6 +40,7 @@ final class SystemInfo {
             String theme = safe(Themes::reportLine);
             if (theme != null) out.append("Theme: ").append(theme).append('\n');
         }
+        out.append("GitHub catalog: ").append(Catalog.status()).append('\n');
         out.append("Language: ").append(I18n.lang());
         return out.toString();
     }

@@ -61,6 +61,25 @@ final class Compat {
         return null;
     }
 
+    /** The Bitwig version of the build whose bitwig.jar has this SHA-256 in any pack's builds.json on this platform; null when no pack knows it. */
+    static String versionBySha(Path patchbayRoot, String sha, String platform) {
+        Path maps = patchbayRoot == null || sha == null ? null : patchbayRoot.resolve("maps");
+        if (maps == null || !Files.isDirectory(maps)) return null;
+        try (DirectoryStream<Path> dirs = Files.newDirectoryStream(maps, Files::isDirectory)) {
+            for (Path dir : dirs) {
+                try {
+                    Map<String, Object> builds = Mods.Json.object(Mods.Json.parse(Files.readString(dir.resolve("builds.json"))));
+                    if (builds.get("builds") instanceof List<?> items) for (Object o : items) {
+                        Map<String, Object> b = Mods.Json.object(o);
+                        String p = Mods.Json.text(b, "platform");
+                        if (sha.equalsIgnoreCase(Mods.Json.text(b, "bitwig_jar_sha256")) && (p == null || p.equalsIgnoreCase(platform))) return Mods.Json.text(b, "bitwig_version");
+                    }
+                } catch (IOException | RuntimeException skip) { }
+            }
+        } catch (IOException ignored) { }
+        return null;
+    }
+
     static List<Target> packs(Path patchbayRoot) {
         List<Target> out = new ArrayList<>();
         Path maps = patchbayRoot == null ? null : patchbayRoot.resolve("maps");

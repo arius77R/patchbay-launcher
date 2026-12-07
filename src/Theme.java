@@ -39,12 +39,21 @@ public final class Theme {
     static Color FIELD, PANEL, INPUT;
     /** Words on a selected row; null: as they are (Modern), white on Classic's dark blue. */
     static Color SELECT_INK;
+    /**
+     * The outline of what you operate (keys, fields, drop-downs, check boxes, switches), apart from LINE (dividers) and EDGE (card
+     * frames): the same grey as LINE in the dark and Classic looks, a firmer one on Modern light so the outline reads against white (3:1).
+     */
+    static Color CTRL;
+    /** The box of an unticked check box, the off track of a switch, and the knobs of a switch. */
+    static Color CHECK_EDGE, TRACK_OFF, KNOB_OFF, KNOB_ON;
+    /** Go Patchbay under the pointer: lighter orange (the dark look uses ACCENT_SOFT, which on Modern light is a text colour). */
+    static Color START_HOVER;
 
     // Category colours after Bitwig's track colours; the light set is darker so it reads on the pale background.
     private static final Color[] CATEGORY_DARK = { new Color(0xFF5A6E), new Color(0xFF8F3A), new Color(0xF2D34A), new Color(0xBBDD21), new Color(0x4FC42A),
         new Color(0x26D098), new Color(0x1FD0E0), new Color(0x5CA8EE), new Color(0xC36EFF), new Color(0xFF6EC0) };
-    private static final Color[] CATEGORY_LIGHT = { new Color(0xC2283E), new Color(0xC45F0A), new Color(0x9A7B00), new Color(0x6E8A00), new Color(0x2F8A12),
-        new Color(0x12876A), new Color(0x0A8592), new Color(0x2F6FB8), new Color(0x8A3FC7), new Color(0xC23A86) };
+    private static final Color[] CATEGORY_LIGHT = { new Color(0xC2283E), new Color(0xA55008), new Color(0x7E6500), new Color(0x5A7100), new Color(0x28770F),
+        new Color(0x10775D), new Color(0x09727E), new Color(0x2C68AD), new Color(0x8A3FC7), new Color(0xB2357B) };
     /** Classic: the old sixteen-colour set, dark enough to read on white. */
     private static final Color[] CATEGORY_CLASSIC = { new Color(0x800000), new Color(0x806000), new Color(0x808000), new Color(0x008000), new Color(0x008080),
         new Color(0x000080), new Color(0x0000C0), new Color(0x800080), new Color(0x804000), new Color(0x404040) };
@@ -66,20 +75,26 @@ public final class Theme {
                 BADGE = new Color(0xFF4A3D); UPDATE = new Color(0xFF6A1A);
                 CONTROL = new Color(0x2A2A2A); CONTROL_HOVER = new Color(0x333333); EDGE = new Color(0x3A3A3A); NAV_ON = new Color(0x2A2A2A);
                 FIELD = WELL; PANEL = FRAME; INPUT = TITLE; SELECT_INK = null;
+                CTRL = LINE; CHECK_EDGE = DIM; TRACK_OFF = LINE; KNOB_OFF = MUTED; KNOB_ON = ACCENT_INK; START_HOVER = ACCENT_SOFT;
             }
         },
-        /** The same look on warm off-white: the same buttons and marks, the orange words darker so they read. */
+        /**
+         * The same look in daylight, in three layers: the bars and window edge in a stone grey, the page in a lighter one, cards and lists
+         * in white, with headers and hovers in between. Outlines of keys and fields are firm (3:1 on white); text is 4.5:1 or better
+         * on every layer, the orange words darker, the main key keeps dark words on Bitwig's orange.
+         */
         MODERN_LIGHT("modern-light", false) {
             @Override void colours() {
-                TITLE = new Color(0xFBFBF9); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF1F1EE);
-                WELL = new Color(0xF4F4F1); LINE = new Color(0xCFCFC9); HAIR = new Color(0xE6E6E1);
-                TEXT = new Color(0x1D1E20); STRONG = new Color(0x0F1011); SOFT = new Color(0x33353A); MUTED = new Color(0x5C5F64); DIM = new Color(0x9A9CA1);
-                FAULT = new Color(0xD93A30); FAULT_TEXT = new Color(0xB3261E); DANGER_HOVER = new Color(0xFCE8E6); DISABLED = new Color(0xECECE8);
-                ACCENT = new Color(0xF2600F); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0xFCE6D8); ACCENT_SOFT = new Color(0xC2470A);
-                ACCENT_TEXT = new Color(0xC2470A);
-                BADGE = new Color(0xD93A30); UPDATE = new Color(0xC2470A);
-                CONTROL = new Color(0xECECE7); CONTROL_HOVER = new Color(0xE2E2DC); EDGE = new Color(0xDEDED9); NAV_ON = new Color(0xFCE3D2);
-                FIELD = WELL; PANEL = FRAME; INPUT = TITLE; SELECT_INK = null;
+                TITLE = new Color(0xE5E5DF); FRAME = new Color(0xFFFFFF); HEAD = new Color(0xF5F5F1);
+                WELL = new Color(0xEEEEE9); LINE = new Color(0xBEBEB6); HAIR = new Color(0xE3E3DC);
+                TEXT = new Color(0x1A1B1E); STRONG = new Color(0x0D0E10); SOFT = new Color(0x2F3238); MUTED = new Color(0x4C4F56); DIM = new Color(0x62666D);
+                FAULT = new Color(0xC9302A); FAULT_TEXT = new Color(0xA8201A); DANGER_HOVER = new Color(0xFBE3E0); DISABLED = new Color(0xE7E7E2);
+                ACCENT = new Color(0xF2600F); ACCENT_INK = new Color(0x17181A); ACCENT_SEL = new Color(0xFDE4D3); ACCENT_SOFT = new Color(0xB8410A);
+                ACCENT_TEXT = new Color(0xA63A04);
+                BADGE = new Color(0xC62828); UPDATE = new Color(0xA63A04);
+                CONTROL = new Color(0xF7F7F4); CONTROL_HOVER = new Color(0xE7E7E1); EDGE = new Color(0xD0D0C8); NAV_ON = new Color(0xFFFFFF);
+                FIELD = FRAME; PANEL = FRAME; INPUT = FRAME; SELECT_INK = null;
+                CTRL = new Color(0x85888F); CHECK_EDGE = new Color(0x7D8087); TRACK_OFF = new Color(0x8E9198); KNOB_OFF = Color.WHITE; KNOB_ON = Color.WHITE; START_HOVER = new Color(0xFF7A30);
             }
             @Override Color[] categories() { return CATEGORY_LIGHT; }
         },
@@ -105,6 +120,13 @@ public final class Theme {
                 BADGE = new Color(0xC42B1C); UPDATE = FAULT;
                 CONTROL = face; CONTROL_HOVER = p.get("light"); NAV_ON = face;
                 FIELD = window; PANEL = window; INPUT = window;
+                CTRL = LINE; CHECK_EDGE = DIM; TRACK_OFF = LINE; KNOB_OFF = MUTED; KNOB_ON = ACCENT_INK; START_HOVER = ACCENT;
+                if (!p.dark) { // the launcher's own mixes on a light Classic palette: words that must be read are 4.5:1 on the face and the window
+                    DIM = readable(DIM, text, face, window);
+                    ACCENT_TEXT = readable(ACCENT_TEXT, text, face, window);
+                    UPDATE = readable(FAULT_TEXT, text, face, window);
+                    FAULT_TEXT = readable(FAULT_TEXT, text, face, window);
+                }
             }
             @Override boolean dark() { return ClassicLook.pal != null && ClassicLook.pal.dark; }
             @Override Color[] categories() { return dark() ? CATEGORY_DARK : CATEGORY_CLASSIC; }
@@ -149,6 +171,29 @@ public final class Theme {
         return null;
     }
 
+    /** The colour c, moved towards ink only as far as it takes to read at 4.5:1 (WCAG AA) on each of the grounds. */
+    static Color readable(Color c, Color ink, Color... grounds) {
+        for (int step = 0; step <= 20; step++) {
+            Color m = ClassicLook.mix(c, ink, step / 20f);
+            boolean ok = true;
+            for (Color g : grounds) ok &= contrast(m, g) >= 4.5;
+            if (ok) return m;
+        }
+        return ink;
+    }
+
+    /** WCAG contrast ratio of two colours. */
+    static double contrast(Color a, Color b) {
+        double x = luminance(a), y = luminance(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+
+    private static double luminance(Color c) {
+        double[] v = { c.getRed() / 255.0, c.getGreen() / 255.0, c.getBlue() / 255.0 };
+        for (int i = 0; i < 3; i++) v[i] = v[i] <= 0.03928 ? v[i] / 12.92 : Math.pow((v[i] + 0.055) / 1.055, 2.4);
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+
     private static Look look;
 
     static { use(Look.MODERN_DARK); }
@@ -191,6 +236,10 @@ public final class Theme {
     private static void watchInput() {
         if (watching) return;
         watching = true;
+        // a text field's border is drawn from whether it has the focus, but Swing repaints only its caret on a focus change
+        Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+            if (e instanceof java.awt.event.FocusEvent f && f.getComponent() instanceof javax.swing.text.JTextComponent t) t.repaint();
+        }, AWTEvent.FOCUS_EVENT_MASK);
         Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
             boolean keys = e.getID() == KeyEvent.KEY_PRESSED;
             if (keys == keyboardFocus || (!keys && e.getID() != MouseEvent.MOUSE_PRESSED)) return;
@@ -334,8 +383,9 @@ public final class Theme {
         put(d, ink(true, TEXT), "ComboBox.selectionForeground", "Table.selectionForeground", "List.selectionForeground", "TextField.selectionForeground");
         put(d, ACCENT_SEL, "Table.selectionBackground", "ComboBox.selectionBackground", "List.selectionBackground", "TextField.selectionBackground");
         put(d, CONTROL, "ComboBox.background", "ComboBox.buttonBackground", "List.background");
-        put(d, look.classic() ? ClassicLook.c("tooltip") : CONTROL, "ToolTip.background");
-        put(d, look.classic() ? ClassicLook.c("tooltipText") : TEXT, "ToolTip.foreground");
+        boolean lightModern = !look.classic() && !look.dark(); // light: a dark tooltip (white words on graphite), which stands out from white cards
+        put(d, look.classic() ? ClassicLook.c("tooltip") : lightModern ? new Color(0x26282D) : CONTROL, "ToolTip.background");
+        put(d, look.classic() ? ClassicLook.c("tooltipText") : lightModern ? Color.WHITE : TEXT, "ToolTip.foreground");
         put(d, INPUT, "TextField.background", "TextField.inactiveBackground");
         put(d, MUTED, "Label.disabledForeground", "ComboBox.disabledForeground", "TextField.inactiveForeground");
         put(d, HAIR, "Table.gridColor", "SplitPane.dividerFocusColor", "Separator.foreground");
@@ -345,7 +395,7 @@ public final class Theme {
         d.put("ProgressBar.selectionForeground", new ColorUIResource(ACCENT_INK));
         d.put("ComboBox.border", BorderFactory.createEmptyBorder(4, 8, 4, 4));
         d.put("TextField.border", look.classic() ? new ClassicLook.Edge(true, 6, 6, 6, 6)
-            : new Round(4, LINE, new Insets(7, 10, 7, 10)));
+            : new Round(4, CTRL, new Insets(7, 10, 7, 10)));
         d.put("ToolTip.border", look.classic()
             ? BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(ClassicLook.c("tooltipOutline")), new EmptyBorder(3, 5, 3, 5))
             : BorderFactory.createEmptyBorder(6, 8, 6, 8));
@@ -363,7 +413,7 @@ public final class Theme {
 
     // ---------- buttons ----------
 
-    /** primary (accent), secondary (grey), start (starts Patchbay), nav (tabs), danger (outlined red). A client property "badge" (Integer) adds a red count. */
+    /** primary (accent), secondary (grey), start (Go Patchbay), nav (tabs), danger (outlined red). A client property "badge" (Integer) adds a red count. */
     static JButton button(String text, String kind) {
         JButton b = new JButton(text);
         b.putClientProperty("kind", kind);
@@ -461,12 +511,12 @@ public final class Theme {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             Color bg, line;
             switch (k) {
-                case "start" -> { bg = !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? ACCENT_SOFT : ACCENT; line = null; }
+                case "start" -> { bg = !b.isEnabled() ? CONTROL : m.isPressed() ? ACCENT.darker() : m.isRollover() ? START_HOVER : ACCENT; line = null; }
                 case "nav" -> { bg = on ? NAV_ON : m.isRollover() ? HEAD : null; line = null; }
                 case "bare" -> { bg = null; line = null; } // only its icon and words
                 case "primary" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? ACCENT_SEL : CONTROL; line = b.isEnabled() ? ACCENT : HAIR; }
-                case "danger" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
-                default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? LINE : HAIR; }
+                case "danger" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : CONTROL; line = b.isEnabled() ? CTRL : HAIR; }
+                default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? CTRL : HAIR; }
             }
             if (bg != null) { g2.setColor(bg); g2.fillRoundRect(0, 0, w, h, 6, 6); }
             if (line != null) { g2.setColor(line); roundRect(g2, 0, 0, w - 1, h - 1, 6); }
@@ -603,8 +653,8 @@ public final class Theme {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(!c.isEnabled() ? FRAME : comboBox.isPopupVisible() ? CONTROL_HOVER : CONTROL);
             g2.fillRoundRect(0, 0, c.getWidth(), c.getHeight(), 8, 8);
-            g2.setColor(ring(comboBox) ? ACCENT : LINE);
-            g2.setStroke(new BasicStroke(ring(comboBox) ? 1.5f : 1f));
+            g2.setColor(ring(comboBox) ? ACCENT : CTRL);
+            g2.setStroke(new BasicStroke(ring(comboBox) ? (look.dark() ? 1.5f : 2f) : 1f));
             roundRect(g2, 0, 0, c.getWidth() - 1, c.getHeight() - 1, 8);
             g2.dispose();
             super.paint(g, c);
@@ -706,7 +756,7 @@ public final class Theme {
                 g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g2.drawPolyline(new int[] { x + 4, x + 8, x + 14 }, new int[] { y + 9, y + 13, y + 5 }, 3);
             } else {
-                g2.setColor(enabled ? DIM : HAIR);
+                g2.setColor(enabled ? CHECK_EDGE : HAIR);
                 g2.setStroke(new BasicStroke(1.5f));
                 roundRect(g2, x + 1, y + 1, 16, 16, 5);
             }
@@ -723,7 +773,9 @@ public final class Theme {
         @Override public void paintBorder(Component c, Graphics g, int x, int y, int w, int h) {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setColor(c.isFocusOwner() ? ACCENT : color);
+            boolean focus = c.isFocusOwner();
+            g2.setColor(focus ? ACCENT : color);
+            if (focus && !look.dark() && !look.classic()) g2.setStroke(new BasicStroke(2f)); // light: a 2 px ring, a 1 px orange line is lost on white
             roundRect(g2, x, y, w - 1, h - 1, radius * 2);
             g2.dispose();
         }
@@ -796,11 +848,12 @@ public final class Theme {
             }
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            if (!isEnabled()) g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, .45f)); // can't be flipped now: dimmed
             boolean on = isSelected();
             int x = (getWidth() - 36) / 2, y = (getHeight() - 20) / 2;
-            g2.setColor(on ? ACCENT : LINE);
+            g2.setColor(on ? ACCENT : TRACK_OFF);
             g2.fillRoundRect(x, y, 36, 20, 20, 20);
-            g2.setColor(on ? ACCENT_INK : MUTED);
+            g2.setColor(on ? KNOB_ON : KNOB_OFF);
             g2.fillOval(x + (on ? 18 : 2), y + 2, 16, 16);
             if (ring(this)) {
                 g2.setColor(ACCENT);
@@ -861,7 +914,7 @@ public final class Theme {
             int w = 48, h = 24, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
             g2.setColor(getModel().isRollover() ? CONTROL_HOVER : CONTROL);
             g2.fillRoundRect(x, y, w, h, h, h);
-            g2.setColor(LINE);
+            g2.setColor(CTRL);
             roundRect(g2, x, y, w - 1, h - 1, h);
             int d = 18, ky = y + (h - d) / 2;
             g2.setColor(ACCENT);
@@ -967,7 +1020,7 @@ public final class Theme {
             } else {
                 g2.setColor(getModel().isRollover() ? CONTROL : FRAME);
                 g2.fillRoundRect(0, 0, w, h, 8, 8);
-                g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? LINE : EDGE);
+                g2.setColor(ring(this) ? ACCENT : getModel().isRollover() ? CTRL : EDGE);
                 g2.setStroke(new BasicStroke(ring(this) ? 2f : 1f));
                 roundRect(g2, 0, 0, w - 1, h - 1, 8);
             }
@@ -1463,13 +1516,17 @@ public final class Theme {
                     + PatchbayLauncher.t(" requests left this hour.") : "";
             String back = Connection.reset() > 0 ? java.time.LocalTime.ofInstant(java.time.Instant.ofEpochSecond(Connection.reset()),
                 java.time.ZoneId.systemDefault()).withNano(0).withSecond(0).toString() : "?";
+            String search = Connection.searchLimited()
+                ? PatchbayLauncher.t(" Topic search (Source list) paused until ") + Connection.clock(Connection.searchReset()) + "."
+                : Connection.searchRemaining() >= 0 && Connection.searchLimit() > 0
+                    ? PatchbayLauncher.t(" Topic search: ") + Connection.searchRemaining() + PatchbayLauncher.t(" of ") + Connection.searchLimit() + PatchbayLauncher.t(" left this minute.") : "";
             b.setToolTipText(switch (s) {
                 case ONLINE -> PatchbayLauncher.t("GitHub answers.") + left;
                 case OFFLINE -> PatchbayLauncher.t("GitHub can't be reached: the launcher shows the lists it kept.");
                 case LIMIT -> PatchbayLauncher.t("GitHub holds requests back (hourly limit) until ") + back
                     + PatchbayLauncher.t(". Until then the launcher shows the lists it kept.");
                 default -> PatchbayLauncher.t("GitHub hasn't been asked yet.");
-            } + PatchbayLauncher.t(" Click to check now."));
+            } + search + PatchbayLauncher.t(" Click to check now."));
             b.getAccessibleContext().setAccessibleName(b.getText());
             b.revalidate();
             b.repaint();
@@ -1826,6 +1883,7 @@ public final class Theme {
         table.setIntercellSpacing(new Dimension(0, 1));
         table.setFillsViewportHeight(true);
         table.setBackground(FIELD);
+        if (!look.classic() && !look.dark()) rowHover(table);
         table.setSelectionBackground(ACCENT_SEL);
         table.setSelectionForeground(ink(true, TEXT));
         table.setFont(text(13f));
@@ -1879,6 +1937,34 @@ public final class Theme {
             box.setHorizontalAlignment(SwingConstants.CENTER);
             box.setBackground(ACCENT_SEL);
         }
+    }
+
+    /**
+     * Modern light: the row under the pointer is tinted (the selected row keeps its own colour), so a list shows where a click
+     * lands. Drawn over the finished row, so it works with every cell renderer.
+     */
+    private static void rowHover(JTable table) {
+        final int[] over = { -1 };
+        table.setUI(new javax.swing.plaf.basic.BasicTableUI() {
+            @Override public void paint(Graphics g, JComponent c) {
+                super.paint(g, c);
+                if (over[0] < 0 || over[0] >= table.getRowCount() || table.isRowSelected(over[0])) return;
+                Rectangle r = table.getCellRect(over[0], 0, true);
+                g.setColor(new Color(0x1A, 0x1B, 0x1E, 20));
+                g.fillRect(0, r.y, table.getWidth(), r.height);
+            }
+        });
+        java.awt.event.MouseAdapter watch = new java.awt.event.MouseAdapter() {
+            private void move(int row) {
+                if (row == over[0]) return;
+                over[0] = row;
+                table.repaint();
+            }
+            @Override public void mouseMoved(java.awt.event.MouseEvent e) { move(table.rowAtPoint(e.getPoint())); }
+            @Override public void mouseExited(java.awt.event.MouseEvent e) { move(-1); }
+        };
+        table.addMouseMotionListener(watch);
+        table.addMouseListener(watch);
     }
 
     /** Versions in the mono face. */
