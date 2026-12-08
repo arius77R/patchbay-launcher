@@ -8,6 +8,8 @@ A small desktop app for macOS, Windows and Linux that installs, updates and open
 
 > **Unofficial, made and supported by [Marius R (arius77R)](https://github.com/arius77R).** Patchbay Launcher is a separate project from Patchbay: it is not made by the authors of Patchbay, the mods or the devices it downloads, nor by Bitwig GmbH. **Questions and problems with the launcher go to this repository's [Issues](../../issues)**, not to Patchbay. Bitwig and Bitwig Studio are trademarks of Bitwig GmbH.
 >
+> **Bitmod** is a separate site; not affiliated with Bitwig or with this launcher.
+>
 > **Beta.** Patchbay itself is not at 1.0 yet and some of what the launcher relies on (release file names, the mods folder layout) may still change. The launcher will follow those changes.
 
 <p align="center"><img src="docs/screenshots/mods.png" width="820" alt="Browse, Mods: categories, catalogue with checkboxes, status and details"></p>
@@ -59,6 +61,24 @@ Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither i
 Built-in sources: [shaboogen-dev/Patchbay](https://github.com/shaboogen-dev/Patchbay), [shaboogen-dev/Mods](https://github.com/shaboogen-dev/Mods), [polarity/bitwig-mods](https://github.com/polarity/bitwig-mods), [polarity/bitwig-devices](https://github.com/polarity/bitwig-devices), [csabacsaba/bw6themes](https://github.com/csabacsaba/bw6themes). The theme source is borrowed for now, mainly to test the Themes section (MIT licence; its author hasn't been asked yet, so thanks to csabacsaba), and may change.
 
 GitHub allows 60 requests an hour without signing in (and 10 a minute for its search, which the launcher uses only on Sources › Source list); the launcher keeps answers for 20 minutes, reads the known sources from the list's catalog.json when there is one, and the connection lamp says when the limit is reached and when GitHub counts again.
+
+## Install links (bitmod.app)
+
+[bitmod.app](https://bitmod.app) lists community mods and can open an **Install in launcher** link:
+
+```
+patchbay://install?mod=<slug>&source=bitmod.app&v=1
+```
+
+With **Settings › Open patchbay:// links in this launcher** on (or after answering Yes to the first-run question), the system opens that link in this app. The launcher comes to the front, fetches `https://bitmod.app/mods/<slug>/install.json`, asks you to confirm (name, version, author, Source: Bitmod), downloads only the listed github.com asset, checks SHA-256, and installs like **Add Mod…**. A matching checksum only shows that the file matches Bitmod's listing. Successful installs are remembered as **Source: Bitmod** in My gear (not "not in sources"); a settings backup includes that origin. Spec for other launchers: [bitmod.app/launchers](https://bitmod.app/launchers).
+
+**Settings › Check Bitmod for updates of mods installed from it** (on by default) lets My gear / Browse refresh ask bitmod.app for a newer listing of those mods — only the mod's slug is sent, no account or other personal data. Newer versions show as **update** (Available column) like GitHub catalogue updates; **Update** / **Update all** confirm once, then use the same GitHub-host and SHA-256 rules as the install link. Turn the switch off to stop those checks (links still work). If the same mod is also in a GitHub source, GitHub wins and Bitmod is not queried for it.
+
+After you confirm: if Patchbay isn't installed yet, the launcher offers to install the latest Patchbay and then add the mod (same download as the Patchbay tab). If Patchbay is there but your Bitwig has no map, it offers the map pack the same way as Go Patchbay (**Get the map** / **Add mod anyway** / Cancel; "Don't ask again" is shared). Failures (network, missing Bitwig, GitHub limit) show a short dialog — never a silent return. The mod is then selected in My gear; if Show=Compatible would hide it, the list switches to All.
+
+If that mod is already in the active Patchbay's mods folder (same `mod_id`, or name/slug when `mod_id` is missing), the launcher does not install it again: same or older listed version → **already installed (version X)** with no Install button; a newer listed version → **Update X → Y** (same checks). When the versions can't be compared, it only shows information.
+
+If several apps register `patchbay://`, the operating system chooses which one opens — the launcher does not fight that; Settings then shows **Another app handles patchbay:// links (path)**. Every mod page on Bitmod also keeps a plain download. On macOS the app uses a native stub so links reach the running window (a plain `java -jar` copy is seen as another Java app by the system).
 
 ## For mod authors
 

@@ -9,7 +9,11 @@
  * "Program Files\Bitwig Studio" on another fixed drive; JAVA_HOME; else the user is asked for Bitwig's folder.
  * A Bitwig found on another drive or chosen is saved as bitwig.executable, where Patchbay looks for it too.
  *
- * Build: x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c resources.o -lole32 -luuid -o "Patchbay Launcher.exe"
+ * Build: x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s launcher.c patchbay_arg.c resources.o -lole32 -luuid -o "Patchbay Launcher.exe"
+ *
+ * Only one trailing argument is forwarded to Java, and only when it is a patchbay://
+ * URL (see patchbay_arg.c). Anything else is dropped silently so registry / CLI junk
+ * cannot become a JVM switch (-jar, -D…, -agentlib, …).
  */
 #ifndef UNICODE
 #define UNICODE
@@ -22,6 +26,7 @@
 #include <stdio.h>
 #include <wchar.h>
 #include "props.h"
+#include "patchbay_arg.h"
 
 #define LONG_PATH 4096
 
@@ -240,7 +245,7 @@ static HANDLE open_log(void) {
 }
 
 int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
-    (void) h; (void) prev; (void) args; (void) show;
+    (void) h; (void) prev; (void) show;
     wchar_t exe[LONG_PATH], dir[LONG_PATH], jar[LONG_PATH], java[LONG_PATH];
     DWORD n = GetModuleFileNameW(NULL, exe, LONG_PATH);
     if (n == 0 || n >= LONG_PATH) return 1;
@@ -260,8 +265,15 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE prev, PWSTR args, int show) {
              L"Bitwig Studio wasn't found.\n\nPatchbay Launcher runs on the Java that comes with Bitwig Studio. Install Bitwig Studio and run Patchbay Launcher again; if it's in a folder of its own, choose that folder when the launcher asks.");
         return 3;
     }
-    static wchar_t cmd[3 * LONG_PATH + 128];
-    _snwprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" \"-Dlauncher.exe=%ls\" -jar \"%ls\"", java, exe, jar);
+    /* args = WinMain tail after the exe. Forward at most one quoted patchbay://… value. */
+    static wchar_t cmd[3 * LONG_PATH + PATCHBAY_ARG_MAX + 64];
+    static wchar_t link[PATCHBAY_ARG_MAX + 1];
+    static wchar_t quoted[PATCHBAY_ARG_MAX * 2 + 8];
+    if (patchbay_arg_pick(args, link, sizeof link / sizeof link[0])
+        && patchbay_arg_quote(link, quoted, sizeof quoted / sizeof quoted[0]) > 0)
+        _snwprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" \"-Dlauncher.exe=%ls\" -jar \"%ls\" %ls", java, exe, jar, quoted);
+    else
+        _snwprintf(cmd, sizeof cmd / sizeof cmd[0], L"\"%ls\" \"-Dlauncher.exe=%ls\" -jar \"%ls\"", java, exe, jar);
     cmd[sizeof cmd / sizeof cmd[0] - 1] = 0;
 
     STARTUPINFOW si;

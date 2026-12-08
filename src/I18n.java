@@ -111,6 +111,71 @@ final class I18n {
         add("Install", "Installieren", "Installer");
         add("Installed", "Installiert", "Installée");
         add("Update", "Aktualisieren", "Mettre à jour");
+        add("Update ", "Aktualisieren ", "Mettre à jour ");
+        add("This mod is already installed (version ", "Dieser Mod ist bereits installiert (Version ", "Ce mod est déjà installé (version ");
+        add("This mod is already installed (from Bitmod).",
+            "Dieser Mod ist bereits installiert (von Bitmod).",
+            "Ce mod est déjà installé (depuis Bitmod).");
+        add("Listed version: ", "Gelistete Version: ", "Version listée : ");
+        add("The versions can't be compared, so the launcher won't update or reinstall from this link.",
+            "Die Versionen lassen sich nicht vergleichen; der Launcher aktualisiert oder installiert über diesen Link nicht erneut.",
+            "Les versions ne peuvent pas être comparées ; le lanceur ne mettra pas à jour ni ne réinstallera via ce lien.");
+        add("Already installed.", "Bereits installiert.", "Déjà installé.");
+        add("Couldn't save Bitmod as the source for this mod.",
+            "Bitmod konnte nicht als Quelle für diesen Mod gespeichert werden.",
+            "Impossible d'enregistrer Bitmod comme source de ce mod.");
+        add("Another app handles patchbay:// links (", "Eine andere App öffnet patchbay://-Links (", "Une autre appli ouvre les liens patchbay:// (");
+        add("This copy is not inside a Patchbay Launcher.app, so macOS will not open patchbay:// links here. Use the app in Applications, or turn the switch on from that copy.",
+            "Diese Kopie liegt nicht in einer Patchbay Launcher.app; macOS öffnet patchbay://-Links hier nicht. Nutze die App in Programme, oder schalte den Schalter dort ein.",
+            "Cette copie n'est pas dans une Patchbay Launcher.app ; macOS n'ouvrira pas les liens patchbay:// ici. Utilisez l'app dans Applications, ou activez l'option depuis cette copie.");
+        add("Install links: repair", "Installationslinks: reparieren", "Liens d'installation : réparer");
+        add("Could not register patchbay:// — registry value is wrong: ",
+            "patchbay:// konnte nicht registriert werden — falscher Registry-Wert: ",
+            "Impossible d'enregistrer patchbay:// — valeur de registre incorrecte : ");
+        add("Could not register patchbay:// — desktop Exec is wrong: ",
+            "patchbay:// konnte nicht registriert werden — falsches Desktop-Exec: ",
+            "Impossible d'enregistrer patchbay:// — Exec du .desktop incorrect : ");
+        add("Could not register patchbay:// — Info.plist is missing the patchbay URL type.",
+            "patchbay:// konnte nicht registriert werden — in Info.plist fehlt der patchbay-URL-Typ.",
+            "Impossible d'enregistrer patchbay:// — Info.plist sans type d'URL patchbay.");
+        add("patchbay:// registration was repaired.",
+            "Die patchbay://-Registrierung wurde repariert.",
+            "L'enregistrement patchbay:// a été réparé.");
+        add("Repair", "Reparieren", "Réparer");
+        add("Install cancelled.", "Installation abgebrochen.", "Installation annulée.");
+        add("Patchbay is not installed yet. Install the latest Patchbay now, then add ",
+            "Patchbay ist noch nicht installiert. Neueste Patchbay jetzt installieren und dann ",
+            "Patchbay n'est pas encore installé. Installer la dernière Patchbay maintenant, puis ajouter ");
+        add("Install Patchbay and add", "Patchbay installieren und hinzufügen", "Installer Patchbay et ajouter");
+        add("Add mod anyway", "Mod trotzdem hinzufügen", "Ajouter le mod quand même");
+        add("Patchbay has no map for Bitwig ", "Patchbay hat keine Map für Bitwig ", "Patchbay n'a pas de map pour Bitwig ");
+        add("You can still add the mod; it may not run until a map is installed.",
+            "Du kannst den Mod trotzdem hinzufügen; ohne Map läuft er vielleicht nicht.",
+            "Vous pouvez quand même ajouter le mod ; sans map il risque de ne pas fonctionner.");
+        add("This install link can't be used.", "Dieser Installationslink kann nicht verwendet werden.", "Ce lien d'installation ne peut pas être utilisé.");
+        add("This install link can't be used: ", "Dieser Installationslink kann nicht verwendet werden: ", "Ce lien d'installation ne peut pas être utilisé : ");
+        add("Bitmod couldn't be reached. Check the network and try again.",
+            "Bitmod ist nicht erreichbar. Netz prüfen und erneut versuchen.",
+            "Bitmod est injoignable. Vérifiez le réseau et réessayez.");
+        add("Couldn't check for a map (network or GitHub limit). Try again when online.",
+            "Map konnte nicht geprüft werden (Netz oder GitHub-Limit). Später erneut versuchen.",
+            "Impossible de vérifier la map (réseau ou limite GitHub). Réessayez en ligne.");
+        add("No Patchbay download in the release list.", "Kein Patchbay-Download in der Release-Liste.", "Aucun téléchargement Patchbay dans la liste des releases.");
+        add("Patchbay couldn't be installed. Check the network and try again.",
+            "Patchbay konnte nicht installiert werden. Netz prüfen und erneut versuchen.",
+            "Patchbay n'a pas pu être installé. Vérifiez le réseau et réessayez.");
+        add("The mod couldn't be installed. Check the network and try again.",
+            "Der Mod konnte nicht installiert werden. Netz prüfen und erneut versuchen.",
+            "Le mod n'a pas pu être installé. Vérifiez le réseau et réessayez.");
+        add("Not compatible with your Bitwig map — shown under Show: All.",
+            "Nicht kompatibel mit deiner Bitwig-Map — unter Anzeigen: Alle.",
+            "Incompatible avec votre map Bitwig — affiché sous Afficher : Tous.");
+        add(" is installed, but it isn't compatible with your Bitwig map. It is selected under Show: All.",
+            " ist installiert, ist aber nicht kompatibel mit deiner Bitwig-Map. Er ist unter Anzeigen: Alle ausgewählt.",
+            " est installé, mais n'est pas compatible avec votre map Bitwig. Il est sélectionné sous Afficher : Tous.");
+        add("Install Patchbay in the launcher first.", "Installiere zuerst Patchbay im Launcher.", "Installez d'abord Patchbay dans le lanceur.");
+        add("Updated ", "Aktualisiert: ", "Mis à jour : ");
+        add("Installed ", "Installiert: ", "Installé : ");
         add("Switch to this version", "Zu dieser Version wechseln", "Passer à cette version");
         add("Checking for updates…", "Suche nach Updates…", "Recherche de mises à jour…");
         add("Couldn't check for updates.", "Updates konnten nicht geprüft werden.", "Impossible de vérifier les mises à jour.");
@@ -195,6 +260,24 @@ final class I18n {
         add("The repository was deleted, made private or renamed. Mods and devices from it still work, but won't get updates. Check the author's account, or remove the source from the list.", "Das Repository wurde gelöscht, privat gemacht oder umbenannt. Mods und Geräte daraus funktionieren weiter, bekommen aber keine Aktualisierungen. Sieh im Konto des Autors nach oder entferne die Quelle aus der Liste.", "Le dépôt a été supprimé, rendu privé ou renommé. Les mods et appareils qui en viennent fonctionnent toujours, mais ne recevront plus de mises à jour. Vérifiez le compte de l'auteur ou retirez la source de la liste.");
         add("Author's page", "Seite des Autors", "Page de l'auteur");
         add("not in sources", "nicht in Quellen", "hors sources");
+        add("Bitmod", "Bitmod", "Bitmod");
+        add("Source: Bitmod", "Quelle: Bitmod", "Source : Bitmod");
+        add("Also on Bitmod", "Auch auf Bitmod", "Aussi sur Bitmod");
+        add("Open on Bitmod", "Auf Bitmod öffnen", "Ouvrir sur Bitmod");
+        add("Open Bitmod", "Bitmod öffnen", "Ouvrir Bitmod");
+        add("View on Bitmod", "Auf Bitmod ansehen", "Voir sur Bitmod");
+        add("Only https://bitmod.app pages can be opened.",
+            "Nur Seiten unter https://bitmod.app können geöffnet werden.",
+            "Seules les pages https://bitmod.app peuvent être ouvertes.");
+        add("Installed from Bitmod. Open the page: ", "Von Bitmod installiert. Seite öffnen: ", "Installé depuis Bitmod. Ouvrir la page : ");
+        add("This mod is also listed on Bitmod: ", "Dieser Mod ist auch auf Bitmod gelistet: ", "Ce mod est aussi listé sur Bitmod : ");
+        add("Check Bitmod for updates of mods installed from it",
+            "Bitmod auf Updates für von dort installierte Mods prüfen",
+            "Vérifier Bitmod pour les mises à jour des mods installés depuis ce site");
+        add("When on, refreshing My gear or Browse asks bitmod.app whether a newer listing exists for mods you installed from Bitmod. Only the mod's slug is sent; no account or other personal data. Turning this off stops those checks; Install in launcher links still work.",
+            "Wenn an: beim Aktualisieren von My gear oder Browse fragt der Launcher bitmod.app, ob es eine neuere Listung für Mods gibt, die du von Bitmod installiert hast. Es wird nur der Mod-Slug gesendet; kein Konto und keine anderen persönlichen Daten. Aus = keine solchen Anfragen; Install-in-launcher-Links funktionieren weiter.",
+            "Si activé : en actualisant My gear ou Browse, le lanceur demande à bitmod.app s'il existe une liste plus récente pour les mods installés depuis Bitmod. Seul le slug du mod est envoyé ; pas de compte ni d'autres données personnelles. Désactivé = plus de ces requêtes ; les liens Install in launcher fonctionnent toujours.");
+        add("Update these mods from Bitmod?", "Diese Mods von Bitmod aktualisieren?", "Mettre à jour ces mods depuis Bitmod ?");
         add("Not in your sources", "Nicht in deinen Quellen", "Hors de vos sources");
         add("No source you have switched on offers this mod: it was added by hand, or its repository is gone. It still works, but the launcher won't update it.", "Keine eingeschaltete Quelle bietet diesen Mod an: Er wurde von Hand hinzugefügt, oder sein Repository gibt es nicht mehr. Er funktioniert weiter, aber der Launcher aktualisiert ihn nicht.", "Aucune source activée ne propose ce mod : il a été ajouté à la main, ou son dépôt n'existe plus. Il fonctionne toujours, mais le lanceur ne le mettra pas à jour.");
         add("from Patchbay", "aus Patchbay", "de Patchbay");
@@ -285,6 +368,7 @@ final class I18n {
             "Patchbay ne démarrera pas avec ce Bitwig (il s'arrête avec « exit code 1 »). Téléchargez le paquet de cartes pour votre Bitwig dans la version « maps » de Patchbay et ajoutez-le dans Patchbay, page Maps (Import Map), ou installez une version de Bitwig prise en charge.");
         add("Start anyway", "Trotzdem starten", "Démarrer quand même");
         add("Open anyway", "Trotzdem öffnen", "Ouvrir quand même");
+        add("OK", "OK", "OK");
         add("Cancel", "Abbrechen", "Annuler");
         // switching off and uninstalling mods and devices
         add("on", "an", "activé");

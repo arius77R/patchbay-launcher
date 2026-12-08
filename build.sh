@@ -27,12 +27,30 @@ cp CHANGELOG.md "$OUT/classes/"
 jar cfm "$OUT/launcher.jar" manifest.txt -C "$OUT/classes" .
 echo "  launcher.jar"
 
-# 2. macOS app
+# 2. macOS app (native stub receives patchbay://; start-jar finds Bitwig's Java)
 APP="$OUT/mac/Patchbay Launcher.app"
 mkdir -p "$OUT/mac"
 cp -R "macos/app/Patchbay Launcher.app" "$OUT/mac/"
 cp "$OUT/launcher.jar" "$APP/Contents/Resources/launcher.jar"
-chmod +x "$APP/Contents/MacOS/patchbay-launcher"
+cp macos/start-jar "$APP/Contents/MacOS/start-jar"
+chmod +x "$APP/Contents/MacOS/start-jar"
+if command -v swiftc >/dev/null 2>&1; then
+  STUB_OUT="$APP/Contents/MacOS/patchbay-launcher"
+  swiftc -O -whole-module-optimization -parse-as-library -framework AppKit \
+    -target arm64-apple-macos12 macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-arm64" || {
+      echo "swiftc arm64 failed" >&2; exit 1; }
+  if swiftc -O -whole-module-optimization -parse-as-library -framework AppKit \
+      -target x86_64-apple-macos12 macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-x86_64" 2>/dev/null; then
+    lipo -create -output "$STUB_OUT" "$OUT/patchbay-launcher-arm64" "$OUT/patchbay-launcher-x86_64"
+    rm -f "$OUT/patchbay-launcher-arm64" "$OUT/patchbay-launcher-x86_64"
+  else
+    mv "$OUT/patchbay-launcher-arm64" "$STUB_OUT"
+  fi
+  chmod +x "$STUB_OUT"
+else
+  echo "  (swiftc missing: keeping shell stub from macos/app template)"
+  chmod +x "$APP/Contents/MacOS/patchbay-launcher"
+fi
 (cd "$OUT/mac" && zip -qry -X "../Patchbay-Launcher-$VERSION-macos.zip" "Patchbay Launcher.app")
 echo "  Patchbay-Launcher-$VERSION-macos.zip"
 
@@ -52,7 +70,7 @@ if command -v x86_64-w64-mingw32-gcc >/dev/null 2>&1; then
   WIN="$OUT/win/Patchbay Launcher"
   mkdir -p "$WIN/app"
   (cd windows && x86_64-w64-mingw32-windres resources.rc -O coff -o "../$OUT/win/resources.o")
-  x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s windows/launcher.c "$OUT/win/resources.o" -lole32 -luuid -o "$WIN/Patchbay Launcher.exe"
+  x86_64-w64-mingw32-gcc -municode -mwindows -O2 -s windows/launcher.c windows/patchbay_arg.c "$OUT/win/resources.o" -lole32 -luuid -o "$WIN/Patchbay Launcher.exe"
   cp "$OUT/launcher.jar" "$WIN/app/launcher.jar"
   cp windows/README.txt "$WIN/"
   (cd "$OUT/win" && zip -qr -X "../Patchbay-Launcher-$VERSION-windows.zip" "Patchbay Launcher")

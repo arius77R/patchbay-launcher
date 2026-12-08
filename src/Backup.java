@@ -33,6 +33,14 @@ final class Backup {
 
     /** Writes the backup; returns how many files went in (without the mark). */
     static int save(Path zip, Path patchbaySettings, Path components, Path sources) throws IOException {
+        return save(zip, patchbaySettings, components, sources, null);
+    }
+
+    /**
+     * Writes the backup; {@code bitmodSources} may be null (skipped). When present it is stored as
+     * {@code launcher/bitmod-sources.json} so Bitmod install origins come back with Restore.
+     */
+    static int save(Path zip, Path patchbaySettings, Path components, Path sources, Path bitmodSources) throws IOException {
         int count = 0;
         Path temp = zip.resolveSibling(zip.getFileName() + ".tmp");
         try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(temp))) {
@@ -46,6 +54,7 @@ final class Backup {
             out.closeEntry();
             for (String name : PATCHBAY_FILES) count += put(out, "patchbay/" + name, patchbaySettings.resolve(name));
             count += put(out, "launcher/sources.json", sources);
+            if (bitmodSources != null) count += put(out, "launcher/bitmod-sources.json", bitmodSources);
             if (components != null && Files.isDirectory(components)) {
                 List<Path> files;
                 try (Stream<Path> walk = Files.walk(components)) { files = walk.filter(Files::isRegularFile).sorted().toList(); }
@@ -76,6 +85,10 @@ final class Backup {
      * files are then left out. An IOException says why a file isn't a backup.
      */
     static int restore(Path zip, Path patchbaySettings, Path components, Path sources) throws IOException {
+        return restore(zip, patchbaySettings, components, sources, null);
+    }
+
+    static int restore(Path zip, Path patchbaySettings, Path components, Path sources, Path bitmodSources) throws IOException {
         List<String> names = new ArrayList<>();
         try (ZipInputStream in = new ZipInputStream(Files.newInputStream(zip))) {
             for (ZipEntry e; (e = in.getNextEntry()) != null; ) names.add(e.getName());
@@ -92,7 +105,7 @@ final class Backup {
                     continue;
                 }
                 if (e.isDirectory()) continue;
-                Path target = target(name, patchbaySettings, components, sources);
+                Path target = target(name, patchbaySettings, components, sources, bitmodSources);
                 if (target == null) continue;
                 Files.createDirectories(target.getParent());
                 Path temp = Files.createTempFile(target.getParent(), ".restore-", ".tmp");
@@ -110,8 +123,13 @@ final class Backup {
 
     /** Where a backup's entry goes, or null for one that is unknown, unsafe ("..") or has no place on this computer. */
     static Path target(String name, Path patchbaySettings, Path components, Path sources) {
+        return target(name, patchbaySettings, components, sources, null);
+    }
+
+    static Path target(String name, Path patchbaySettings, Path components, Path sources, Path bitmodSources) {
         if (name.contains("..") || name.contains("\\") || name.startsWith("/")) return null;
         if (name.equals("launcher/sources.json")) return sources;
+        if (name.equals("launcher/bitmod-sources.json")) return bitmodSources;
         if (name.startsWith("patchbay/")) {
             String leaf = name.substring("patchbay/".length());
             return PATCHBAY_FILES.contains(leaf) ? patchbaySettings.resolve(leaf) : null;

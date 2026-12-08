@@ -1,0 +1,68 @@
+#!/bin/sh
+# Starts launcher.jar on the Java inside Bitwig Studio.app (no Java to install).
+# Called by the native MacOS stub (patchbay-launcher). Order: $PATCHBAY_LAUNCHER_JAVA,
+# Bitwig's own Java (native architecture first), $JAVA_HOME, the system Java. Java 21+.
+CONTENTS=$(cd "$(dirname "$0")/.." && pwd)
+JAR="$CONTENTS/Resources/launcher.jar"
+LOGDIR="$HOME/Library/Application Support/PatchbayLauncher/logs"
+mkdir -p "$LOGDIR"
+LOG="$LOGDIR/launcher.log"
+
+alert() {
+  echo "$(date '+%Y-%m-%d %H:%M:%S') ERROR: $1" >>"$LOG"
+  /usr/bin/osascript -e "display alert \"Patchbay Launcher\" message \"$1\" as critical" >/dev/null 2>&1
+  exit 1
+}
+
+ok() { # true when $1 runs and is Java 21 or later
+  [ -n "$1" ] && [ -x "$1" ] && "$1" -version 2>&1 | grep -Eq 'version "(2[1-9]|[3-9][0-9]|[1-9][0-9][0-9])'
+}
+
+bitwigs() {
+  for APP in "/Applications/Bitwig Studio.app" "$HOME/Applications/Bitwig Studio.app" \
+             /Applications/Bitwig\ Studio*.app "$HOME"/Applications/Bitwig\ Studio*.app; do
+    [ -d "$APP" ] && printf '%s\n' "$APP"
+  done
+  /usr/bin/mdfind "kMDItemCFBundleIdentifier == 'com.bitwig.studio'" 2>/dev/null
+}
+
+JAVA=""
+FOUND_BITWIG=""
+if ok "${PATCHBAY_LAUNCHER_JAVA:-}"; then JAVA=$PATCHBAY_LAUNCHER_JAVA; fi
+if [ -z "$JAVA" ]; then
+  if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then ARCHS="arm64 x64"; else ARCHS="x64 arm64"; fi
+  LIST=$(bitwigs)
+  OLDIFS=$IFS
+  IFS='
+'
+  for APP in $LIST; do
+    IFS=$OLDIFS
+    [ -d "$APP/Contents/PlugIns" ] || continue
+    FOUND_BITWIG=$APP
+    for A in $ARCHS; do
+      J="$APP/Contents/PlugIns/JavaVM-$A.bundle/Contents/Home/bin/java"
+      if [ -z "$JAVA" ] && ok "$J"; then JAVA=$J; fi
+    done
+    [ -n "$JAVA" ] && break
+  done
+  IFS=$OLDIFS
+fi
+if [ -z "$JAVA" ] && [ -n "${JAVA_HOME:-}" ] && ok "$JAVA_HOME/bin/java"; then JAVA="$JAVA_HOME/bin/java"; fi
+if [ -z "$JAVA" ]; then
+  H=$(/usr/libexec/java_home -v 21+ 2>/dev/null) && ok "$H/bin/java" && JAVA="$H/bin/java"
+fi
+if [ -z "$JAVA" ]; then
+  if [ -n "$FOUND_BITWIG" ]; then
+    alert "The Bitwig Studio at $FOUND_BITWIG is too old for Patchbay Launcher, which runs on the Java inside Bitwig Studio and needs Java 21. Install Bitwig Studio 6."
+  else
+    alert "Bitwig Studio was not found on this Mac. Patchbay Launcher runs on the Java inside Bitwig Studio. Install Bitwig Studio 6 (in Applications), then open Patchbay Launcher again."
+  fi
+fi
+[ -f "$JAR" ] || alert "launcher.jar is missing from the application."
+
+echo "$(date '+%Y-%m-%d %H:%M:%S') start with $JAVA" >>"$LOG"
+# Hosted by the native stub: no second Dock tile (the .app owns the icon).
+if [ "${PATCHBAY_LAUNCHER_HOSTED:-}" = 1 ]; then
+  exec "$JAVA" -jar "$JAR" "$@" >>"$LOG" 2>&1
+fi
+exec "$JAVA" -Xdock:name="Patchbay Launcher" -Xdock:icon="$CONTENTS/Resources/AppIcon.icns" -jar "$JAR" "$@" >>"$LOG" 2>&1

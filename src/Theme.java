@@ -2147,11 +2147,86 @@ public final class Theme {
 
     static Color statusColor(String kind) {
         return switch (kind) { case "update" -> UPDATE; case "active" -> ACCENT; case "installed" -> SOFT; case "off" -> DIM;
-            case "removed" -> ACCENT_SOFT; case "withdrawn" -> FAULT_TEXT; default -> MUTED; };
+            case "bitmod" -> ACCENT; case "removed" -> ACCENT_SOFT; case "withdrawn" -> FAULT_TEXT; default -> MUTED; };
+    }
+
+    /**
+     * Header brand before the Patchbay tab: drawn {@code b} chip + "Bitmod", opens bitmod.app.
+     * Always visible in modern dark / light and classic. {@code onOpen} runs on click (caller opens
+     * only https://bitmod.app via {@link BitmodOpen#openUrl}).
+     */
+    static JComponent bitmodHeaderLink(Runnable onOpen) {
+        JPanel link = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0)) {
+            @Override public Dimension getPreferredSize() {
+                Dimension d = super.getPreferredSize();
+                d.height = Math.max(d.height, 28);
+                return d;
+            }
+        };
+        link.setOpaque(false);
+        link.setBorder(new EmptyBorder(0, 2, 0, 2));
+        JLabel chip = new JLabel(bitmodIcon(14));
+        chip.setOpaque(false);
+        JLabel name = label(PatchbayLauncher.t("Bitmod"), bold(13f), TEXT);
+        name.setOpaque(false);
+        link.add(chip);
+        link.add(name);
+        link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        link.setToolTipText(PatchbayLauncher.t("Open Bitmod"));
+        link.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Bitmod"));
+        link.getAccessibleContext().setAccessibleDescription(PatchbayLauncher.t("Open Bitmod"));
+        java.awt.event.MouseAdapter click = new java.awt.event.MouseAdapter() {
+            @Override public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (onOpen != null) onOpen.run();
+            }
+        };
+        link.addMouseListener(click);
+        chip.addMouseListener(click);
+        name.addMouseListener(click);
+        return link;
+    }
+
+    /**
+     * Drawn Bitmod site mark (no image file — bitmod.app has no official logo yet). One place to swap
+     * when an official mark arrives: rounded chip with a lowercase {@code b} in the look's accent.
+     */
+    static void paintBitmodChip(Graphics2D g2, int x, int y, int size) {
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        int arc = Math.max(3, size / 3);
+        g2.setColor(ACCENT);
+        g2.fillRoundRect(x, y, size, size, arc, arc);
+        Color ink = ACCENT_INK != null ? ACCENT_INK : Color.WHITE;
+        g2.setColor(ink);
+        float fs = Math.max(8f, size * 0.62f);
+        g2.setFont(bold(fs));
+        FontMetrics fm = g2.getFontMetrics();
+        String letter = "b";
+        int tx = x + (size - fm.stringWidth(letter)) / 2;
+        int ty = y + (size - fm.getHeight()) / 2 + fm.getAscent();
+        g2.drawString(letter, tx, ty);
+    }
+
+    /** Dialog / details icon for Bitmod (same drawn chip as the Status mark). */
+    static Icon bitmodIcon(int size) {
+        int s = Math.max(12, size);
+        return new Icon() {
+            @Override public int getIconWidth() { return s; }
+            @Override public int getIconHeight() { return s; }
+            @Override public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                paintBitmodChip(g2, x, y, s);
+                g2.dispose();
+            }
+        };
     }
 
     /** The mark before a status: dot, tick, plus or cross, drawn so it never depends on a font's glyphs. */
     static void paintMark(Graphics2D g2, String kind, int x, int cy, Color color) {
+        if ("bitmod".equals(kind)) {
+            paintBitmodChip(g2, x, cy - 6, 12);
+            return;
+        }
         if (paintDot(g2, kind, x, cy, null)) return;
         g2.setColor(color);
         switch (kind) {
@@ -2457,6 +2532,38 @@ public final class Theme {
         box.setBorder(noteBorder(LINE, 10, 10, 10, 10));
         box.add(label(PatchbayLauncher.t("Not in your sources"), bold(13f), TEXT), BorderLayout.NORTH);
         box.add(wrapped(PatchbayLauncher.t("No source you have switched on offers this mod: it was added by hand, or its repository is gone. It still works, but the launcher won't update it."), width, SOFT, 13f), BorderLayout.CENTER);
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
+        return box;
+    }
+
+    /** Note for a mod installed from a Bitmod link (no GitHub catalogue hit yet). */
+    static JComponent bitmodNote(int width, BitmodSources.Entry entry) {
+        JPanel box = new Card(new BorderLayout(0, 6), WELL);
+        box.setBorder(noteBorder(ACCENT, 10, 10, 10, 10));
+        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        head.setOpaque(false);
+        head.add(new JLabel(bitmodIcon(16)));
+        head.add(label(PatchbayLauncher.t("Source: Bitmod"), bold(13f), TEXT));
+        box.add(head, BorderLayout.NORTH);
+        String page = entry != null && entry.pageUrl() != null ? entry.pageUrl() : "https://bitmod.app";
+        box.add(wrapped(PatchbayLauncher.t("Installed from Bitmod. Open the page: ") + page, width, SOFT, 13f), BorderLayout.CENTER);
+        box.setAlignmentX(Component.LEFT_ALIGNMENT);
+        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
+        return box;
+    }
+
+    /** When GitHub already lists the mod, Bitmod origin stays as a secondary mark. */
+    static JComponent alsoOnBitmodNote(int width, BitmodSources.Entry entry) {
+        JPanel box = new Card(new BorderLayout(0, 6), WELL);
+        box.setBorder(noteBorder(LINE, 10, 10, 10, 10));
+        JPanel head = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        head.setOpaque(false);
+        head.add(new JLabel(bitmodIcon(16)));
+        head.add(label(PatchbayLauncher.t("Also on Bitmod"), bold(13f), TEXT));
+        box.add(head, BorderLayout.NORTH);
+        String page = entry != null && entry.pageUrl() != null ? entry.pageUrl() : "https://bitmod.app";
+        box.add(wrapped(PatchbayLauncher.t("This mod is also listed on Bitmod: ") + page, width, SOFT, 13f), BorderLayout.CENTER);
         box.setAlignmentX(Component.LEFT_ALIGNMENT);
         box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
         return box;

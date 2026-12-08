@@ -2,6 +2,9 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.AbstractTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.io.*;
 import java.net.HttpURLConnection;
 import java.nio.charset.StandardCharsets;
@@ -602,13 +605,77 @@ final class Mods {
         return Compat.check(target, bitwig, Platform.suffix(), info.builtFor(), info.builtPlatform(), info.builtArch());
     }
 
-    /** Deletes a mod's folder from mods/ and its tick from Patchbay's list. Patchbay must be closed. */
+    /**
+     * Folder on disk for this mod id: directory named {@code id}, or any mods/ child whose
+     * {@code mod.json} id matches (installers normally use the id as the folder name).
+     */
+    static Path installedFolder(String id, Path modsDir) {
+        List<Path> all = installedFolders(id, modsDir);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Every mods/ child for this id: the directory named {@code id} (when present) and any other
+     * folder whose {@code mod.json} id matches. A Bitmod zip + a renamed leftover can leave two.
+     */
+    static List<Path> installedFolders(String id, Path modsDir) {
+        List<Path> out = new ArrayList<>();
+        if (modsDir == null || id == null || id.isBlank() || !Files.isDirectory(modsDir)) return out;
+        Path modsRoot = modsDir.normalize();
+        Path named = modsDir.resolve(id).normalize();
+        if (Files.isDirectory(named) && named.startsWith(modsRoot) && !named.equals(modsRoot)) out.add(named);
+        try (Stream<Path> s = Files.list(modsDir)) {
+            for (Path dir : s.filter(Files::isDirectory).toList()) {
+                if (dir.getFileName().toString().startsWith(".")) continue;
+                Path norm = dir.normalize();
+                if (!norm.startsWith(modsRoot) || norm.equals(modsRoot)) continue;
+                if (out.stream().anyMatch(p -> p.equals(norm))) continue;
+                Map<String, Object> manifest = readManifest(dir.resolve("mod.json"));
+                if (manifest == null || !(manifest.get("mod") instanceof Map)) continue;
+                if (id.equals(Json.text(Json.object(manifest.get("mod")), "id"))) out.add(norm);
+            }
+        } catch (IOException ignored) { }
+        return out;
+    }
+
+    /**
+     * Deletes every folder for this mod id from mods/, its tick from Patchbay's list, and any Bitmod origin.
+     * Succeeds only when no matching folder and no {@code bitmod-sources} entry remain (atomic vs UI success).
+     * On failure the message names the path that could not be removed. Patchbay must be closed.
+     */
     static void uninstall(String id, Path modsDir) throws IOException {
-        Path folder = modsDir.resolve(id).normalize();
-        if (!folder.startsWith(modsDir.normalize()) || folder.equals(modsDir.normalize())) throw new IOException("unsafe mod ID: " + id);
-        PatchbayLauncher.deleteTree(folder);
+        if (modsDir == null) throw new IOException("no mods folder");
+        Path modsRoot = modsDir.normalize();
+        Path byId = modsDir.resolve(id).normalize();
+        if (!byId.startsWith(modsRoot) || byId.equals(modsRoot)) throw new IOException("unsafe mod ID: " + id);
+        List<Path> folders = installedFolders(id, modsDir);
+        if (folders.isEmpty() && Files.exists(byId, LinkOption.NOFOLLOW_LINKS)) folders = List.of(byId);
+        for (Path folder : folders) {
+            if (!folder.startsWith(modsRoot) || folder.equals(modsRoot))
+                throw new IOException("unsafe mod folder: " + folder);
+            try {
+                PatchbayLauncher.deleteTree(folder);
+            } catch (IOException ex) {
+                throw new IOException("could not remove mod folder: " + folder
+                    + (ex.getMessage() == null || ex.getMessage().isBlank() ? "" : " (" + ex.getMessage() + ")"), ex);
+            }
+            if (Files.exists(folder, LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("could not remove mod folder: " + folder);
+        }
         Properties p = Themes.load(enabledFile());
         if (p.remove("mod." + id) != null) Themes.store(enabledFile(), p, "BML enabled mods");
+        // Drop in-memory Bitmod cache while origin is still readable, then clear the file entry
+        String slug = null;
+        BitmodSources.Entry origin = BitmodSources.get(id);
+        if (origin != null) slug = origin.slug();
+        BitmodUpdates.forgetMod(id, slug);
+        BitmodSources.forget(id);
+        // Atomic vs "Uninstalled: …": never return while a folder or Bitmod origin remains
+        List<Path> left = installedFolders(id, modsDir);
+        if (!left.isEmpty() || Files.exists(byId, LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("could not remove mod folder: " + (left.isEmpty() ? byId : left.get(0)));
+        if (BitmodSources.has(id))
+            throw new IOException("could not clear Bitmod origin: " + id);
     }
 
     /** The switched-on mods on disk that need this one: they stop working without it. */
@@ -734,6 +801,8 @@ final class Mods {
         }
         /** The Show choice to go back to when Updates has nothing left; All unless the update bar was clicked from another. */
         private int beforeUpdates;
+        /** After a Bitmod install link: select this mod id on the next rebuild/refilter. */
+        private String revealId;
         /** The Bitwig version when it can't be read from the system: chosen from the versions Patchbay has maps for. */
         private final JComboBox<String> bitwigBox = new JComboBox<>();
         private final JLabel bitwigLabel = Theme.label(PatchbayLauncher.t("Your Bitwig:"), Theme.text(13f), Theme.MUTED);
@@ -772,11 +841,12 @@ final class Mods {
                     default -> withdrawn.containsKey(row.id()) && row.installed() != null ? "withdrawn|" + PatchbayLauncher.t("withdrawn")
                         : removed.contains(row.id()) && row.installed() != null ? "removed|" + PatchbayLauncher.t("removed")
                         : row.available() == null && partOfPatchbay(row) ? "bundled|" + PatchbayLauncher.t("from Patchbay")
+                        : row.available() == null && fromBitmod(row) ? "bitmod|" + PatchbayLauncher.t("Bitmod")
                         : outside(row) ? "outside|" + PatchbayLauncher.t("not in sources")
                         : unavailable(row) ? "off|" + PatchbayLauncher.t("incompatible") : switch (row.rank()) {
-                        case 0 -> "update|" + PatchbayLauncher.t("update");
-                        case 1 -> switchedOn.contains(row.id()) ? "installed|" + PatchbayLauncher.t("on")
-                            : "off|" + PatchbayLauncher.t("off");
+                        case 0 -> "update|" + PatchbayLauncher.t("update") + (fromBitmod(row) ? " · " + PatchbayLauncher.t("Bitmod") : "");
+                        case 1 -> (switchedOn.contains(row.id()) ? "installed|" + PatchbayLauncher.t("on")
+                            : "off|" + PatchbayLauncher.t("off")) + (fromBitmod(row) ? " · " + PatchbayLauncher.t("Bitmod") : "");
                         default -> browse ? "new|" + PatchbayLauncher.t("get") : "new|" + PatchbayLauncher.t("new");
                     };
                 };
@@ -876,9 +946,35 @@ final class Mods {
             table.getColumnModel().moveColumn(3, 2); // the name first, then its category
             Theme.fitColumns(table, 150, 3, 4, 5); // category and versions as wide as they need: the names get the rest
             Theme.keepNames(table, 2, 170, 4, 5); // a narrow window: the versions give way to the names (the details show them)
-            table.getColumnModel().getColumn(6).setMinWidth(104); // a mark and "update"; a longer state ("not in sources") ends in "…"
-            table.getColumnModel().getColumn(6).setMaxWidth(118);
+            table.getColumnModel().getColumn(6).setMinWidth(104); // a mark and "update"; a longer state ("not in sources" / "Bitmod") ends in "…"
+            table.getColumnModel().getColumn(6).setMaxWidth(128);
             SidePanel.starClicks(table, 1, r -> rows.get(r).id(), favourites, "favouriteMods", this::refilter);
+            // Status › Bitmod: hand + tooltip; click opens the mod page on bitmod.app only
+            table.addMouseMotionListener(new MouseMotionAdapter() {
+                @Override public void mouseMoved(MouseEvent e) {
+                    int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint());
+                    boolean bitmodStatus = r >= 0 && c >= 0
+                        && table.convertColumnIndexToModel(c) == 6
+                        && fromBitmod(rows.get(table.convertRowIndexToModel(r)));
+                    table.setCursor(bitmodStatus
+                        ? Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+                        : Cursor.getDefaultCursor());
+                    if (bitmodStatus) table.setToolTipText(PatchbayLauncher.t("Open on Bitmod"));
+                    else table.setToolTipText(null);
+                }
+            });
+            table.addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) {
+                    int r = table.rowAtPoint(e.getPoint()), c = table.columnAtPoint(e.getPoint());
+                    if (r < 0 || c < 0 || table.convertColumnIndexToModel(c) != 6) return;
+                    Row row = rows.get(table.convertRowIndexToModel(r));
+                    if (!fromBitmod(row)) return;
+                    BitmodOpen.openForMod(SwingUtilities.getWindowAncestor(Panel.this), row.id());
+                }
+                @Override public void mouseExited(MouseEvent e) {
+                    table.setCursor(Cursor.getDefaultCursor());
+                }
+            });
             table.getSelectionModel().addListSelectionListener(e -> { if (!e.getValueIsAdjusting()) showSelected(); });
 
             details.setBorder(new EmptyBorder(18, 18, 18, 18));
@@ -1171,6 +1267,12 @@ final class Mods {
             if (row.installed() != null && row.available() == null && partOfPatchbay(row)) {
                 col.add(Theme.bundledNote(166));
                 col.add(Box.createVerticalStrut(12));
+            } else if (row.installed() != null && row.available() == null && fromBitmod(row)) {
+                col.add(Theme.bitmodNote(166, BitmodSources.get(row.id())));
+                col.add(Box.createVerticalStrut(12));
+            } else if (row.installed() != null && row.available() != null && fromBitmod(row)) {
+                col.add(Theme.alsoOnBitmodNote(166, BitmodSources.get(row.id())));
+                col.add(Box.createVerticalStrut(12));
             } else if (row.installed() != null && outside(row)) {
                 col.add(Theme.outsideNote(166));
                 col.add(Box.createVerticalStrut(12));
@@ -1216,10 +1318,17 @@ final class Mods {
             if (info != null && info.builtFor() != null && !info.builtFor().isBlank())
                 facts.add(new String[] { PatchbayLauncher.t("Built for"), "Bitwig " + info.builtFor()
                     + (info.builtPlatform() == null ? "" : " · " + Compat.platformName(info.builtPlatform())) });
+            BitmodSources.Entry bitmod = BitmodSources.get(row.id());
             if (row.available() != null) {
                 if (row.available().published().length() >= 10)
                     facts.add(new String[] { PatchbayLauncher.t("Released"), row.available().published().substring(0, 10), "mono" });
                 facts.add(new String[] { PatchbayLauncher.t("Source"), row.available().repo() });
+                if (bitmod != null)
+                    facts.add(new String[] { PatchbayLauncher.t("Also on Bitmod"),
+                        bitmod.pageUrl() != null ? bitmod.pageUrl() : PatchbayLauncher.t("Bitmod") });
+            } else if (bitmod != null) {
+                facts.add(new String[] { PatchbayLauncher.t("Source"),
+                    bitmod.pageUrl() != null ? bitmod.pageUrl() : PatchbayLauncher.t("Bitmod") });
             }
             JPanel f = Theme.facts(facts.toArray(new String[0][]));
             f.setAlignmentX(LEFT_ALIGNMENT);
@@ -1298,7 +1407,11 @@ final class Mods {
             if (row.available() != null && row.available().page() != null) { // Release page and Mod page under the details
                 JButton page = Theme.button(PatchbayLauncher.t("Release page"), "secondary");
                 String url = row.available().page();
-                page.addActionListener(e -> Platform.open(url));
+                // Bitmod Available rows carry a bitmod.app page — open only when host is allowed
+                page.addActionListener(e -> {
+                    if (BitmodUpdates.isBitmod(row.available())) BitmodOpen.openUrl(SwingUtilities.getWindowAncestor(this), url);
+                    else Platform.open(url);
+                });
                 pages.add(page);
             }
             if (info != null && info.homepage() != null) {
@@ -1306,6 +1419,13 @@ final class Mods {
                 home.setToolTipText(info.homepage());
                 home.addActionListener(e -> Platform.open(info.homepage()));
                 pages.add(home);
+            }
+            if (fromBitmod(row)) {
+                JButton openBitmod = Theme.button(PatchbayLauncher.t("Open on Bitmod"), "secondary");
+                openBitmod.setToolTipText(PatchbayLauncher.t("Open on Bitmod"));
+                openBitmod.addActionListener(e ->
+                    BitmodOpen.openForMod(SwingUtilities.getWindowAncestor(this), row.id()));
+                pages.add(openBitmod);
             }
             Theme.smallKeys(pages);
             if (south.getComponentCount() > 0) details.add(south, BorderLayout.SOUTH);
@@ -1350,17 +1470,55 @@ final class Mods {
                 return;
             }
             loading(PatchbayLauncher.t("Loading the mod list…"));
+            Path mods = modsDir();
             new Thread(() -> {
                 try {
                     String version = Compat.norm(Platform.bitwigVersion());
                     Set<String> gone = new HashSet<>();
                     Map<String, String> pulled = new HashMap<>();
                     Map<String, Available> found = fetchCatalog(gone, pulled);
-                    SwingUtilities.invokeLater(() -> { detectedBitwig = version; detecting = false; catalog = found; removed = gone; withdrawn = pulled; rebuild(); setBusy(false, ""); loadInfos(); reloadIfAsked(); SwingUtilities.invokeLater(this::askAboutGone); });
+                    // Bitmod origins (not already in the GitHub catalogue): quiet install.json checks, 30 min cache
+                    Map<String, Available> withBitmod = BitmodUpdates.merge(found, installed(mods));
+                    SwingUtilities.invokeLater(() -> { detectedBitwig = version; detecting = false; catalog = withBitmod; removed = gone; withdrawn = pulled; rebuild(); setBusy(false, ""); loadInfos(); reloadIfAsked(); SwingUtilities.invokeLater(this::askAboutGone); });
                 } catch (IOException ex) {
                     SwingUtilities.invokeLater(() -> { rebuild(); setBusy(false, ex.getMessage()); reloadIfAsked(); });
                 }
             }, "mods-catalog").start();
+        }
+
+        /**
+         * After a Bitmod install link: rebuild My gear, select {@code id}, and if Show=Compatible would hide it
+         * (not compatible with the map), switch to All so it stays visible.
+         * @return true when the mod is compatible with the current Bitwig map (or compatibility is unknown)
+         */
+        boolean revealInstalled(String id) {
+            if (id == null || id.isBlank()) return true;
+            browse = false;
+            revealId = id;
+            rebuild();
+            boolean compatible = true;
+            for (Row r : all) {
+                if (!r.id().equals(id)) continue;
+                compatible = !unavailable(r);
+                break;
+            }
+            if (!compatible && showChoice() == SHOW_COMPATIBLE) {
+                filling = true;
+                showChoice(SHOW_ALL);
+                filling = false;
+                I18n.remember(showKey(), String.valueOf(SHOW_ALL));
+                refilter();
+            } else {
+                // refilter already ran in rebuild; ensure selection if the row appeared later
+                for (int r = 0; r < rows.size(); r++) {
+                    if (!rows.get(r).id().equals(id)) continue;
+                    table.setRowSelectionInterval(r, r);
+                    table.scrollRectToVisible(table.getCellRect(r, 0, true));
+                    break;
+                }
+            }
+            revealId = null;
+            return compatible;
         }
 
         /** A reload asked for while one was running (sources changed, say) runs once that one ends. */
@@ -1380,7 +1538,12 @@ final class Mods {
         /** Rebuilds the list from the catalogue in hand and the mods on disk (after a Patchbay update, say). */
         /** Installed, but no enabled source offers it; not said while the sources couldn't be read (GitHub offline or at its limit). */
         private boolean outside(Row row) {
-            return row.available() == null && !catalog.isEmpty() && !partOfPatchbay(row);
+            return row.available() == null && !catalog.isEmpty() && !partOfPatchbay(row) && !fromBitmod(row);
+        }
+
+        /** Installed through a Bitmod link (origin kept in bitmod-sources.json). */
+        private boolean fromBitmod(Row row) {
+            return row != null && BitmodSources.has(row.id());
         }
 
         void rebuild() {
@@ -1485,6 +1648,7 @@ final class Mods {
                 status.setText(Compat.check(null, bitwig(), Platform.suffix(), null, null, null).reason());
 
             String select = System.getProperty("launcher.select"); // offline test: show this mod's details
+            if (select == null) select = revealId;
             if (select == null) select = keep;
             int pick = rows.isEmpty() ? -1 : 0;
             for (int r = 0; select != null && r < rows.size(); r++) if (rows.get(r).id().equals(select)) pick = r;
@@ -1611,11 +1775,27 @@ final class Mods {
             String remove = PatchbayLauncher.t("Uninstall"), cancel = PatchbayLauncher.t("Cancel");
             if (JOptionPane.showOptionDialog(this, Theme.message(question), "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE,
                     null, new String[] { remove, cancel }, cancel) != 0) return;
+            Path mods = modsDir();
+            List<String> names = List.copyOf(chosen.stream().map(this::nameOf).toList());
+            List<String> ids = List.copyOf(chosen.stream().map(Row::id).toList());
             try {
-                for (Row r : chosen) uninstall(r.id(), modsDir());
-                for (Row r : chosen) checked.remove(r.id());
+                for (String id : ids) uninstall(id, mods);
+                for (String id : ids) checked.remove(id);
+                if (revealId != null && ids.contains(revealId)) revealId = null;
+                // Success only after folder + forget already verified in uninstall(); rebuild must run before the status line
                 rebuild();
-                status.setText(PatchbayLauncher.t("Uninstalled: ") + named(chosen));
+                for (String id : ids) {
+                    if (onDisk.containsKey(id) || BitmodSources.has(id))
+                        throw new IOException("still listed after uninstall: " + id
+                            + (onDisk.containsKey(id) && mods != null
+                                ? " (" + mods.resolve(id) + ")" : ""));
+                    // catalogue may still offer the mod; My gear must not keep an installed row
+                    for (Row r : all) {
+                        if (id.equals(r.id()) && r.installed() != null)
+                            throw new IOException("still listed after uninstall: " + id);
+                    }
+                }
+                status.setText(PatchbayLauncher.t("Uninstalled: ") + String.join(", ", names));
             } catch (IOException ex) {
                 rebuild();
                 JOptionPane.showMessageDialog(this, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
@@ -1627,19 +1807,41 @@ final class Mods {
             Path mods = modsDir();
             if (picks.isEmpty() || mods == null) return;
             if (!patchbayClosed()) return;
+            List<Available> bitmodPicks = picks.stream().filter(BitmodUpdates::isBitmod).toList();
+            List<Available> githubPicks = picks.stream().filter(a -> !BitmodUpdates.isBitmod(a)).toList();
+            List<BitmodUpdates.Offer> bitmodOffers = BitmodUpdates.offersFor(bitmodPicks, onDisk);
+            if (!bitmodOffers.isEmpty() && !BitmodUpdates.confirmUpdates(this, bitmodOffers)) {
+                // Cancel only drops the Bitmod updates; GitHub picks still install when present
+                bitmodOffers = List.of();
+                if (githubPicks.isEmpty()) return;
+            }
+            List<BitmodUpdates.Offer> toBitmod = bitmodOffers;
+            if (githubPicks.isEmpty() && toBitmod.isEmpty()) return;
             setBusy(true, "");
             java.util.concurrent.atomic.AtomicInteger started = new java.util.concurrent.atomic.AtomicInteger();
+            int total = githubPicks.size() + toBitmod.size();
             new Thread(() -> {
                 try {
-                    List<String> notes = installAll(picks, catalog, mods, PatchbayLauncher.data().resolve("downloads"),
-                        (a, target) -> PatchbayLauncher.download(a.url(), target, null),
-                        s -> {
-                            int n = started.incrementAndGet(); // the mods they need come on top of the picked ones
-                            SwingUtilities.invokeLater(() -> {
-                                status.setText(PatchbayLauncher.t("Installing: ") + s);
-                                progress.count(n, Math.max(n, picks.size()));
-                            });
+                    List<String> notes = new ArrayList<>();
+                    if (!toBitmod.isEmpty()) {
+                        BitmodUpdates.installOffers(toBitmod, mods, null);
+                        started.addAndGet(toBitmod.size());
+                        SwingUtilities.invokeLater(() -> {
+                            status.setText(PatchbayLauncher.t("Installing: ") + "Bitmod");
+                            progress.count(started.get(), Math.max(started.get(), total));
                         });
+                    }
+                    if (!githubPicks.isEmpty()) {
+                        notes.addAll(installAll(githubPicks, catalog, mods, PatchbayLauncher.data().resolve("downloads"),
+                            (a, target) -> PatchbayLauncher.download(a.url(), target, null),
+                            s -> {
+                                int n = started.incrementAndGet();
+                                SwingUtilities.invokeLater(() -> {
+                                    status.setText(PatchbayLauncher.t("Installing: ") + s);
+                                    progress.count(n, Math.max(n, total));
+                                });
+                            }));
+                    }
                     SwingUtilities.invokeLater(() -> {
                         checked.clear();
                         rebuild();

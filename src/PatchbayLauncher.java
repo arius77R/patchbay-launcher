@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.13";
+    static final String VERSION = "0.9.14";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -827,8 +827,12 @@ public final class PatchbayLauncher {
         nav.put("patchbay", patchbay);
         patchbayTab.add(patchbay);
 
+        // Empty strip before Patchbay: always-on Bitmod mark + name → https://bitmod.app (all three looks)
+        JComponent bitmodBrand = Theme.bitmodHeaderLink(() ->
+            BitmodOpen.openUrl(SwingUtilities.getWindowAncestor(bar), "https://bitmod.app"));
+
         activeLabel.setToolTipText(t("Active Patchbay"));
-        bar.add(Theme.row(12, patchbayTab, activeLabel, startButton), BorderLayout.EAST);
+        bar.add(Theme.row(12, bitmodBrand, patchbayTab, activeLabel, startButton), BorderLayout.EAST);
         ((JPanel) bar.getComponent(bar.getComponentCount() - 1)).setLayout(new GridBagLayout());
         // narrow windows (and longer words in German or French) drop the extras first
         bar.addComponentListener(new java.awt.event.ComponentAdapter() {
@@ -1179,7 +1183,7 @@ public final class PatchbayLauncher {
         if (pick.getFile() == null) return;
         String name = pick.getFile().toLowerCase(java.util.Locale.ROOT).endsWith(".zip") ? pick.getFile() : pick.getFile() + ".zip";
         try {
-            int files = Backup.save(Path.of(pick.getDirectory(), name), Devices.patchbaySettings(), Themes.components(), Sources.file());
+            int files = Backup.save(Path.of(pick.getDirectory(), name), Devices.patchbaySettings(), Themes.components(), Sources.file(), BitmodSources.file());
             statusLabel.setText(files == 0 ? t("There is nothing to save yet: Patchbay hasn't been started and there are no sources of your own.")
                 : t("Backup saved: ") + name);
         } catch (Exception ex) {
@@ -1203,7 +1207,7 @@ public final class PatchbayLauncher {
             "Patchbay Launcher", JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE);
         if (answer != JOptionPane.OK_OPTION) return;
         try {
-            Backup.restore(Path.of(pick.getDirectory(), pick.getFile()), Devices.patchbaySettings(), Themes.components(), Sources.file());
+            Backup.restore(Path.of(pick.getDirectory(), pick.getFile()), Devices.patchbaySettings(), Themes.components(), Sources.file(), BitmodSources.file());
             rebuild(); // the lists and sources are read again
         } catch (Exception ex) {
             JOptionPane.showMessageDialog(frame, t("Couldn't restore the backup: ") + ex.getMessage(), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
@@ -1572,9 +1576,79 @@ public final class PatchbayLauncher {
             col.add(Box.createVerticalStrut(12));
         }
 
+        Theme.Switch scheme = new Theme.Switch(SchemeRegistration.enabled(), t("Open patchbay:// links in this launcher"), on -> {
+            try {
+                SchemeRegistration.setEnabled(on);
+                if (on) {
+                    String warn = SchemeRegistration.otherHandlerMessage();
+                    if (warn != null) {
+                        JOptionPane.showMessageDialog(settings != null ? settings : frame, warn,
+                            "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+                    }
+                }
+                if (settings != null) settings.revalidate();
+            } catch (Exception ex) {
+                JOptionPane.showMessageDialog(settings != null ? settings : frame, String.valueOf(ex.getMessage()),
+                    "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            }
+        });
+        JLabel schemeLabel = Theme.label(t("Open patchbay:// links in this launcher"), Theme.text(13f), Theme.TEXT);
+        schemeLabel.setLabelFor(scheme);
+        JPanel schemeRow = new JPanel(new BorderLayout(12, 0));
+        schemeRow.setOpaque(false);
+        String schemeHint = t("When on, Install in launcher links from bitmod.app open here after you confirm. Turning the switch off unregisters the scheme where this launcher registered it.");
+        String other = SchemeRegistration.enabled() ? SchemeRegistration.otherHandlerMessage() : null;
+        if (other != null) schemeHint = schemeHint + "\n\n" + other;
+        schemeRow.add(Theme.wrapped(schemeHint, 420, other != null ? Theme.ACCENT_TEXT : Theme.MUTED, 13f), BorderLayout.CENTER);
+        schemeRow.add(Theme.row(8, scheme, schemeLabel), BorderLayout.EAST);
+
+        Theme.Switch bitmodUpdates = new Theme.Switch(BitmodUpdates.enabled(),
+            t("Check Bitmod for updates of mods installed from it"), BitmodUpdates::setEnabled);
+        JLabel bitmodUpdatesLabel = Theme.label(t("Check Bitmod for updates of mods installed from it"), Theme.text(13f), Theme.TEXT);
+        bitmodUpdatesLabel.setLabelFor(bitmodUpdates);
+        JPanel bitmodUpdatesRow = new JPanel(new BorderLayout(12, 0));
+        bitmodUpdatesRow.setOpaque(false);
+        bitmodUpdatesRow.add(Theme.wrapped(t("When on, refreshing My gear or Browse asks bitmod.app whether a newer listing exists for mods you installed from Bitmod. Only the mod's slug is sent; no account or other personal data. Turning this off stops those checks; Install in launcher links still work."),
+            420, Theme.MUTED, 13f), BorderLayout.CENTER);
+        bitmodUpdatesRow.add(Theme.row(8, bitmodUpdates, bitmodUpdatesLabel), BorderLayout.EAST);
+
+        JPanel installLinks = new JPanel();
+        installLinks.setOpaque(false);
+        installLinks.setLayout(new BoxLayout(installLinks, BoxLayout.Y_AXIS));
+        schemeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        bitmodUpdatesRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        installLinks.add(schemeRow);
+        // When the switch is ON but OS registration is wrong (e.g. install-1…11 wrote an unquoted
+        // Windows command), try a silent rewrite; if it still fails, one repair line + button.
+        String repairLabel = SchemeRegistration.ensureHealthyQuiet();
+        if (repairLabel != null) {
+            JPanel repairRow = new JPanel(new BorderLayout(12, 0));
+            repairRow.setOpaque(false);
+            repairRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+            repairRow.add(Theme.wrapped(repairLabel, 420, Theme.ACCENT_TEXT, 13f), BorderLayout.CENTER);
+            JButton repair = Theme.button(t("Repair"), "secondary");
+            repair.addActionListener(e -> {
+                try {
+                    SchemeRegistration.repair();
+                    statusLabel.setText(t("patchbay:// registration was repaired."));
+                    if (settings != null) { /* rebuild settings on next open */ }
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(settings != null ? settings : frame, String.valueOf(ex.getMessage()),
+                        "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+                }
+            });
+            repairRow.add(Theme.row(8, repair), BorderLayout.EAST);
+            installLinks.add(Box.createVerticalStrut(8));
+            installLinks.add(repairRow);
+        }
+        installLinks.add(Box.createVerticalStrut(10));
+        installLinks.add(bitmodUpdatesRow);
+        col.add(section(Theme.label(t("Install links"), Theme.bold(13f), Theme.TEXT), null, installLinks));
+        col.add(Box.createVerticalStrut(12));
+
         JPanel about = new JPanel(new BorderLayout(0, 10));
         about.setOpaque(false);
-        about.add(Theme.wrapped(aboutText(), 620, Theme.MUTED, 13f), BorderLayout.NORTH);
+        about.add(Theme.wrapped(aboutText() + "\n\n" + bitmodNote(), 620, Theme.MUTED, 13f), BorderLayout.NORTH);
         JButton official = Theme.button("github.com/arius77R/patchbay-launcher", "secondary");
         official.addActionListener(e -> browse(PROJECT));
         JPanel note = new JPanel(new BorderLayout(12, 0));
@@ -1614,6 +1688,11 @@ public final class PatchbayLauncher {
     /** Where the official launcher is published; the same sentence is at the top of the README. */
     static String officialNote() {
         return t("The official Patchbay Launcher is only published at github.com/arius77R/patchbay-launcher. Other copies or renamed versions are not made or supported by me.");
+    }
+
+    /** Bitmod is a separate site; shown in Settings › About and the README. */
+    static String bitmodNote() {
+        return t("Bitmod is a separate site; not affiliated with Bitwig or with this launcher.");
     }
 
     /** "Report a problem" and "Project page", small, for the bottom bar; hovering either explains whose project this is. */
@@ -1758,6 +1837,40 @@ public final class PatchbayLauncher {
         SwingUtilities.invokeLater(this::reportFailedUpdate);
         checkLauncher();
         modsPanel.reload();
+        SwingUtilities.invokeLater(this::offerPatchbayScheme);
+        SwingUtilities.invokeLater(this::repairPatchbaySchemeIfNeeded);
+    }
+
+    /**
+     * After an update: one question about opening {@code patchbay://} links here.
+     * Yes / Not now / Don't ask again. Nothing is registered until Yes (or Settings).
+     */
+    private void offerPatchbayScheme() {
+        if ("true".equals(I18n.setting(SchemeRegistration.ASKED)) || SchemeRegistration.enabled()) return;
+        String yes = t("Yes"), later = t("Not now"), never = t("Don't ask again");
+        int pick = JOptionPane.showOptionDialog(frame,
+            t("Open patchbay:// install links from bitmod.app in this launcher?\n\nYou can change this later in Settings. Nothing is registered until you choose Yes."),
+            "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+            null, new String[] { yes, later, never }, later);
+        if (pick == 0) {
+            try { SchemeRegistration.setEnabled(true); statusLabel.setText(t("patchbay:// links open in this launcher.")); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(frame, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.WARNING_MESSAGE); }
+        } else if (pick == 2) {
+            I18n.remember(SchemeRegistration.ASKED, "true");
+            I18n.remember(SchemeRegistration.SETTING, "false");
+        }
+        // Not now: leave ASKED unset so the question can return next launch
+    }
+
+    /**
+     * Install links ON but OS registration wrong (missing quotes on Windows, stale path, …):
+     * rewrite quietly. Settings still offers a Repair button if it stays broken.
+     */
+    private void repairPatchbaySchemeIfNeeded() {
+        if (!SchemeRegistration.enabled()) return;
+        String still = SchemeRegistration.ensureHealthyQuiet();
+        if (still == null) return;
+        // Keep it quiet on startup; Settings shows the one-line Repair affordance.
     }
 
     private void addToDockClicked() {
@@ -2331,7 +2444,10 @@ public final class PatchbayLauncher {
     private void hidePanel() {
         if (!panelShown) return;
         panelShown = false;
-        slideHost.slide(false, () -> { if (!panelShown) select(shownTab); });
+        slideHost.slide(false, () -> {
+            if (!panelShown) select(shownTab);
+            drainPendingInstallLinks();
+        });
     }
 
     /** 0: Choose Bitwig…, 1: start anyway, otherwise cancelled. */
@@ -2387,6 +2503,11 @@ public final class PatchbayLauncher {
 
     /** Downloads and adds the map pack for the user's Bitwig (what Import Map does by hand), then goes on (after). */
     void getMap(List<MapPacks.Pack> offer, String bitwig, String patchbay, Runnable after) {
+        getMap(offer, bitwig, patchbay, after, null);
+    }
+
+    /** Like {@link #getMap(List, String, String, Runnable)}; {@code onFail} runs after the error dialog (install-link cleanup). */
+    void getMap(List<MapPacks.Pack> offer, String bitwig, String patchbay, Runnable after, Runnable onFail) {
         setBusy(true, t("Getting the map for Bitwig ") + bitwig + "…");
         Path root = folderOf(patchbay);
         new Thread(() -> {
@@ -2407,6 +2528,7 @@ public final class PatchbayLauncher {
             SwingUtilities.invokeLater(() -> {
                 setBusy(false, "");
                 JOptionPane.showMessageDialog(frame, t("The map for Bitwig ") + bitwig + t(" couldn't be added: ") + why, "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+                if (onFail != null) onFail.run();
             });
         }, "map-pack").start();
     }
@@ -2449,11 +2571,47 @@ public final class PatchbayLauncher {
             "Patchbay Launcher", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, new String[] { close, stay }, stay) == 0;
     }
 
+    /** Install links waiting while the Patchbay panel or Load is in the way. */
+    private final java.util.ArrayDeque<String> pendingInstallLinks = new java.util.ArrayDeque<>();
+    private boolean installInFlight;
+
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("--selftest")) { SelfTest.run(args); return; }
+        String launchLink = firstPatchbayLink(args);
+        if (!SingleInstance.tryPrimary(msg -> SwingUtilities.invokeLater(() -> {
+            if (current != null) current.onSecondaryMessage(msg);
+        }))) {
+            // macOS may start a second process for patchbay:// with the URL only in an Apple Event
+            // (not argv). Wait briefly for OpenURI before forwarding, otherwise the link is lost.
+            if (launchLink == null && Platform.MAC && Desktop.isDesktopSupported()
+                && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
+                String[] box = { null };
+                Desktop.getDesktop().setOpenURIHandler(e -> {
+                    if (e.getURI() != null) box[0] = e.getURI().toString();
+                });
+                long deadline = System.currentTimeMillis() + 800;
+                while (box[0] == null && System.currentTimeMillis() < deadline) {
+                    try { Thread.sleep(40); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); break; }
+                }
+                launchLink = box[0];
+            }
+            SingleInstance.forward(launchLink != null ? launchLink : "");
+            return;
+        }
+        Runtime.getRuntime().addShutdownHook(new Thread(SingleInstance::shutdown, "single-instance-cleanup"));
         if (Platform.MAC) {
             System.setProperty("apple.awt.application.name", "Patchbay Launcher");
             System.setProperty("apple.awt.application.appearance", Theme.chosenLook().dark() ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua");
+            // OpenURIHandler must be set early so a cold-start patchbay:// link is not lost
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_URI)) {
+                Desktop.getDesktop().setOpenURIHandler(e -> {
+                    String uri = e.getURI() == null ? null : e.getURI().toString();
+                    SwingUtilities.invokeLater(() -> {
+                        if (current != null) current.handleIncomingLink(uri);
+                        else if (uri != null) pendingColdLinks.add(uri);
+                    });
+                });
+            }
         }
         try {
             Theme.loadFonts();
@@ -2462,6 +2620,7 @@ public final class PatchbayLauncher {
             startFailed(t);
             return;
         }
+        final String initialLink = launchLink;
         SwingUtilities.invokeLater(() -> {
             try {
                 Theme.install();
@@ -2469,10 +2628,331 @@ public final class PatchbayLauncher {
                 PatchbayLauncher w = new PatchbayLauncher();
                 current = w;
                 w.show();
+                for (String cold : pendingColdLinks) w.handleIncomingLink(cold);
+                pendingColdLinks.clear();
+                if (initialLink != null) w.handleIncomingLink(initialLink);
             } catch (Throwable t) {
                 startFailed(t);
             }
         });
+    }
+
+    private static final java.util.List<String> pendingColdLinks = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+
+    /**
+     * First {@code patchbay://…} argument, if any.
+     * On Windows the native exe ({@code windows/patchbay_arg.c}) already drops everything that is not a
+     * single quoted {@code patchbay://} value (length/control-char limits), so a JVM switch never arrives here.
+     */
+    static String firstPatchbayLink(String[] args) {
+        if (args == null) return null;
+        for (String a : args) {
+            if (a != null && a.regionMatches(true, 0, "patchbay:", 0, 9)) return a;
+        }
+        return null;
+    }
+
+    /** Message from a second process: empty = bring to front; otherwise treat as an install link. */
+    private void onSecondaryMessage(String msg) {
+        bringToFrontForLink();
+        if (msg != null && !msg.isBlank()) handleIncomingLink(msg.strip());
+    }
+
+    /**
+     * After a patchbay:// click: un-minimize, raise above the browser, take focus so the confirm dialog
+     * is visible. Windows briefly uses always-on-top (SetForegroundWindow is often blocked); macOS asks
+     * Desktop for foreground; last resort = Dock / taskbar attention.
+     */
+    void bringToFrontForLink() {
+        if (frame == null) return;
+        if (!frame.isDisplayable()) return;
+        if (!frame.isVisible()) frame.setVisible(true);
+        frame.setExtendedState(frame.getExtendedState() & ~Frame.ICONIFIED);
+        if (Platform.WINDOWS) {
+            boolean wasTop = frame.isAlwaysOnTop();
+            try {
+                frame.setAlwaysOnTop(true);
+                frame.toFront();
+                frame.requestFocus();
+                frame.setAlwaysOnTop(wasTop);
+            } catch (Throwable ignored) {
+                frame.setAlwaysOnTop(wasTop);
+                frame.toFront();
+                frame.requestFocus();
+            }
+        } else {
+            frame.toFront();
+            frame.requestFocus();
+        }
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_REQUEST_FOREGROUND))
+                Desktop.getDesktop().requestForeground(true);
+        } catch (Throwable ignored) { }
+        try {
+            if (!frame.isActive() && Taskbar.isTaskbarSupported()
+                && Taskbar.getTaskbar().isSupported(Taskbar.Feature.USER_ATTENTION))
+                Taskbar.getTaskbar().requestUserAttention(true, false);
+        } catch (Throwable ignored) { }
+    }
+
+    /**
+     * An inbound {@code patchbay://} link (argv, OpenURI, or second instance). Installs only after
+     * confirmation; queues while the Patchbay panel or Load is active. Bad links show a dialog (never silent).
+     */
+    void handleIncomingLink(String raw) {
+        if (raw == null || raw.isBlank()) return;
+        Object parsed = BitmodInstall.parse(raw);
+        if (parsed == null) {
+            System.err.println("patchbay link ignored (not install): " + raw);
+            return;
+        }
+        bringToFrontForLink();
+        if (parsed instanceof BitmodInstall.Reject reject) {
+            BitmodInstall.showReject(frame, reject.reason(), raw);
+            return;
+        }
+        if (!(parsed instanceof BitmodInstall.Link)) return;
+        if (panelShown || (patchbayPanel != null && patchbayPanel.loading()) || installInFlight) {
+            pendingInstallLinks.addLast(raw);
+            statusLabel.setText(t("Install link waiting until you return to the launcher…"));
+            return;
+        }
+        runInstallLink(raw);
+    }
+
+    private void drainPendingInstallLinks() {
+        if (panelShown || (patchbayPanel != null && patchbayPanel.loading()) || installInFlight) return;
+        String next = pendingInstallLinks.pollFirst();
+        if (next != null) runInstallLink(next);
+    }
+
+    private void finishInstallLink(String status) {
+        if (status != null) statusLabel.setText(status);
+        installInFlight = false;
+        drainPendingInstallLinks();
+    }
+
+    private void runInstallLink(String raw) {
+        Object parsed = BitmodInstall.parse(raw);
+        if (!(parsed instanceof BitmodInstall.Link link)) {
+            if (parsed instanceof BitmodInstall.Reject reject) BitmodInstall.showReject(frame, reject.reason(), raw);
+            return;
+        }
+        installInFlight = true;
+        statusLabel.setText(t("Asking Bitmod…"));
+        new Thread(() -> {
+            try {
+                BitmodInstall.Listing listing = BitmodInstall.fetchListing(link.slug());
+                SwingUtilities.invokeLater(() -> afterListingFetched(listing));
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(false, " ");
+                    JOptionPane.showMessageDialog(frame,
+                        ex.getMessage() == null || ex.getMessage().isBlank()
+                            ? t("Bitmod couldn't be reached. Check the network and try again.")
+                            : String.valueOf(ex.getMessage()),
+                        "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+                    finishInstallLink(" ");
+                });
+            }
+        }, "bitmod-fetch").start();
+    }
+
+    /** After install.json: confirm the mod, then guide through Patchbay / map if needed, then install. */
+    private void afterListingFetched(BitmodInstall.Listing listing) {
+        bringToFrontForLink(); // again after the fetch: the browser may have stayed on top
+        Path mods = BitmodInstall.modsDir();
+        Mods.Installed have = mods == null ? null : BitmodInstall.findInstalled(listing, mods);
+        BitmodInstall.Plan plan = BitmodInstall.plan(listing, have);
+        boolean originRecorded = false;
+        if (plan == BitmodInstall.Plan.ALREADY_INSTALLED && have != null) {
+            // Same version: quietly remember Bitmod origin (no zip, no mod file changes).
+            try { originRecorded = BitmodInstall.recordOriginWhenSameVersion(listing, have); }
+            catch (IOException ex) {
+                JOptionPane.showMessageDialog(frame,
+                    ex.getMessage() == null || ex.getMessage().isBlank()
+                        ? t("Couldn't save Bitmod as the source for this mod.")
+                        : String.valueOf(ex.getMessage()),
+                    "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            }
+        }
+        boolean ok = BitmodInstall.confirm(frame, listing, have, plan, originRecorded);
+        if (!ok) {
+            if (originRecorded && modsPanel != null) {
+                modsPanel.reload();
+                String id = have != null ? have.id()
+                    : (listing.modId() != null && !listing.modId().isBlank() ? listing.modId() : listing.slug());
+                if (id != null) modsPanel.revealInstalled(id);
+            }
+            boolean infoOnly = plan == BitmodInstall.Plan.ALREADY_INSTALLED
+                || plan == BitmodInstall.Plan.OLDER_INSTALLED
+                || plan == BitmodInstall.Plan.INCOMPARABLE;
+            finishInstallLink(infoOnly ? t("Already installed.") : t("Install cancelled."));
+            return;
+        }
+        if (bitwigRunning() || patchbayRunning()) {
+            JOptionPane.showMessageDialog(frame,
+                t("Quit Bitwig Studio and the Patchbay window, then try again."),
+                "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            finishInstallLink(" ");
+            return;
+        }
+        guideThenInstall(listing, plan);
+    }
+
+    /**
+     * After the mod is confirmed: offer Patchbay and/or the Bitwig map when missing, then download the mod.
+     * Cancel at any step leaves the disk unchanged.
+     */
+    private void guideThenInstall(BitmodInstall.Listing listing, BitmodInstall.Plan plan) {
+        String modName = listing.name() != null ? listing.name() : listing.slug();
+        boolean patchbayInstalled = currentVersion() != null;
+        if (!patchbayInstalled) {
+            if (!BitmodInstall.confirmPatchbayMissing(frame, modName)) {
+                finishInstallLink(t("Install cancelled."));
+                return;
+            }
+            installLatestPatchbay(() -> afterPatchbayForLink(listing, plan), () -> finishInstallLink(" "));
+            return;
+        }
+        afterPatchbayForLink(listing, plan);
+    }
+
+    private void afterPatchbayForLink(BitmodInstall.Listing listing, BitmodInstall.Plan plan) {
+        String bitwig = Platform.bitwigVersion();
+        String cur = currentVersion();
+        Path root = cur == null ? null : folderOf(cur);
+        boolean hasLocalMap = bitwig != null && root != null && Compat.target(root, bitwig, Platform.suffix()) != null;
+        MapCheck check = bitwig == null || root == null ? new MapCheck(List.of(), false) : mapCheck(bitwig, cur, root);
+        BitmodInstall.GuidedNeed need = BitmodInstall.assessGuided(
+            cur != null, bitwig, MapPacks.skipped(bitwig), hasLocalMap, !check.offer().isEmpty(), check.reachable());
+        if (need == BitmodInstall.GuidedNeed.NEED_BITWIG) {
+            JOptionPane.showMessageDialog(frame,
+                t("Bitwig Studio wasn't found. If it is installed somewhere else, for example on another drive, choose where."),
+                "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            finishInstallLink(" ");
+            return;
+        }
+        if (need == BitmodInstall.GuidedNeed.UNREACHABLE) {
+            JOptionPane.showMessageDialog(frame,
+                t("Couldn't check for a map (network or GitHub limit). Try again when online."),
+                "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+            finishInstallLink(" ");
+            return;
+        }
+        if (need == BitmodInstall.GuidedNeed.NEED_MAP || need == BitmodInstall.GuidedNeed.NO_MAP_NO_PACK) {
+            MapPacks.Pack pack = check.offer().isEmpty() ? null : check.offer().get(0);
+            int pick = BitmodInstall.confirmMapForInstall(frame, bitwig, pack);
+            if (pick < 0 || pick > 1) {
+                finishInstallLink(t("Install cancelled."));
+                return;
+            }
+            if (pick == 0) {
+                getMap(check.offer(), bitwig, cur, () -> downloadAndInstallMod(listing, plan),
+                    () -> finishInstallLink(" "));
+                return;
+            }
+            // pick == 1: Add mod anyway
+        }
+        downloadAndInstallMod(listing, plan);
+    }
+
+    /** Same download + unpack path as the Patchbay tab's Install for the newest release. */
+    private void installLatestPatchbay(Runnable afterOk, Runnable afterFail) {
+        setBusy(true, t("Checking for updates…"));
+        bar.setIndeterminate(true);
+        new Thread(() -> {
+            try {
+                List<Release> list = releases.isEmpty() ? fetchReleases() : releases;
+                if (list.isEmpty()) throw new IOException(t("No Patchbay download in the release list."));
+                Release newest = list.get(0);
+                Path zip = data().resolve("downloads").resolve("BML-" + newest.version() + "-" + Platform.suffix() + ".zip");
+                try {
+                    download(newest.url(), zip, (done, total) -> SwingUtilities.invokeLater(() -> {
+                        if (total > 0) {
+                            bar.setIndeterminate(false);
+                            bar.setValue((int) (done * 1000 / total));
+                        } else bar.setIndeterminate(true);
+                        statusLabel.setText(t("Downloading ") + newest.version() + ": " + done / 1_000_000 + " MB"
+                            + (total > 0 ? " / " + total / 1_000_000 + " MB" : ""));
+                    }));
+                    if (newest.digest() != null && !Mods.sha256(zip).equalsIgnoreCase(newest.digest()))
+                        throw new IOException("BML-" + newest.version() + ": " + t("the SHA-256 doesn't match, the file was refused."));
+                    SwingUtilities.invokeLater(() -> bar.setIndeterminate(true));
+                    Consumer<String> say = s -> SwingUtilities.invokeLater(() -> statusLabel.setText(s));
+                    installZip(zip, newest.version(), say);
+                    List<Release> kept = list;
+                    SwingUtilities.invokeLater(() -> {
+                        releases = kept;
+                        setBusy(false, t("Done. Active version: ") + newest.version());
+                        refreshLocal();
+                        releasesLoadedKeepStatus();
+                        modsPanel.patchbayChanged();
+                        themesPanel.patchbayChanged();
+                        afterOk.run();
+                    });
+                } finally {
+                    try { Files.deleteIfExists(zip); } catch (IOException ignored) { }
+                }
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(false, " ");
+                    JOptionPane.showMessageDialog(frame,
+                        ex.getMessage() == null || ex.getMessage().isBlank()
+                            ? t("Patchbay couldn't be installed. Check the network and try again.")
+                            : String.valueOf(ex.getMessage()),
+                        "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+                    afterFail.run();
+                });
+            }
+        }, "bitmod-install-patchbay").start();
+    }
+
+    private void downloadAndInstallMod(BitmodInstall.Listing listing, BitmodInstall.Plan plan) {
+        Path mods = BitmodInstall.modsDir();
+        if (mods == null) {
+            JOptionPane.showMessageDialog(frame, t("Install Patchbay in the launcher first."),
+                "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+            finishInstallLink(" ");
+            return;
+        }
+        setBusy(true, t("Downloading…"));
+        new Thread(() -> {
+            try {
+                BitmodInstall.applyUserChoice(true, listing, mods, (done, total) -> SwingUtilities.invokeLater(() -> {
+                    if (total > 0) {
+                        bar.setIndeterminate(false);
+                        bar.setValue((int) (done * 1000 / total));
+                    } else bar.setIndeterminate(true);
+                }));
+                String id = listing.modId() != null && !listing.modId().isBlank() ? listing.modId() : listing.slug();
+                String doneName = listing.name() != null ? listing.name() : listing.slug();
+                SwingUtilities.invokeLater(() -> {
+                    select("gear:mods");
+                    boolean compatible = modsPanel.revealInstalled(id);
+                    String status = (plan == BitmodInstall.Plan.OFFER_UPDATE ? t("Updated ") : t("Installed ")) + doneName + ".";
+                    if (!compatible)
+                        status = status + " " + t("Not compatible with your Bitwig map — shown under Show: All.");
+                    setBusy(false, status);
+                    if (!compatible) {
+                        JOptionPane.showMessageDialog(frame,
+                            doneName + t(" is installed, but it isn't compatible with your Bitwig map. It is selected under Show: All."),
+                            "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
+                    }
+                    finishInstallLink(status);
+                });
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() -> {
+                    setBusy(false, " ");
+                    JOptionPane.showMessageDialog(frame,
+                        ex.getMessage() == null || ex.getMessage().isBlank()
+                            ? t("The mod couldn't be installed. Check the network and try again.")
+                            : String.valueOf(ex.getMessage()),
+                        "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
+                    finishInstallLink(" ");
+                });
+            }
+        }, "bitmod-install").start();
     }
 
     /** What went wrong at start, for the window and for a report: the versions first, then Java's own account. */
@@ -3074,6 +3554,14 @@ public final class PatchbayLauncher {
             if (!ok) System.exit(1);
         }
         static void run(String[] args) throws Exception {
+            try { BitmodInstall.selfTest(); check(true, "bitmod install link (parse, listing, hosts, multi-zip, scheme, guided a/b/c/d, bitmod-sources)"); }
+            catch (AssertionError e) { check(false, "bitmod install link: " + e.getMessage()); }
+            try { BitmodUpdates.selfTest(); check(true, "bitmod updates (newer/same/404/cache/switch/sha)"); }
+            catch (AssertionError e) { check(false, "bitmod updates: " + e.getMessage()); }
+            catch (Exception e) { check(false, "bitmod updates: " + e.getMessage()); }
+            try { BitmodOpen.selfTest(); check(true, "bitmod open (allowed page_url, bad host, cache/fallback, no UI hang)"); }
+            catch (AssertionError e) { check(false, "bitmod open: " + e.getMessage()); }
+            catch (Exception e) { check(false, "bitmod open: " + e.getMessage()); }
             check(compareVersions("0.36.0-dev.14", "0.36.0-dev.9") > 0, "dev.14 > dev.9");
             check(compareVersions("0.36.0-dev.9+bitwig-6.1.7", "0.36.0-dev.13") < 0, "dev.9+meta < dev.13");
             check(compareVersions("1.0.0", "1.0.0-dev.3") > 0, "1.0.0 > 1.0.0-dev.3");
@@ -3597,6 +4085,74 @@ public final class PatchbayLauncher {
             try { Mods.uninstall("../x", mods); } catch (IOException e) { refused = true; }
             check(refused, "an ID outside mods is refused");
             Mods.uninstall("user-mod", mods);
+
+            // Uninstall + Bitmod origin: folder and bitmod-sources must both be gone (atomic vs status success)
+            Path bitmodMod = mods.resolve("device-output-meters");
+            Files.createDirectories(bitmodMod);
+            Files.writeString(bitmodMod.resolve("mod.json"),
+                "{\"mod\":{\"id\":\"device-output-meters\",\"name\":\"Devices: Output Meters\",\"version\":\"0.1.0-dev.6\"}}");
+            BitmodInstall.Listing listing = new BitmodInstall.Listing(
+                "device-output-meters", "device-output-meters", "Devices: Output Meters", "a", "0.1.0-dev.6", "t",
+                "https://github.com/a/b/releases/download/t/x.zip", "x.zip",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "https://bitmod.app/mods/device-output-meters", null, false, List.of(), null);
+            BitmodSources.remember("device-output-meters", listing);
+            check(BitmodSources.has("device-output-meters") && Files.isDirectory(bitmodMod), "bitmod mod ready to uninstall");
+            Mods.uninstall("device-output-meters", mods);
+            check(!Files.exists(bitmodMod) && Mods.installedFolder("device-output-meters", mods) == null, "uninstall removed folder");
+            check(!BitmodSources.has("device-output-meters"), "uninstall cleared bitmod-sources");
+            // Folder whose directory name ≠ mod.json id still uninstalls by id
+            Path renamed = mods.resolve("meters-folder");
+            Files.createDirectories(renamed);
+            Files.writeString(renamed.resolve("mod.json"),
+                "{\"mod\":{\"id\":\"renamed-meters\",\"name\":\"Devices: Renamed\",\"version\":\"0.1.0\"}}");
+            BitmodSources.remember("renamed-meters", listing);
+            check(Mods.installedFolder("renamed-meters", mods) != null, "finds folder by mod.json id");
+            Mods.uninstall("renamed-meters", mods);
+            check(!Files.exists(renamed) && !BitmodSources.has("renamed-meters"), "uninstall by id removes renamed folder + origin");
+            // Dual folders (same mod.json id): both must go — Mario's layout: named + leftover rename
+            Path dualA = mods.resolve("device-output-meters");
+            Path dualB = mods.resolve("devices-output-meters");
+            Files.createDirectories(dualA);
+            Files.writeString(dualA.resolve("mod.json"),
+                "{\"mod\":{\"id\":\"device-output-meters\",\"name\":\"Devices: Output Meters\",\"version\":\"0.1.0-dev.6\"}}");
+            Files.createDirectories(dualB);
+            Files.writeString(dualB.resolve("mod.json"),
+                "{\"mod\":{\"id\":\"device-output-meters\",\"name\":\"Devices: Output Meters\",\"version\":\"0.1.0-dev.6\"}}");
+            BitmodSources.remember("device-output-meters", listing);
+            check(Mods.installedFolders("device-output-meters", mods).size() == 2, "two folders same id before uninstall");
+            Mods.uninstall("device-output-meters", mods);
+            check(!Files.exists(dualA) && !Files.exists(dualB)
+                && Mods.installedFolders("device-output-meters", mods).isEmpty()
+                && !BitmodSources.has("device-output-meters"), "uninstall removes both folders + origin");
+            // Undeletable folder (POSIX): error names the path — never a silent Uninstalled success
+            if (!Platform.WINDOWS) {
+                Path locked = mods.resolve("locked-meters");
+                Files.createDirectories(locked);
+                Path stuck = locked.resolve("mod.json");
+                Files.writeString(stuck,
+                    "{\"mod\":{\"id\":\"locked-meters\",\"name\":\"Devices: Locked\",\"version\":\"0.1.0\"}}");
+                Set<java.nio.file.attribute.PosixFilePermission> none = EnumSet.noneOf(java.nio.file.attribute.PosixFilePermission.class);
+                Set<java.nio.file.attribute.PosixFilePermission> readDir = EnumSet.of(
+                    java.nio.file.attribute.PosixFilePermission.OWNER_READ,
+                    java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE);
+                Files.setPosixFilePermissions(stuck, none);
+                Files.setPosixFilePermissions(locked, readDir);
+                boolean namedPath = false;
+                try {
+                    Mods.uninstall("locked-meters", mods);
+                } catch (IOException ex) {
+                    namedPath = ex.getMessage() != null && ex.getMessage().contains("locked-meters");
+                } finally {
+                    try {
+                        Set<java.nio.file.attribute.PosixFilePermission> all = EnumSet.allOf(java.nio.file.attribute.PosixFilePermission.class);
+                        Files.setPosixFilePermissions(locked, all);
+                        if (Files.exists(stuck)) Files.setPosixFilePermissions(stuck, all);
+                    } catch (Exception ignored) { }
+                    if (Files.exists(locked)) PatchbayLauncher.deleteTree(locked);
+                }
+                check(namedPath, "undeletable folder: error names the path");
+            }
         }
 
         static void modsTest(Path fixtures, Path mods) throws Exception {
