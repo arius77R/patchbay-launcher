@@ -34,24 +34,51 @@ cp -R "macos/app/Patchbay Launcher.app" "$OUT/mac/"
 cp "$OUT/launcher.jar" "$APP/Contents/Resources/launcher.jar"
 cp macos/start-jar "$APP/Contents/MacOS/start-jar"
 chmod +x "$APP/Contents/MacOS/start-jar"
-if command -v swiftc >/dev/null 2>&1; then
-  STUB_OUT="$APP/Contents/MacOS/patchbay-launcher"
-  swiftc -O -whole-module-optimization -parse-as-library -framework AppKit \
-    -target arm64-apple-macos12 macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-arm64" || {
-      echo "swiftc arm64 failed" >&2; exit 1; }
-  if swiftc -O -whole-module-optimization -parse-as-library -framework AppKit \
-      -target x86_64-apple-macos12 macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-x86_64" 2>/dev/null; then
-    lipo -create -output "$STUB_OUT" "$OUT/patchbay-launcher-arm64" "$OUT/patchbay-launcher-x86_64"
-    rm -f "$OUT/patchbay-launcher-arm64" "$OUT/patchbay-launcher-x86_64"
-  else
-    mv "$OUT/patchbay-launcher-arm64" "$STUB_OUT"
-  fi
-  chmod +x "$STUB_OUT"
-else
-  echo "  (swiftc missing: keeping shell stub from macos/app template)"
-  chmod +x "$APP/Contents/MacOS/patchbay-launcher"
+# Intel slice: Command Line Tools ship libswiftCompatibility56.a as arm64/arm64e only.
+# -target x86_64-apple-macos12 then fails the link with
+#   Undefined symbols for architecture x86_64: __swift_FORCE_LOAD_$_swiftCompatibility56
+# and, while that error was sent to /dev/null, the arm64 slice was used alone.
+# -sdk alone does not add the missing slice. This stub does not use Swift concurrency,
+# so -runtime-compatibility-version none keeps the macOS 12 deployment target without
+# that static library. A stub that is not exactly "x86_64 arm64" aborts the build.
+if ! command -v swiftc >/dev/null 2>&1; then
+  echo "macOS build aborted: swiftc is missing, so the stub cannot include x86_64 and arm64" >&2
+  exit 1
 fi
-(cd "$OUT/mac" && zip -qry -X "../Patchbay-Launcher-$VERSION-macos.zip" "Patchbay Launcher.app")
+STUB_OUT="$APP/Contents/MacOS/patchbay-launcher"
+SDK=$(xcrun --show-sdk-path)
+echo "  swiftc sdk: $SDK"
+SWIFT_FLAGS=(-O -whole-module-optimization -parse-as-library -framework AppKit \
+  -sdk "$SDK" -runtime-compatibility-version none)
+if ! swiftc "${SWIFT_FLAGS[@]}" -target arm64-apple-macos12 \
+    macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-arm64" \
+    >"$OUT/swiftc-arm64.log" 2>&1; then
+  echo "swiftc arm64 failed; log $OUT/swiftc-arm64.log:" >&2
+  cat "$OUT/swiftc-arm64.log" >&2
+  exit 1
+fi
+if ! swiftc "${SWIFT_FLAGS[@]}" -target x86_64-apple-macos12 \
+    macos/patchbay-launcher.swift -o "$OUT/patchbay-launcher-x86_64" \
+    >"$OUT/swiftc-x86_64.log" 2>&1; then
+  echo "swiftc x86_64 failed; log $OUT/swiftc-x86_64.log:" >&2
+  cat "$OUT/swiftc-x86_64.log" >&2
+  exit 1
+fi
+lipo -create -output "$STUB_OUT" \
+  "$OUT/patchbay-launcher-x86_64" "$OUT/patchbay-launcher-arm64"
+rm -f "$OUT/patchbay-launcher-arm64" "$OUT/patchbay-launcher-x86_64"
+chmod +x "$STUB_OUT"
+ARCHS=$(lipo -archs "$STUB_OUT")
+echo "  lipo -archs: $ARCHS"
+printf '%s\n' "$ARCHS" > "$OUT/lipo-archs.txt"
+if [ "$ARCHS" != "x86_64 arm64" ]; then
+  echo "macOS build aborted: stub must contain both architectures (lipo -archs: '$ARCHS', need 'x86_64 arm64')" >&2
+  exit 1
+fi
+codesign --force --deep -s - "$APP"
+codesign --verify --deep --strict "$APP"
+echo "  codesign ad-hoc ok"
+ditto -c -k --keepParent "$APP" "$OUT/Patchbay-Launcher-$VERSION-macos.zip"
 echo "  Patchbay-Launcher-$VERSION-macos.zip"
 
 # 3. Linux: a folder with the start script, packed as .tar.gz (keeps the script runnable)

@@ -388,6 +388,15 @@ final class I18n {
         add("The files are deleted from Patchbay. To bring a theme back, install it again.", "Die Dateien werden aus Patchbay gelöscht. Um ein Theme zurückzuholen, installiere es erneut.", "Les fichiers sont supprimés de Patchbay. Pour récupérer un thème, réinstallez-le.");
         add("Switch off ", "Ausschalten: ", "Désactiver ");
         add("Switched on: ", "Eingeschaltet: ", "Activé : ");
+        add("Not switched on: ", "Nicht eingeschaltet: ", "Non activé : ");
+        add("Off", "Aus", "Inactifs");
+        add("Disabled", "Deaktiviert", "Désactivés");
+        add("Will load", "Wird geladen", "Seront chargés");
+        add("Every mod except the disabled ones: Will load + Off.", "Alle Mods außer den deaktivierten: Wird geladen + Aus.", "Tous les mods sauf les désactivés : Seront chargés + Inactifs.");
+        add("Ticked: these mods start with Bitwig at Load.", "Angehakt: Diese Mods starten bei Load mit Bitwig.", "Cochés : ces mods démarrent avec Bitwig au Load.");
+        add("Unticked: installed, but not started at this Load. Tick a mod to load it.", "Nicht angehakt: installiert, aber bei diesem Load nicht gestartet. Haken setzen, um ihn zu laden.", "Non cochés : installés, mais pas démarrés à ce Load. Cochez un mod pour le charger.");
+        add("Set aside with Disable Mod: hidden from the list, never loaded, until Enable Mod.", "Mit Disable Mod beiseitegelegt: nicht in der Liste, nie geladen, bis Enable Mod.", "Mis de côté avec Disable Mod : absents de la liste, jamais chargés, jusqu'à Enable Mod.");
+        add("set aside in Patchbay", "in Patchbay beiseitegelegt", "mis de côté dans Patchbay");
         add("Switched off: ", "Ausgeschaltet: ", "Désactivé : ");
         add("Uninstall ", "Deinstallieren: ", "Désinstaller ");
         add("Uninstalled: ", "Deinstalliert: ", "Désinstallé : ");
@@ -829,6 +838,9 @@ final class I18n {
             "Der offizielle Patchbay Launcher wird nur unter github.com/arius77R/patchbay-launcher veröffentlicht. Andere Kopien oder umbenannte Versionen stammen nicht von mir und werden von mir nicht unterstützt.",
             "Le Patchbay Launcher officiel n'est publié que sur github.com/arius77R/patchbay-launcher. Les autres copies ou versions renommées ne sont ni faites ni prises en charge par moi.");
         add("About", "Über", "À propos");
+        add("No sound from your audio interface in Bitwig started from the launcher? System Settings › Privacy & Security › Microphone → turn on Patchbay Launcher.",
+            "Kein Ton vom Audio-Interface in Bitwig, das vom Launcher gestartet wurde? Systemeinstellungen › Datenschutz und Sicherheit › Mikrofon → Patchbay Launcher einschalten.",
+            "Pas de son de votre interface audio dans Bitwig lancé depuis le launcher ? Réglages Système › Confidentialité et sécurité › Microphone → activer Patchbay Launcher.");
     }
 
     /** "<mod> needs <id> [min version]" in the language in use; installedVersion is null when the needed mod is absent. */

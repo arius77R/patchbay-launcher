@@ -908,9 +908,12 @@ final class BitmodInstall {
             String reg = SchemeRegistration.windowsRegCommand(winExe);
             check(reg.contains("HKCU") && reg.contains("patchbay") && reg.contains("%1")
                 && reg.contains("[char]34")
+                && reg.contains("$ProgressPreference='SilentlyContinue'")
+                && reg.contains("$ErrorActionPreference='Stop'")
+                && SchemeRegistration.windowsUnregCommand().startsWith(SchemeRegistration.windowsPowershellPreamble())
                 && SchemeRegistration.windowsEncodedCommand(reg).equals(
                     java.util.Base64.getEncoder().encodeToString(reg.getBytes(java.nio.charset.StandardCharsets.UTF_16LE))),
-                "windows reg script uses [char]34 and EncodedCommand UTF-16LE");
+                "windows reg script uses [char]34, progress off, and EncodedCommand UTF-16LE");
             // Injected “bad” then “good” registry: mismatch detected, rewrite verified
             final String[] slot = { winExe.toAbsolutePath().normalize() + " %1" };
             SchemeRegistration.WindowsRegistryIO prevIo = SchemeRegistration.windowsIo;
@@ -928,6 +931,74 @@ final class BitmodInstall {
             } finally {
                 SchemeRegistration.windowsIo = prevIo;
             }
+            String clixml = "#< CLIXML\r\n<Objs Version=\"1.1.0.1\" xmlns=\"http://schemas.microsoft.com/powershell/2004/04\">"
+                + "<Obj S=\"progress\" RefId=\"0\"><AV>Preparing modules for first use.</AV></Obj></Objs>";
+            String queryBody = "\r\n\r\n    (Default)    REG_SZ    " + expected + "\r\n";
+            String query = "HKEY_CURRENT_USER\\Software\\Classes\\patchbay\\shell\\open\\command" + queryBody;
+            String fromQuery = SchemeRegistration.windowsCommandFromRegQuery(0, query, clixml);
+            check(expected.equals(fromQuery)
+                && !SchemeRegistration.windowsCommandBroken(fromQuery, winExe),
+                "CLIXML / progress on stderr does not break a good REG_SZ");
+            check(SchemeRegistration.windowsCommandBroken(expected + "\n" + clixml, winExe),
+                "merged stdout+stderr CLIXML would look wrong (old redirectErrorStream bug)");
+            String pf = "\"C:\\Program Files\\Patchbay Launcher\\Patchbay Launcher.exe\" \"%1\"";
+            check(pf.equals(SchemeRegistration.parseRegQueryStdout(
+                "HKEY_CURRENT_USER\\Software\\Classes\\patchbay\\shell\\open\\command\r\n\r\n"
+                    + "    (Default)    REG_SZ    " + pf + "\r\n")),
+                "reg query Program Files path with spaces");
+            String polish = "\"C:\\Users\\Łukasz\\Paczki\\Patchbay Launcher.exe\" \"%1\"";
+            check(polish.equals(SchemeRegistration.parseRegQueryStdout(
+                "HKEY_CURRENT_USER\\Software\\Classes\\patchbay\\shell\\open\\command\n\n"
+                    + "    (Domyślna)    REG_SZ    " + polish + "\n")),
+                "reg query Polish letters and localized (Default)");
+            String otherLetters = "\"C:\\Users\\Jörg\\アプリ\\Patchbay Launcher.exe\" \"%1\"";
+            check(otherLetters.equals(SchemeRegistration.parseRegQueryStdout(
+                "    (Standard)    REG_SZ\t" + otherLetters)),
+                "reg query other letters and tab after REG_SZ");
+            check(SchemeRegistration.windowsCommandFromRegQuery(1, "",
+                    "ERROR: The system was unable to find the specified registry key or value.") == null
+                && SchemeRegistration.parseRegQueryStdout(
+                    "HKEY_CURRENT_USER\\Software\\Classes\\patchbay\r\n") == null
+                && SchemeRegistration.parseRegQueryStdout("") == null,
+                "missing key / no REG_SZ is no registration");
+            check("(unreadable)".equals(SchemeRegistration.windowsRegistryErrorDetail(clixml))
+                && !SchemeRegistration.windowsRegistryErrorDetail(clixml).contains("CLIXML")
+                && !SchemeRegistration.windowsRegistryErrorDetail(clixml).contains("<Objs")
+                && expected.equals(SchemeRegistration.windowsRegistryErrorDetail(expected))
+                && SchemeRegistration.windowsRegistryErrorDetail("x".repeat(400)).length() == 300
+                && "(empty)".equals(SchemeRegistration.windowsRegistryErrorDetail(null))
+                && "(empty)".equals(SchemeRegistration.windowsRegistryErrorDetail("   ")),
+                "error detail sanitizes CLIXML, truncates to 300, empty");
+            String readScript = SchemeRegistration.windowsReadCommandScript();
+            check(readScript.contains("[Console]::OutputEncoding")
+                && readScript.contains("UTF8Encoding $false")
+                && readScript.contains("Write-Output")
+                && readScript.contains("$ProgressPreference='SilentlyContinue'"),
+                "registry read script is UTF-8 PowerShell with progress off");
+            String lukaszExe = "C:\\Users\\Łukasz Ż\\Downloads\\Patchbay Launcher\\Patchbay Launcher.exe";
+            String juergenExe = "C:\\Users\\Jürgen\\Patchbay Launcher\\Patchbay Launcher.exe";
+            String lukasz = "\"" + lukaszExe + "\" \"%1\"";
+            String juergen = "\"" + juergenExe + "\" \"%1\"";
+            byte[] lukaszUtf8 = ("\uFEFF" + lukasz + "\r\n").getBytes(StandardCharsets.UTF_8);
+            byte[] juergenUtf16 = juergen.getBytes(StandardCharsets.UTF_16LE);
+            byte[] bom = new byte[] {(byte) 0xFF, (byte) 0xFE};
+            byte[] juergenWithBom = new byte[bom.length + juergenUtf16.length];
+            System.arraycopy(bom, 0, juergenWithBom, 0, bom.length);
+            System.arraycopy(juergenUtf16, 0, juergenWithBom, bom.length, juergenUtf16.length);
+            String lukaszRead = SchemeRegistration.windowsCommandFromPowershellStdout(0,
+                SchemeRegistration.decodePowershellStdout(lukaszUtf8), clixml);
+            String juergenRead = SchemeRegistration.windowsCommandFromPowershellStdout(0,
+                SchemeRegistration.decodePowershellStdout(juergenWithBom), clixml);
+            check(SchemeRegistration.windowsCommandMatches(lukaszRead, lukaszExe)
+                && SchemeRegistration.windowsCommandMatches(juergenRead, juergenExe)
+                && SchemeRegistration.windowsCommandFromPowershellStdout(0, clixml, "") == null
+                && SchemeRegistration.windowsCommandFromPowershellStdout(2, lukasz, clixml) == null,
+                "UTF-8 / UTF-16 PowerShell stdout: Łukasz Ż and Jürgen are a correct registration");
+            String helper = String.join("\n", Platform.macPatchbayCommand(Path.of("/tmp/bml")));
+            check(helper.contains("-Dapple.awt.UIElement=true") && helper.contains("bml_find_java")
+                && !helper.contains("bml-ui.sh") && !helper.contains("JAVA_TOOL_OPTIONS")
+                && !helper.contains("_JAVA_OPTIONS") && !helper.contains("-Xdock"),
+                "mac Patchbay helper hides its Dock icon without JAVA_TOOL_OPTIONS");
         } finally {
             Files.deleteIfExists(winExe);
         }

@@ -122,6 +122,7 @@ GitHub allows 60 requests an hour from one address. When they run out, the launc
 3. **Clear the GitHub memory** (Settings). A last resort, when after "Refresh" the launcher still shows a mod, device or theme its repository no longer has, doesn't see a new version that is already on GitHub, or shows errors while getting lists. It deletes the kept lists and fetches everything again. Installed mods, devices, themes and settings stay. It uses part of GitHub's limit (60 requests an hour), so don't use it often. It doesn't remove files not in sources; "Uninstall" does that.
 4. **Report a problem,** if none of this helped.
 
+- **No sound from your audio interface in Bitwig started from the launcher?** System Settings › Privacy & Security › Microphone → turn on Patchbay Launcher.
 - **Windows Security blocks the launcher or Patchbay:** it's a false positive (neither is signed). Windows Security → Virus & threat protection → Protection history → Actions → Restore. To keep it from happening again, add an exclusion for the `Patchbay Launcher` folder and `%LOCALAPPDATA%\PatchbayLauncher`. Details in the README on GitHub.
 
 ## For authors of mods, devices and themes

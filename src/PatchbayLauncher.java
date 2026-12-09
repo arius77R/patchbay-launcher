@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.14";
+    static final String VERSION = "0.9.15";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -1648,7 +1648,9 @@ public final class PatchbayLauncher {
 
         JPanel about = new JPanel(new BorderLayout(0, 10));
         about.setOpaque(false);
-        about.add(Theme.wrapped(aboutText() + "\n\n" + bitmodNote(), 620, Theme.MUTED, 13f), BorderLayout.NORTH);
+        String aboutBody = aboutText() + "\n\n" + bitmodNote();
+        if (Platform.MAC) aboutBody += "\n\n" + t("No sound from your audio interface in Bitwig started from the launcher? System Settings › Privacy & Security › Microphone → turn on Patchbay Launcher.");
+        about.add(Theme.wrapped(aboutBody, 620, Theme.MUTED, 13f), BorderLayout.NORTH);
         JButton official = Theme.button("github.com/arius77R/patchbay-launcher", "secondary");
         official.addActionListener(e -> browse(PROJECT));
         JPanel note = new JPanel(new BorderLayout(12, 0));
@@ -2446,6 +2448,7 @@ public final class PatchbayLauncher {
         panelShown = false;
         slideHost.slide(false, () -> {
             if (!panelShown) select(shownTab);
+            modsPanel.refreshFromPatchbay(); // Disable Mod / Enable Mod done in Patchbay's window shows in My gear at once
             drainPendingInstallLinks();
         });
     }
@@ -3166,6 +3169,96 @@ public final class PatchbayLauncher {
             }
         }
 
+        /**
+         * knoqz: Switch on a mod listed in mods.disabled (Patchbay Disable Mod) must take the id
+         * off that list, then write the tick; status says Switched on only after read-back On.
+         */
+        /** A stand-in for Patchbay's window: the fields and methods the Show tiles read. */
+        static final class FakePatchbayWindow {
+            final JComboBox<String> show;
+            final JTable modsTable = new JTable(new javax.swing.table.DefaultTableModel(1, 1));
+            final Object snapshot;
+            final Set<String> off = new HashSet<>(Set.of("d1", "d2")), on = new HashSet<>(Set.of("t1", "t2"));
+            FakePatchbayWindow(String... choices) {
+                show = new JComboBox<>(choices);
+                JPanel row = new JPanel();
+                row.add(new JLabel("Show"));
+                row.add(show);
+                List<String> all = new ArrayList<>(List.of("t1", "t2", "u1", "d1", "d2"));
+                snapshot = new Object() { @SuppressWarnings("unused") List<String> entries() { return all; } };
+            }
+            @SuppressWarnings("unused") private boolean ticked(String e) { return !isDisabled(e) && on.contains(e); }
+            @SuppressWarnings("unused") private boolean isDisabled(String e) { return off.contains(e); }
+        }
+
+        /** Patchbay's Show list as tiles with counts; a Patchbay without that list keeps its own. */
+        static void showTilesTest() {
+            FakePatchbayWindow w = new FakePatchbayWindow("All", "Ticked", "Unticked", "Disabled");
+            int[] c = PatchbayEmbed.counts(w);
+            check(c != null && c[0] == 2 && c[1] == 1 && c[2] == 2, "show tiles: ticked 2, unticked 1, disabled 2 counted as Patchbay does");
+            ShowTiles tiles = PatchbayEmbed.installShowTiles(w);
+            check(tiles != null && !w.show.isVisible() && tiles.getParent() == w.show.getParent(), "show tiles: in place of Patchbay's Show list");
+            check(tiles != null && tiles.count(0) == 3 && tiles.count(1) == 2 && tiles.count(2) == 1 && tiles.count(3) == 2,
+                "show tiles: All 3 = Will load 2 + Off 1, Disabled 2");
+            if (tiles != null) {
+                tiles.choose(3);
+                check(w.show.getSelectedIndex() == 3, "show tiles: a tile chooses in Patchbay's own list (it saves and fills)");
+                w.off.remove("d1");
+                w.on.add("d1");
+                ((javax.swing.table.DefaultTableModel) w.modsTable.getModel()).fireTableDataChanged();
+                try { SwingUtilities.invokeAndWait(() -> { }); } catch (Exception ignored) { }
+                check(tiles.count(3) == 1 && tiles.count(1) == 3, "show tiles: counts follow Enable Mod / ticks");
+            }
+            check(PatchbayEmbed.installShowTiles(new FakePatchbayWindow("All", "On", "Off")) == null, "show tiles: other Show choices keep Patchbay's list");
+        }
+
+        static void knoqzSwitchOnTest() throws Exception {
+            Path settings = Files.createTempDirectory("knoqz");
+            String keep = System.getProperty("launcher.bmlsettings");
+            System.setProperty("launcher.bmlsettings", settings.toString());
+            try {
+                Files.writeString(settings.resolve("bml.properties"),
+                    "bitwig.executable=x\nmods.disabled=keep-me, panel-sides, other\nui.mods.show=All\n");
+                Files.writeString(settings.resolve("enabled-mods.properties"), "mod.panel-sides=false\nmod.keep-me=true\n");
+                check(Mods.disabledInPatchbay().equals(Set.of("keep-me", "other", "panel-sides")),
+                    "knoqz fixture: panel-sides is set aside with neighbours");
+                check(!Mods.enabled("panel-sides"), "knoqz fixture: tick is off");
+
+                String stillAside = Mods.switchedOnMessage("", List.of("Panel: Streamlined Views: " + t("set aside in Patchbay")));
+                check(stillAside.startsWith(t("Not switched on: ")) && !stillAside.contains(t("Switched on: ")),
+                    "status never Switched on while the mod is still Off / set aside");
+                check(Mods.switchedOnMessage("Panel: Streamlined Views", List.of()).equals(t("Switched on: ") + "Panel: Streamlined Views"),
+                    "status Switched on only for names that read back On");
+
+                Mods.setEnabled("panel-sides", true);
+                check(Mods.enabled("panel-sides") && Mods.disabledInPatchbay().contains("panel-sides"),
+                    "old Switch on (tick only): still in mods.disabled — rebuild would show Off");
+
+                Files.writeString(settings.resolve("bml.properties"),
+                    "bitwig.executable=x\nmods.disabled=keep-me, panel-sides, other\nui.mods.show=All\n");
+                Files.writeString(settings.resolve("enabled-mods.properties"), "mod.panel-sides=false\nmod.keep-me=true\n");
+                Mods.clearDisabled(List.of("panel-sides"));
+                Mods.setEnabled("panel-sides", true);
+                check(Mods.enabled("panel-sides") && !Mods.disabledInPatchbay().contains("panel-sides"),
+                    "knoqz: clearDisabled then tick — On after read-back (not in mods.disabled)");
+                check(Mods.disabledInPatchbay().equals(Set.of("keep-me", "other")),
+                    "knoqz: neighbouring ids stay in mods.disabled");
+                Properties bml = Themes.load(settings.resolve("bml.properties"));
+                check("All".equals(bml.getProperty("ui.mods.show")) && "x".equals(bml.getProperty("bitwig.executable")),
+                    "knoqz: other bml.properties keys kept");
+                check("true".equals(Themes.load(Mods.enabledFile()).getProperty("mod.panel-sides")),
+                    "knoqz: tick is true after Switch on");
+
+                Path missing = Files.createTempDirectory("knoqz-none");
+                System.setProperty("launcher.bmlsettings", missing.toString());
+                Mods.clearDisabled(List.of("panel-sides"));
+                check(!Files.exists(missing.resolve("bml.properties")),
+                    "knoqz: missing bml.properties is not created");
+            } finally {
+                if (keep == null) System.clearProperty("launcher.bmlsettings"); else System.setProperty("launcher.bmlsettings", keep);
+            }
+        }
+
         /** Map packs for a Bitwig newer than the Patchbay zip (6.1.10, issue #14): found in the release list, checked, and added to maps/. */
         static void mapPacksTest() throws Exception {
             String json = "[{\"tag_name\":\"maps\",\"assets\":[{\"name\":\"patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"browser_download_url\":\"https://x/maps/patchbay-map-linux-6.1.10-2.0.0-dev.15.zip\",\"digest\":\"sha256:AA\",\"updated_at\":\"2026-12-07T10:44:00Z\"},"
@@ -3322,6 +3415,27 @@ public final class PatchbayLauncher {
             }
         }
 
+        /** Embedding Patchbay must not leave a second window / Dock name; Load must not set JAVA_TOOL_OPTIONS. */
+        static void embedHostIdentityTest() {
+            if (!GraphicsEnvironment.isHeadless()) {
+                JFrame fake = new JFrame("Patchbay");
+                fake.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+                PatchbayEmbed.hideStolenFrame(fake);
+                check(fake.getDefaultCloseOperation() == JFrame.DO_NOTHING_ON_CLOSE && !fake.isVisible(),
+                    "stolen Patchbay frame is hidden and does not exit the launcher");
+                fake.dispose();
+            }
+            String prev = System.getProperty("apple.awt.application.name");
+            System.setProperty("apple.awt.application.name", "Patchbay");
+            PatchbayEmbed.reclaimHostIdentity();
+            if (Platform.MAC) {
+                check("Patchbay Launcher".equals(System.getProperty("apple.awt.application.name")),
+                    "macOS host name restored after embed");
+            }
+            if (prev == null) System.clearProperty("apple.awt.application.name");
+            else System.setProperty("apple.awt.application.name", prev);
+        }
+
         /** Patchbay's LINE in the embedded panel: the launcher's outline colour in a light look, the divider colour in a dark one. */
         static void embedLineTest() {
             Theme.Look before = Theme.look();
@@ -3394,8 +3508,9 @@ public final class PatchbayLauncher {
             Map<String, String> env = new HashMap<>(Map.of("BML_JAVA", "/stale/java"));
             Platform.launchEnvironment(env, Mods.selectionFile(root), ids, false, null);
             check("1".equals(env.get("BML_MOD_SELECTION_ACTIVE")) && "a-mod,b-mod".equals(env.get("BML_ENABLED_MOD_IDS")) && "0".equals(env.get("BML_TRACE_ENABLED"))
-                && "0".equals(env.get("BML_DEBUG_VERBOSE")) && !env.containsKey("BML_JAVA") && env.get("BML_ENABLED_MODS_FILE").endsWith("launch-enabled-mods.txt"),
-                "launch-bitwig variables as Patchbay sets them (no BML_JAVA unless on Bitwig's Java)");
+                && "0".equals(env.get("BML_DEBUG_VERBOSE")) && !env.containsKey("BML_JAVA") && env.get("BML_ENABLED_MODS_FILE").endsWith("launch-enabled-mods.txt")
+                && !env.containsKey("JAVA_TOOL_OPTIONS") && !env.containsKey("_JAVA_OPTIONS"),
+                "launch-bitwig variables as Patchbay sets them (no BML_JAVA unless on Bitwig's Java; no JAVA_TOOL_OPTIONS)");
             check(Platform.launchExitMeaning(0) == null && Platform.launchExitMeaning(1).contains("map") && Platform.launchExitMeaning(5).contains("already running")
                 && Platform.launchExitMeaning(42).contains("42"), "launch-bitwig exit codes in words");
             if (!Platform.WINDOWS) {
@@ -3630,9 +3745,12 @@ public final class PatchbayLauncher {
                 && missingBundled(inst).isEmpty(), "restoring Patchbay's mods adds only the missing ones, nothing overwritten");
             startupSearchTest();
             modsDefaultTest();
+            knoqzSwitchOnTest();
+            showTilesTest();
             mapPacksTest();
             lightContrastTest();
             embedLineTest();
+            embedHostIdentityTest();
             if (System.getProperty("launcher.bmlsettings") != null) { launchTest(); bitwigChoiceTest(); }
             limitsTest();
             catalogTest();

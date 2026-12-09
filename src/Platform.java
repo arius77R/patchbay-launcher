@@ -93,15 +93,32 @@ final class Platform {
     static void startPatchbay(Path root, Path log) throws IOException {
         ProcessBuilder pb;
         if (WINDOWS) {
+            // Visible window only for the explicit "Open Patchbay window" fallback (Go Patchbay does not call this).
             // what bml-ui.cmd does, without a console window: the window's jar on a Java without a console
             Path java = windowsJava();
             if (java == null) throw new IOException(PatchbayLauncher.t("Bitwig Studio's Java wasn't found."));
             pb = new ProcessBuilder(java.toString(), "--enable-native-access=ALL-UNNAMED", "-Dbml.root=" + root,
                 "-jar", root.resolve("loader").resolve("app").resolve("bml-control.jar").toString());
+        } else if (MAC) {
+            // bml-ui.sh hardcodes -Xdock:name=Patchbay and does not read BML_JAVA_OPTS.
+            // Same jar, Java from bml_find_java, Dock tile suppressed on this process only.
+            pb = new ProcessBuilder(macPatchbayCommand(root));
         } else {
             pb = new ProcessBuilder("/bin/sh", root.resolve("bml-ui.sh").toString());
         }
         pb.directory(root.toFile()).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.appendTo(log.toFile())).start();
+    }
+
+    /**
+     * macOS helper that shows Patchbay's own window without a Dock tile.
+     * {@code -Dapple.awt.UIElement=true} is an argument of this JVM only — not {@code JAVA_TOOL_OPTIONS}.
+     */
+    static List<String> macPatchbayCommand(Path root) {
+        String script = ". \"$1/loader/platform.sh\" || exit 1\n"
+            + "bml_unquarantine \"$1\" >/dev/null 2>&1 || true\n"
+            + "j=$(bml_find_java \"$1\") || exit 1\n"
+            + "exec \"$j\" -Dapple.awt.UIElement=true --enable-native-access=ALL-UNNAMED -Dbml.root=\"$1\" -jar \"$1/loader/app/bml-control.jar\"\n";
+        return List.of("/bin/sh", "-c", script, "patchbay-window", root.toString());
     }
 
     /** Patchbay's script that prepares the ticked mods and starts Bitwig: what Load in its window runs. */
@@ -163,6 +180,7 @@ final class Platform {
         env.put("BML_DEBUG_VERBOSE", debug ? "1" : "0");
         if (java != null) env.put("BML_JAVA", java.toString());
         else env.remove("BML_JAVA");
+        // Never JAVA_TOOL_OPTIONS / _JAVA_OPTIONS: launch-bitwig hands the environment to Bitwig's JVM.
     }
 
     /** What launch-bitwig's exit code means (its scripts and launch-bitwig-agent's); null for 0. */

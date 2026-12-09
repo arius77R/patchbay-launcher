@@ -163,7 +163,9 @@ enum PatchbayLauncherStub {
         let app = NSApplication.shared
         let delegate = AppDelegate(macOSDir: macOSDir)
         app.delegate = delegate
-        app.setActivationPolicy(.regular)
+        // The Dock tile and the menu belong to the Java child (start-jar passes -Xdock).
+        // A regular stub plus a regular JVM is the second Dock icon beside Patchbay Launcher.
+        app.setActivationPolicy(.accessory)
         app.run()
     }
 }

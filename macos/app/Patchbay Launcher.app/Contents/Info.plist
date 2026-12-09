@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.9.14</string>
+	<string>0.9.15</string>
 	<key>CFBundleVersion</key>
-	<string>0.9.14</string>
+	<string>0.9.15</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -33,6 +33,8 @@
 	<string>12.0</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Patchbay asks Bitwig Studio to quit when you press Stop / Quit.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bitwig Studio started from Patchbay Launcher needs access to your audio interface inputs.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 </dict>

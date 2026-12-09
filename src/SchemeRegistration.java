@@ -1,5 +1,7 @@
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.Base64;
@@ -13,15 +15,18 @@ import java.util.regex.Pattern;
  *
  * <p>Windows writes through {@code powershell -EncodedCommand} (Base64 UTF-16LE) so quotes around
  * the exe path and {@code %1} survive ProcessBuilder / cmd parsing. After every write the value is
- * read back and compared; a mismatch fails the registration instead of reporting success.
+ * read back with PowerShell ({@code [Console]::OutputEncoding = UTF-8}, stdout only — CLIXML /
+ * progress on stderr is never mixed in) and compared; a mismatch fails the registration instead of
+ * reporting success. {@code reg.exe} OEM output is not used: Java 18+ would decode it as UTF-8.
  */
 final class SchemeRegistration {
     private SchemeRegistration() { }
 
     static final String SETTING = "openPatchbayLinks";
     static final String ASKED = "patchbaySchemeAsked";
+    static final String WINDOWS_COMMAND_KEY = "HKCU\\Software\\Classes\\patchbay\\shell\\open\\command";
 
-    /** Optional test hook: when set, Windows register/read/unregister go through it instead of PowerShell. */
+    /** Optional test hook: when set, Windows register/read/unregister go through it instead of the OS. */
     static WindowsRegistryIO windowsIo;
 
     /** Test / production bridge for the Windows registry command key. */
@@ -49,8 +54,17 @@ final class SchemeRegistration {
 
     /** True when {@code registered} is exactly the expected quoted command for {@code exe}. */
     static boolean windowsCommandMatches(String registered, Path exe) {
-        if (registered == null || exe == null) return false;
-        return windowsCommandValue(exe).equals(registered.strip());
+        if (exe == null) return false;
+        return windowsCommandMatches(registered, exe.toAbsolutePath().normalize().toString());
+    }
+
+    /**
+     * Same comparison as {@link #windowsCommandMatches(String, Path)} for an absolute exe path
+     * that must not be passed through {@link Path} (a Windows path checked on macOS).
+     */
+    static boolean windowsCommandMatches(String registered, String exeAbsolute) {
+        if (registered == null || exeAbsolute == null || exeAbsolute.isBlank()) return false;
+        return ("\"" + exeAbsolute + "\" \"%1\"").equals(registered.strip());
     }
 
     /**
@@ -63,6 +77,11 @@ final class SchemeRegistration {
         return !windowsCommandMatches(registered, exe);
     }
 
+    /** Prefix for every PowerShell write/remove script: no progress stream, fail on errors. */
+    static String windowsPowershellPreamble() {
+        return "$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; ";
+    }
+
     /**
      * PowerShell that writes HKCU\Software\Classes\patchbay for the given exe.
      * Builds quotes with {@code [char]34} so the value stays correct even if someone reuses the
@@ -70,7 +89,8 @@ final class SchemeRegistration {
      */
     static String windowsRegCommand(Path exe) {
         String path = exe.toAbsolutePath().normalize().toString().replace("'", "''");
-        return "$p = 'HKCU:\\Software\\Classes\\patchbay'; "
+        return windowsPowershellPreamble()
+            + "$p = 'HKCU:\\Software\\Classes\\patchbay'; "
             + "New-Item -Path $p -Force | Out-Null; "
             + "Set-ItemProperty -Path $p -Name '(default)' -Value 'URL:Patchbay Protocol'; "
             + "New-ItemProperty -Path $p -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null; "
@@ -80,18 +100,101 @@ final class SchemeRegistration {
     }
 
     static String windowsUnregCommand() {
-        return "Remove-Item -Path 'HKCU:\\Software\\Classes\\patchbay' -Recurse -Force -ErrorAction SilentlyContinue";
+        return windowsPowershellPreamble()
+            + "Remove-Item -Path 'HKCU:\\Software\\Classes\\patchbay' -Recurse -Force -ErrorAction SilentlyContinue";
     }
 
+    /**
+     * PowerShell that prints the HKCU command value as UTF-8 on stdout (no {@code reg.exe} OEM page).
+     * Progress is off; stderr is not mixed into the value.
+     */
     static String windowsReadCommandScript() {
-        return "$p = 'HKCU:\\Software\\Classes\\patchbay\\shell\\open\\command'; "
+        return windowsPowershellPreamble()
+            + "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false; "
+            + "$OutputEncoding = [Console]::OutputEncoding; "
+            + "$p = 'HKCU:\\Software\\Classes\\patchbay\\shell\\open\\command'; "
             + "if (-not (Test-Path -LiteralPath $p)) { exit 2 }; "
-            + "Write-Output ((Get-ItemProperty -LiteralPath $p).'(default)')";
+            + "Write-Output ([string] (Get-ItemProperty -LiteralPath $p).'(default)')";
     }
 
     /** Base64 UTF-16LE payload for {@code powershell -EncodedCommand}. */
     static String windowsEncodedCommand(String script) {
         return Base64.getEncoder().encodeToString(script.getBytes(StandardCharsets.UTF_16LE));
+    }
+
+    /**
+     * Default {@code REG_SZ} from {@code reg.exe query … /ve} stdout, or {@code null} when no such line.
+     * The value is everything after {@code REG_SZ} and following whitespace, to the end of that line.
+     * Stderr is not a parameter here — callers must not concatenate it.
+     */
+    static String parseRegQueryStdout(String stdout) {
+        if (stdout == null || stdout.isEmpty()) return null;
+        for (String line : stdout.split("\\r?\\n", -1)) {
+            int i = line.indexOf("REG_SZ");
+            if (i < 0) continue;
+            if (i > 0) {
+                char before = line.charAt(i - 1);
+                if (Character.isLetterOrDigit(before) || before == '_') continue;
+            }
+            int after = i + "REG_SZ".length();
+            if (after < line.length()) {
+                char c = line.charAt(after);
+                if (c != ' ' && c != '\t') continue;
+            }
+            return line.substring(after).stripLeading();
+        }
+        return null;
+    }
+
+    /**
+     * Command string from a {@code reg.exe query} run. {@code stderr} is ignored (CLIXML / progress).
+     * {@code null} means missing key or failed query (exit ≠ 0 or no {@code REG_SZ}).
+     */
+    static String windowsCommandFromRegQuery(int exitCode, String stdout, String stderr) {
+        if (exitCode != 0) return null;
+        return parseRegQueryStdout(stdout);
+    }
+
+    /**
+     * PowerShell on a pipe may still prefix a UTF-8 BOM, or (Windows PowerShell 5.1) write UTF-16LE.
+     * Both are the same .NET string; either way a path with Ł or ü is not read as OEM bytes.
+     */
+    static String decodePowershellStdout(byte[] raw) {
+        if (raw == null || raw.length == 0) return "";
+        if (raw.length >= 2 && (raw[0] & 0xFF) == 0xFF && (raw[1] & 0xFF) == 0xFE) {
+            return new String(raw, 2, raw.length - 2, StandardCharsets.UTF_16LE);
+        }
+        int off = 0;
+        if (raw.length >= 3 && (raw[0] & 0xFF) == 0xEF && (raw[1] & 0xFF) == 0xBB && (raw[2] & 0xFF) == 0xBF) off = 3;
+        return new String(raw, off, raw.length - off, StandardCharsets.UTF_8);
+    }
+
+    static String windowsCommandFromPowershellStdout(int exitCode, String stdout, String stderr) {
+        if (exitCode != 0) return null;
+        if (stdout == null) return null;
+        String v = stdout;
+        if (!v.isEmpty() && v.charAt(0) == '\uFEFF') v = v.substring(1);
+        v = v.strip();
+        if (v.isEmpty() || looksLikeClixml(v)) return null;
+        return v;
+    }
+
+    /** True when a string is PowerShell CLIXML (progress / error XML), not a registry command. */
+    static boolean looksLikeClixml(String s) {
+        if (s == null || s.isEmpty()) return false;
+        return s.contains("CLIXML")
+            || s.contains("http://schemas.microsoft.com/powershell")
+            || s.contains("<Objs");
+    }
+
+    /**
+     * Suffix for a real registration-mismatch error: the read value, at most 300 characters,
+     * never raw CLIXML.
+     */
+    static String windowsRegistryErrorDetail(String read) {
+        if (read == null || read.isBlank()) return "(empty)";
+        if (looksLikeClixml(read)) return "(unreadable)";
+        return read.length() <= 300 ? read : read.substring(0, 300);
     }
 
     /** Desktop entry with {@code MimeType=x-scheme-handler/patchbay;} and {@code %u} in Exec. */
@@ -146,7 +249,7 @@ final class SchemeRegistration {
             String read = readWindowsCommand();
             if (windowsCommandBroken(read, exe)) {
                 throw new IOException(PatchbayLauncher.t("Could not register patchbay:// — registry value is wrong: ")
-                    + (read == null ? "(empty)" : read));
+                    + windowsRegistryErrorDetail(read));
             }
             return;
         }
@@ -319,13 +422,11 @@ final class SchemeRegistration {
 
     private static String readWindowsCommand() throws IOException, InterruptedException {
         if (windowsIo != null) return windowsIo.readCommand();
-        ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
+        RawOut r = runSeparatedRaw("powershell.exe", "-NoLogo", "-NonInteractive", "-NoProfile",
             "-EncodedCommand", windowsEncodedCommand(windowsReadCommandScript()));
-        Process p = pb.redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-        int code = p.waitFor();
-        if (code != 0) throw new IOException(out.isEmpty() ? "registry read failed" : out);
-        return out;
+        String value = windowsCommandFromPowershellStdout(r.code, decodePowershellStdout(r.stdout), decodePowershellStdout(r.stderr));
+        if (value == null) throw new IOException("registry read failed");
+        return value;
     }
 
     private static String readWindowsCommandQuiet() {
@@ -342,11 +443,68 @@ final class SchemeRegistration {
     }
 
     private static void runPowershellEncoded(String script) throws IOException, InterruptedException {
-        ProcessBuilder pb = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive",
+        ProcOut r = runSeparated("powershell.exe", "-NoLogo", "-NonInteractive", "-NoProfile",
             "-EncodedCommand", windowsEncodedCommand(script));
-        Process p = pb.redirectErrorStream(true).start();
-        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        if (p.waitFor() != 0) throw new IOException(out.strip().isEmpty() ? "powershell failed" : out.strip());
+        if (r.code != 0) throw new IOException("powershell failed");
+    }
+
+    private static final class RawOut {
+        final int code;
+        final byte[] stdout;
+        final byte[] stderr;
+        RawOut(int code, byte[] stdout, byte[] stderr) {
+            this.code = code;
+            this.stdout = stdout;
+            this.stderr = stderr;
+        }
+    }
+
+    private static RawOut runSeparatedRaw(String... cmd) throws IOException, InterruptedException {
+        Process p = new ProcessBuilder(cmd).start();
+        ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        Thread tOut = new Thread(() -> drain(p.getInputStream(), outBuf), "pb-out");
+        Thread tErr = new Thread(() -> drain(p.getErrorStream(), errBuf), "pb-err");
+        tOut.start();
+        tErr.start();
+        int code = p.waitFor();
+        tOut.join();
+        tErr.join();
+        return new RawOut(code, outBuf.toByteArray(), errBuf.toByteArray());
+    }
+
+    private static final class ProcOut {
+        final int code;
+        final String stdout;
+        final String stderr;
+        ProcOut(int code, String stdout, String stderr) {
+            this.code = code;
+            this.stdout = stdout;
+            this.stderr = stderr;
+        }
+    }
+
+    /** Run a process with stdout and stderr kept apart (no {@code redirectErrorStream}). */
+    private static ProcOut runSeparated(String... cmd) throws IOException, InterruptedException {
+        return runSeparated(Charset.defaultCharset(), cmd);
+    }
+
+    private static ProcOut runSeparated(Charset cs, String... cmd) throws IOException, InterruptedException {
+        Process p = new ProcessBuilder(cmd).start();
+        ByteArrayOutputStream outBuf = new ByteArrayOutputStream();
+        ByteArrayOutputStream errBuf = new ByteArrayOutputStream();
+        Thread tOut = new Thread(() -> drain(p.getInputStream(), outBuf), "pb-out");
+        Thread tErr = new Thread(() -> drain(p.getErrorStream(), errBuf), "pb-err");
+        tOut.start();
+        tErr.start();
+        int code = p.waitFor();
+        tOut.join();
+        tErr.join();
+        return new ProcOut(code, outBuf.toString(cs), errBuf.toString(cs));
+    }
+
+    private static void drain(InputStream in, ByteArrayOutputStream out) {
+        try { in.transferTo(out); } catch (IOException ignored) { }
     }
 
     private static void run(String... cmd) throws IOException, InterruptedException {

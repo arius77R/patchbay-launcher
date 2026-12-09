@@ -571,6 +571,48 @@ final class Mods {
         return out;
     }
 
+    /**
+     * Takes ids off Patchbay's Disable Mod list (mods.disabled), as {@link Themes#choose} does for
+     * Framework: Themes. Split / trim / drop blanks; remaining ids keep their order, joined without
+     * spaces. Does not create {@code bml.properties} or the key when they are missing.
+     */
+    static void clearDisabled(Collection<String> ids) throws IOException {
+        Path file = Devices.patchbaySettings().resolve("bml.properties");
+        if (!Files.isRegularFile(file)) return;
+        Set<String> drop = new HashSet<>();
+        for (String id : ids) if (id != null && !id.isBlank()) drop.add(id.strip());
+        if (drop.isEmpty()) return;
+        Properties settings = Themes.load(file);
+        String raw = settings.getProperty("mods.disabled");
+        if (raw == null) return;
+        List<String> rest = new ArrayList<>();
+        boolean changed = false;
+        for (String part : raw.split(",")) {
+            if (part.isBlank()) continue;
+            String id = part.strip();
+            if (drop.contains(id)) changed = true;
+            else rest.add(id);
+        }
+        if (!changed) return;
+        settings.setProperty("mods.disabled", String.join(",", rest));
+        Themes.store(file, settings, "BML settings");
+    }
+
+    /**
+     * Status after Switch on: "Switched on: …" only for names that are On after read-back.
+     * {@code onNamed} is empty when none stayed On; {@code notOn} is "name: reason" lines.
+     */
+    static String switchedOnMessage(String onNamed, List<String> notOn) {
+        StringBuilder s = new StringBuilder();
+        if (onNamed != null && !onNamed.isBlank())
+            s.append(PatchbayLauncher.t("Switched on: ")).append(onNamed);
+        if (notOn != null && !notOn.isEmpty()) {
+            if (s.length() > 0) s.append("  ");
+            s.append(PatchbayLauncher.t("Not switched on: ")).append(String.join("; ", notOn));
+        }
+        return s.toString();
+    }
+
     /** Saves ticks the way Patchbay does before a Load: these mods' ticks set, every other saved tick kept. */
     static void saveTicks(Map<String, Boolean> ticks) throws IOException {
         Properties p = Themes.load(enabledFile());
@@ -840,6 +882,7 @@ final class Mods {
                     case 5 -> row.available() == null ? "" : row.available().version();
                     default -> withdrawn.containsKey(row.id()) && row.installed() != null ? "withdrawn|" + PatchbayLauncher.t("withdrawn")
                         : removed.contains(row.id()) && row.installed() != null ? "removed|" + PatchbayLauncher.t("removed")
+                        : row.installed() != null && asideInPatchbay.contains(row.id()) ? "off|" + PatchbayLauncher.t("Disabled in Patchbay")
                         : row.available() == null && partOfPatchbay(row) ? "bundled|" + PatchbayLauncher.t("from Patchbay")
                         : row.available() == null && fromBitmod(row) ? "bitmod|" + PatchbayLauncher.t("Bitmod")
                         : outside(row) ? "outside|" + PatchbayLauncher.t("not in sources")
@@ -854,6 +897,8 @@ final class Mods {
         };
         /** IDs of the mods ticked in Patchbay's window, read again with the mods on disk. */
         private final Set<String> switchedOn = new HashSet<>();
+        /** IDs set aside with Patchbay's "Disable Mod" (mods.disabled), read again with the mods on disk. */
+        private Set<String> asideInPatchbay = Set.of();
         /** Sorted by category, a line over the first mod of each category, so the categories read as groups. */
         private final JTable table = new JTable(model) {
             @Override protected void paintComponent(Graphics g) {
@@ -1546,12 +1591,19 @@ final class Mods {
             return row != null && BitmodSources.has(row.id());
         }
 
+        /** After Patchbay's window was used (Disable / Enable Mod there): the list again from disk, unless it is loading. */
+        void refreshFromPatchbay() {
+            if (busy) { reloadAgain = true; return; }
+            if (modsDir() != null) rebuild();
+        }
+
         void rebuild() {
             Map<String, Installed> have = installed(modsDir());
             onDisk.clear();
             onDisk.putAll(have);
             switchedOn.clear();
-            for (String id : have.keySet()) if (enabled(id)) switchedOn.add(id);
+            asideInPatchbay = disabledInPatchbay();
+            for (String id : have.keySet()) if (!asideInPatchbay.contains(id) && enabled(id)) switchedOn.add(id);
             all.clear();
             for (Available a : catalog.values()) {
                 Installed i = have.get(a.id());
@@ -1567,6 +1619,7 @@ final class Mods {
             target = Compat.target(root, bitwig(), Platform.suffix());
             // ON as Patchbay's window shows it: a mod with no saved tick is on, unless it can't run on this Bitwig or Patchbay set it aside
             Set<String> aside = disabledInPatchbay();
+            asideInPatchbay = aside;
             switchedOn.clear();
             for (Installed i : have.values()) {
                 Map<String, Object> manifest = readManifest(modsDir().resolve(i.id()).resolve("mod.json"));
@@ -1757,14 +1810,46 @@ final class Mods {
                         "Patchbay Launcher", JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.OK_OPTION) return;
             }
             try {
+                if (on) Mods.clearDisabled(chosen.stream().map(Row::id).toList());
                 for (Row r : chosen) Mods.setEnabled(r.id(), on);
                 for (Row r : chosen) checked.remove(r.id());
                 rebuild();
-                status.setText((on ? PatchbayLauncher.t("Switched on: ") : PatchbayLauncher.t("Switched off: ")) + named(chosen));
+                status.setText(on ? switchOnStatus(chosen) : PatchbayLauncher.t("Switched off: ") + named(chosen));
             } catch (IOException ex) {
                 rebuild();
                 JOptionPane.showMessageDialog(this, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
             }
+        }
+
+        /** "Switched on: …" only for ids that rebuild() put in switchedOn; otherwise "Not switched on: name: reason". */
+        private String switchOnStatus(List<Row> chosen) {
+            List<Row> ok = new ArrayList<>();
+            List<String> fail = new ArrayList<>();
+            for (Row r : chosen) {
+                if (switchedOn.contains(r.id())) ok.add(r);
+                else fail.add(nameOf(r) + ": " + switchOnReason(r));
+            }
+            return Mods.switchedOnMessage(ok.isEmpty() ? "" : named(ok), fail);
+        }
+
+        /** First reason Switch on did not leave this row On after read-back. */
+        private String switchOnReason(Row r) {
+            if (disabledInPatchbay().contains(r.id())) return PatchbayLauncher.t("set aside in Patchbay");
+            if (unavailable(r)) return PatchbayLauncher.t("incompatible");
+            Info info = infos.get(r.id());
+            if (info != null) {
+                List<String> needs = new ArrayList<>();
+                for (Requirement q : info.requires()) {
+                    Installed got = onDisk.get(q.id());
+                    if (got == null) needs.add(NAMES.getOrDefault(q.id(), q.id()) + " (" + PatchbayLauncher.t("missing") + ")");
+                    else if (!switchedOn.contains(q.id())) needs.add(got.name() + " (" + PatchbayLauncher.t("off") + ")");
+                    else if (q.minVersion() != null && !got.version().isEmpty()
+                        && PatchbayLauncher.compareVersions(got.version(), q.minVersion()) < 0)
+                        needs.add(got.name() + " (" + PatchbayLauncher.t("too old") + ")");
+                }
+                if (!needs.isEmpty()) return PatchbayLauncher.t("Needs") + " " + String.join(", ", needs);
+            }
+            return PatchbayLauncher.t("off");
         }
 
         private void uninstallMods(List<Row> chosen) {

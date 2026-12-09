@@ -61,8 +61,6 @@ fi
 [ -f "$JAR" ] || alert "launcher.jar is missing from the application."
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') start with $JAVA" >>"$LOG"
-# Hosted by the native stub: no second Dock tile (the .app owns the icon).
-if [ "${PATCHBAY_LAUNCHER_HOSTED:-}" = 1 ]; then
-  exec "$JAVA" -jar "$JAR" "$@" >>"$LOG" 2>&1
-fi
+# The stub is an accessory (no Dock tile). This JVM is the launcher's icon and menu.
+# -Xdock is an argument of this process only — not JAVA_TOOL_OPTIONS — so Bitwig does not inherit it.
 exec "$JAVA" -Xdock:name="Patchbay Launcher" -Xdock:icon="$CONTENTS/Resources/AppIcon.icns" -jar "$JAR" "$@" >>"$LOG" 2>&1

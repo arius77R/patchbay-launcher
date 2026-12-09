@@ -38,6 +38,8 @@ mkdir -p "$STAGE/.background"
 cp -R "$SRC/$APP" "$STAGE/"
 chmod +x "$STAGE/$APP/Contents/MacOS/patchbay-launcher"
 xattr -cr "$STAGE/$APP"
+# xattr -cr strips the adhoc signature on the start-jar script; sign again so the DMG matches macos.zip.
+codesign --force --deep -s - "$STAGE/$APP"
 cp "$DMG/How to install.txt" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 tiffutil -cathidpicheck "$DMG/bg.png" "$DMG/bg@2x.png" -out "$STAGE/.background/bg.tiff" >/dev/null

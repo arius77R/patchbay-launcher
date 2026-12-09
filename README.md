@@ -26,6 +26,10 @@ Get the latest version from [Releases](../../releases):
 
 The app is not signed (no Apple Developer ID, no Windows code-signing certificate), which is why the system asks once.
 
+### No sound from the audio interface (macOS)
+
+No sound from your audio interface in Bitwig started from the launcher? System Settings › Privacy & Security › Microphone → turn on Patchbay Launcher.
+
 ### If Windows Security blocks it
 
 Windows Security (Defender) may wrongly flag the launcher or Patchbay: neither is signed, and both start Java and change program files when they update. If it quarantines or blocks them:

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.15
+
+- **macOS microphone permission.** The app's Info.plist declares `NSMicrophoneUsageDescription`, so Bitwig started from Patchbay Launcher can open audio-interface inputs. Without this key, macOS treats Bitwig as part of the launcher and blocks the device because the launcher had no Microphone entry.
+- **Switch on clears Patchbay's Disable Mod list.** My gear › Switch on used to write only `mod.<id>=true`. A mod set aside with Patchbay's Disable Mod (`mods.disabled`) stayed Off after rebuild, while the status still said Switched on. Switch on now takes the id off `mods.disabled` first (same split / trim as choosing a theme), then writes the tick. The status says **Switched on** only after a read-back that the mod is On; otherwise **Not switched on: name: reason**.
+- **macOS: the app runs on Intel Macs again (0.9.14 started only on Apple silicon).**
+- **Windows: turning on install links no longer shows a false 'registry value is wrong' error (#15).** The control read is UTF-8 PowerShell (not `reg.exe` OEM), so a path with Ł / ü still matches.
+- **My gear shows a mod disabled in Patchbay.** A mod set aside with *Disable Mod* in Patchbay's window now shows **Disabled in Patchbay** (Off) in My gear, also for mods that came with Patchbay, came from Bitmod or are in no source. Going back from Patchbay's window (← Launcher) reads the list again, so the change shows at once.
+- **Show as tiles in Patchbay's window.** In Go Patchbay, Show is a row of tiles with a count on each: **All** (= Will load + Off), **Will load** (ticked), **Off** (unticked) and, after a line, **Disabled** (set aside with Disable Mod) with an orange dot while anything is set aside. A tooltip says what each means. The tiles drive Patchbay's own Show setting; a Patchbay whose window has another Show keeps its own list.
+- **macOS: no second Patchbay icon in the Dock; Patchbay lives in the launcher's window.** The .app stub does not take a Dock tile; the launcher's own process keeps the name, icon and menu. Opening Patchbay's separate window, if you do, does not add a Dock tile either. Windows and Linux do not start a second Patchbay window for Go Patchbay or Load. Bitwig is not given `JAVA_TOOL_OPTIONS`.
+
 ## 0.9.14
 
 - **Bitmod in the header.** The empty strip before the Patchbay tab shows the drawn **b** chip and the name **Bitmod** as a link to `https://bitmod.app` (hand cursor; only that host). Visible in Modern dark, Modern light and Classic.

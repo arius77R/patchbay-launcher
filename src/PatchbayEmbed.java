@@ -1,6 +1,7 @@
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.Taskbar;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Constructor;
@@ -49,6 +50,36 @@ final class PatchbayEmbed {
         return Files.isRegularFile(jar) ? jar : null;
     }
 
+    /**
+     * Patchbay's constructor builds a real {@link JFrame} titled {@code Patchbay} and, on macOS,
+     * calls {@code Taskbar.setIconImage} with Patchbay's icon. That Java child of the .app stub
+     * then gets its own Dock tile named Patchbay next to Patchbay Launcher. The frame is never
+     * shown (the panel steals its content); this undoes the Dock/taskbar identity and keeps the
+     * frame from acting as a window (EXIT_ON_CLOSE would quit the launcher).
+     */
+    static void hideStolenFrame(JFrame frame) {
+        if (frame == null) return;
+        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        try {
+            if (!frame.isDisplayable()) frame.setType(Window.Type.UTILITY);
+        } catch (IllegalArgumentException | IllegalStateException ignored) { }
+        frame.setVisible(false);
+    }
+
+    /**
+     * Restores the launcher's name and Dock/taskbar icon after Patchbay's window class has run.
+     * Does not set {@code JAVA_TOOL_OPTIONS} / {@code _JAVA_OPTIONS} (those would reach Bitwig).
+     */
+    static void reclaimHostIdentity() {
+        if (Platform.MAC) System.setProperty("apple.awt.application.name", "Patchbay Launcher");
+        try {
+            if (Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
+                java.net.URL url = PatchbayLauncher.class.getResource("/icon-128.png");
+                if (url != null) Taskbar.getTaskbar().setIconImage(new ImageIcon(url).getImage());
+            }
+        } catch (RuntimeException | Error ignored) { }
+    }
+
     /** Builds Patchbay's window of this install in the launcher's colours. Event thread only. */
     static PatchbayEmbed open(Path root) throws Exception {
         Path jar = jar(root);
@@ -69,8 +100,11 @@ final class PatchbayEmbed {
             JFrame frame = (JFrame) field(window, "frame");
             JComponent view = (JComponent) frame.getContentPane();
             frame.setContentPane(new JPanel());
+            hideStolenFrame(frame);
+            reclaimHostIdentity();
             PatchbayEmbed e = new PatchbayEmbed(root, loader, window, frame, view);
             e.moveWindowBindings();
+            e.showTiles = installShowTiles(window);
             return e;
         } catch (Exception | LinkageError ex) {
             try { loader.close(); } catch (IOException ignored) { }
@@ -164,6 +198,66 @@ final class PatchbayEmbed {
             else if (k instanceof Container box) out.addAll(tables(box));
         }
         return out;
+    }
+
+    // ---------- Show as tiles ----------
+
+    private ShowTiles showTiles;
+
+    /**
+     * Patchbay's Show list (All / Ticked / Unticked / Disabled) shown as tiles with counts. Only when this
+     * Patchbay has that list with those four choices and its mods table; otherwise its own list stays.
+     */
+    static ShowTiles installShowTiles(Object window) {
+        try {
+            if (!(field(window, "show") instanceof JComboBox<?> list) || !(field(window, "modsTable") instanceof JTable table)) return null;
+            String[] want = { "All", "Ticked", "Unticked", "Disabled" };
+            if (list.getItemCount() != want.length) return null;
+            for (int i = 0; i < want.length; i++) if (!want[i].equals(String.valueOf(list.getItemAt(i)))) return null;
+            Container parent = list.getParent();
+            if (parent == null || counts(window) == null) return null;
+            ShowTiles tiles = new ShowTiles(list);
+            int at = Arrays.asList(parent.getComponents()).indexOf(list);
+            parent.add(tiles, at);
+            list.setVisible(false);
+            list.addActionListener(ev -> tiles.select(list.getSelectedIndex()));
+            Runnable update = () -> { int[] c = counts(window); if (c != null) tiles.counts(c[0], c[1], c[2]); };
+            table.getModel().addTableModelListener(ev -> SwingUtilities.invokeLater(update));
+            update.run();
+            parent.revalidate();
+            return tiles;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            System.err.println("Patchbay window: Show tiles not used: " + ex);
+            return null;
+        }
+    }
+
+    /** Ticked, unticked and disabled mods as Patchbay's window counts them; null when it can't be read. */
+    static int[] counts(Object window) {
+        try {
+            Object snapshot = field(window, "snapshot");
+            if (snapshot == null) return new int[3];
+            Method entries = snapshot.getClass().getDeclaredMethod("entries");
+            entries.setAccessible(true);
+            Method ticked = null, disabled = null;
+            for (Method m : window.getClass().getDeclaredMethods()) {
+                if (m.getParameterCount() != 1) continue;
+                if (m.getName().equals("ticked")) ticked = m;
+                if (m.getName().equals("isDisabled")) disabled = m;
+            }
+            if (ticked == null || disabled == null) return null;
+            ticked.setAccessible(true);
+            disabled.setAccessible(true);
+            int[] c = new int[3];
+            for (Object e : (Collection<?>) entries.invoke(snapshot)) {
+                if (Boolean.TRUE.equals(disabled.invoke(window, e))) c[2]++;
+                else if (Boolean.TRUE.equals(ticked.invoke(window, e))) c[0]++;
+                else c[1]++;
+            }
+            return c;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            return null;
+        }
     }
 
     // ---------- reflection ----------
