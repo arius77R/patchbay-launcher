@@ -102,7 +102,8 @@ final class SelfUpdate {
         String f = System.getProperty("launcher.fixtures"); // offline test
         Path fx = f == null ? null : Path.of(f).resolve("launcher-latest.json");
         if (fx != null) return Files.isRegularFile(fx) ? parse(Files.readString(fx)) : null;
-        return parse(PatchbayLauncher.httpText("https://api.github.com/repos/" + REPO + "/releases/latest"));
+        // GitHub itself, not catalog.json: a new release is seen at once, not after the catalog is generated again
+        return parse(PatchbayLauncher.httpText("https://api.github.com/repos/" + REPO + "/releases/latest", false));
     }
 
     static boolean newer(Release r) { return r != null && PatchbayLauncher.compareVersions(r.version(), PatchbayLauncher.VERSION) > 0; }

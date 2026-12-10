@@ -3,6 +3,7 @@
 ## 0.9.16
 
 - **macOS: audio inputs work in Bitwig started from the launcher, with nothing to click.** Since Patchbay moved into the launcher window (0.9.13), the launcher starts Bitwig, so macOS counted the launcher as responsible for Bitwig and its microphone permission decided whether Bitwig's audio inputs worked (0.9.15 asked for it once). The app now has a small helper, `Contents/Helpers/nohup`, that Patchbay's `launch-bitwig.sh` uses when it starts Bitwig: it runs the real `nohup` with responsibility disclaimed, so Bitwig is responsible for itself and its own microphone permission applies, as when it is opened from the Dock. Both Load buttons (the launcher's and Patchbay's) go this way. If the helper can't be used, the 0.9.15 behaviour stays (the launcher's own microphone permission).
+- **A new launcher version is seen at once, and also while the launcher stays open.** The check for a newer launcher asks GitHub's latest release directly (with the kept answer and its ETag) instead of `catalog.json`, which GitHub regenerates only a few times a day, so 0.9.15 wasn't offered until the catalog caught up. The check runs at start and every 3 hours while the launcher is open.
 
 ## 0.9.15
 

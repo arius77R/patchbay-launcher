@@ -203,9 +203,15 @@ public final class PatchbayLauncher {
      * hourly limit), and when GitHub can't be reached or is rate-limiting, the last good answer is used.
      * A failed request is tried once more before that, since a first failure often clears.
      */
-    static String httpText(String url) throws IOException {
+    static String httpText(String url) throws IOException { return httpText(url, true); }
+
+    /**
+     * As httpText(url); catalog false: always GitHub itself (with the kept answer and its ETag), for the launcher's
+     * own newest release, which must not wait for catalog.json to be generated again.
+     */
+    static String httpText(String url, boolean catalog) throws IOException {
         // the known sources' release lists and file trees come from catalog.json (one raw file, outside the hourly limit)
-        String fromCatalog = Catalog.answer(url);
+        String fromCatalog = catalog ? Catalog.answer(url) : null;
         if (fromCatalog != null) return fromCatalog;
         Path dir = data().resolve("cache").resolve("http");
         String key = cacheKey(url);
@@ -1028,6 +1034,7 @@ public final class PatchbayLauncher {
         next.keptTab = shownTab;
         next.keptPanel = panelShown; // the Patchbay panel open: open again over the same page
         boolean settingsOpen = settings != null && settings.isShowing(); // a look or language picked there: open again over the new window
+        if (launcherTimer != null) launcherTimer.stop(); // the new window checks for a new launcher itself
         frame.dispose();
         next.show();
         if (settingsOpen) SwingUtilities.invokeLater(next::showSettings);
@@ -2176,7 +2183,22 @@ public final class PatchbayLauncher {
         launcherLink.setVisible(false);
     }
 
+    /** How often a running launcher asks again whether a newer launcher is out (also at start). */
+    static final int LAUNCHER_CHECK_EVERY = 3 * 60 * 60_000;
+    private javax.swing.Timer launcherTimer;
+
     private void checkLauncher() {
+        checkLauncherOnly();
+        sourcesPanel.loadOnline();
+        if (launcherTimer == null) {
+            launcherTimer = new javax.swing.Timer(LAUNCHER_CHECK_EVERY, e -> checkLauncherOnly());
+            launcherTimer.start();
+        }
+    }
+
+    /** The newest launcher release, straight from GitHub (not catalog.json), in the background. */
+    private void checkLauncherOnly() {
+        if (launcherUpdating) return;
         new Thread(() -> {
             try {
                 SelfUpdate.Release r = SelfUpdate.latest();
@@ -2185,7 +2207,6 @@ public final class PatchbayLauncher {
                 // no network or GitHub busy: no launcher update shown, nothing else changes
             }
         }, "launcher-update").start();
-        sourcesPanel.loadOnline();
     }
 
     private void launcherChecked(SelfUpdate.Release r) {
