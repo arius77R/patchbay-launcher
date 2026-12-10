@@ -61,6 +61,12 @@ fi
 [ -f "$JAR" ] || alert "launcher.jar is missing from the application."
 
 echo "$(date '+%Y-%m-%d %H:%M:%S') start with $JAVA" >>"$LOG"
+# Patchbay starts Bitwig with nohup. Helpers/nohup runs the real one so that macOS counts Bitwig as
+# responsible for itself: its own microphone permission (audio inputs) applies, not the launcher's.
+if [ -x "$CONTENTS/Helpers/nohup" ]; then
+  export PATCHBAY_HELPERS="$CONTENTS/Helpers"
+  export PATH="$PATCHBAY_HELPERS:${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
+fi
 # The stub is an accessory (no Dock tile). This JVM is the launcher's icon and menu.
 # -Xdock is an argument of this process only — not JAVA_TOOL_OPTIONS — so Bitwig does not inherit it.
 exec "$JAVA" -Xdock:name="Patchbay Launcher" -Xdock:icon="$CONTENTS/Resources/AppIcon.icns" -jar "$JAR" "$@" >>"$LOG" 2>&1

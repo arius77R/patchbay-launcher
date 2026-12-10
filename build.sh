@@ -75,6 +75,20 @@ if [ "$ARCHS" != "x86_64 arm64" ]; then
   echo "macOS build aborted: stub must contain both architectures (lipo -archs: '$ARCHS', need 'x86_64 arm64')" >&2
   exit 1
 fi
+# Helpers/nohup: Bitwig started from the launcher uses its own microphone permission (macos/helpers/nohup.c)
+mkdir -p "$APP/Contents/Helpers"
+HELPER="$APP/Contents/Helpers/nohup"
+if ! xcrun clang -O2 -Wall -arch x86_64 -arch arm64 -mmacosx-version-min=12.0 \
+    macos/helpers/nohup.c -o "$HELPER" >"$OUT/clang-nohup.log" 2>&1; then
+  echo "clang nohup failed; log $OUT/clang-nohup.log:" >&2
+  cat "$OUT/clang-nohup.log" >&2
+  exit 1
+fi
+if [ "$(lipo -archs "$HELPER")" != "x86_64 arm64" ]; then
+  echo "macOS build aborted: Helpers/nohup must contain x86_64 and arm64 (lipo -archs: '$(lipo -archs "$HELPER")')" >&2
+  exit 1
+fi
+codesign --force -s - --identifier io.github.patchbay-launcher.nohup "$HELPER"
 codesign --force --deep -s - "$APP"
 codesign --verify --deep --strict "$APP"
 echo "  codesign ad-hoc ok"
