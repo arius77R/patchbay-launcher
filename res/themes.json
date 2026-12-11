@@ -132,6 +132,38 @@
       }
     }
   ],
+  "effects": {
+    "bevel": {
+      "radius": 0,
+      "titleRadius": 0,
+      "gloss": 0,
+      "innerHighlight": 0,
+      "glow": 0,
+      "titleSheen": 0,
+      "windowSheen": 0,
+      "windowGradient": 0
+    },
+    "gel": {
+      "radius": 3,
+      "titleRadius": 7,
+      "gloss": 0.28,
+      "innerHighlight": 0.55,
+      "glow": 0.6,
+      "titleSheen": 0.18,
+      "windowSheen": 0,
+      "windowGradient": 0.03
+    },
+    "glass": {
+      "radius": 3,
+      "titleRadius": 6,
+      "gloss": 0.45,
+      "innerHighlight": 0.7,
+      "glow": 0.8,
+      "titleSheen": 0.4,
+      "windowSheen": 0.22,
+      "windowGradient": 0.06
+    }
+  },
   "colours": [
     {
       "id": "teal",

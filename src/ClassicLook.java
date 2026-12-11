@@ -32,7 +32,8 @@ final class ClassicLook {
         private final Map<String, Color> tokens = new LinkedHashMap<>();
         Color get(String token) { return tokens.get(token); }
         void set(String token, Color c) { tokens.put(token, c); }
-        Palette copy() { Palette p = new Palette(); p.style = style; p.dark = dark; p.tokens.putAll(tokens); return p; }
+        final Map<String, Float> effects = new LinkedHashMap<>();
+        Palette copy() { Palette p = new Palette(); p.style = style; p.dark = dark; p.tokens.putAll(tokens); p.effects.putAll(effects); return p; }
     }
 
     // ---------- themes.json ----------
@@ -94,6 +95,8 @@ final class ClassicLook {
         for (Map.Entry<String, Object> e : Mods.Json.object(t.get(dark ? "dark" : "light")).entrySet())
             p.set(e.getKey(), Color.decode(String.valueOf(e.getValue())));
         p.dark = dark;
+        Map<String, Object> fx = Mods.Json.object(Mods.Json.object(FILE.get("effects")).get(themeId(theme)));
+        for (Map.Entry<String, Object> e : fx.entrySet()) p.effects.put(e.getKey(), ((Number) e.getValue()).floatValue());
         // the fixed values of the recipes
         p.tokens.putIfAbsent("buttonOutline", p.style == Style.GEL ? new Color(dark ? 0x6d8fc2 : 0x24518f) : p.get("dark"));
         p.tokens.putIfAbsent("hoverTop", new Color(dark ? 0x40637f : 0xeaf6fd));
@@ -180,6 +183,14 @@ final class ClassicLook {
     static Color c(String token) { return pal.get(token); }
     static boolean bevel() { return pal.style == Style.BEVEL; }
 
+    /** An effect's strength from the theme (Classic Look's "effects"; 0 where it has none). */
+    static float fx(String name) { return pal.effects.getOrDefault(name, 0f); }
+
+    /** Highlights and sheens are halved on dark palettes. */
+    private static float soft(String name) { return fx(name) * (pal.dark ? .5f : 1f); }
+
+    private static Color white(float strength) { return new Color(255, 255, 255, Math.round(255 * Math.max(0f, Math.min(1f, strength)))); }
+
     private static void ring(Graphics g, int x, int y, int w, int h, Color topLeft, Color bottomRight) {
         g.setColor(topLeft);
         g.fillRect(x, y, w - 1, 1);
@@ -218,9 +229,31 @@ final class ClassicLook {
             g2.setPaint(new LinearGradientPaint(x, y, x, y + h, new float[] { 0f, .48f, .52f, 1f },
                 new Color[] { top, darker(top, .03f), brighter(bottom, .05f), bottom }));
         else g2.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
-        g2.fillRoundRect(x, y, w, h, 6, 6);
+        int arc = Math.round(fx("radius")) * 2;
+        g2.fillRoundRect(x, y, w, h, arc, arc);
+        // the overlays of the effects: gloss on the upper half (cut to 30% while pressed), a line inside the top edge
+        float gloss = soft("gloss") * (pressed ? .3f : 1f);
+        if (gloss > 0) {
+            Shape inside = g2.getClip();
+            g2.clip(new java.awt.geom.RoundRectangle2D.Float(x, y, w, h, arc, arc));
+            if (glass) { g2.setColor(white(gloss)); g2.fillRect(x, y, w, h / 2); }
+            else g2.setPaint(new GradientPaint(x, y, white(gloss), x, y + h * .55f, white(0)));
+            if (!glass) g2.fillRect(x, y, w, Math.round(h * .55f));
+            g2.setClip(inside);
+        }
+        if (!pressed && soft("innerHighlight") > 0) {
+            g2.setColor(white(soft("innerHighlight")));
+            g2.drawLine(x + arc / 2, y + 1, x + w - 1 - arc / 2, y + 1);
+        }
         g2.setColor(hot ? c("hover") : c("buttonOutline"));
-        Theme.roundRect(g2, x, y, w - 1, h - 1, 6);
+        Theme.roundRect(g2, x, y, w - 1, h - 1, arc);
+        if (hovered && !pressed && fx("glow") > 0) { // a soft ring in the hover colour, kept inside the key so a neighbour does not cut it
+            Color hc = c("hover");
+            for (int i = 1; i <= 3; i++) {
+                g2.setColor(new Color(hc.getRed(), hc.getGreen(), hc.getBlue(), Math.round(255 * fx("glow") * (.5f - .13f * i))));
+                g2.draw(new java.awt.geom.RoundRectangle2D.Float(x + i + .5f, y + i + .5f, w - 2 * i - 1, h - 2 * i - 1, Math.max(0, arc - i), Math.max(0, arc - i)));
+            }
+        }
         if (pal.style == Style.GEL && hovered) {
             g2.setColor(c("hover"));
             g2.setStroke(new BasicStroke(1.5f));
@@ -248,8 +281,50 @@ final class ClassicLook {
         g2.setPaint(bevel() ? new GradientPaint(x, y, from, x + w, y, to) : new GradientPaint(x, y, from, x, y + h, to));
         g2.fillRect(x, y, w, h);
         if (pal.style == Style.GLASS) {
-            g2.setColor(new Color(255, 255, 255, pal.dark ? 20 : 89));
+            g2.setColor(white(soft("gloss")));
             g2.fillRect(x, y, w, h / 2);
+            reflection(g2, x, y, w, h, .30f, soft("titleSheen"));
+            reflection(g2, x, y, w, h, .70f, soft("titleSheen") * .6f);
+        } else if (pal.style == Style.GEL && fx("titleSheen") > 0) {
+            g2.setPaint(new GradientPaint(x, y, white(soft("titleSheen")), x, y + h * .45f, white(0)));
+            g2.fillRect(x, y, w, Math.round(h * .45f));
+        }
+        if (soft("innerHighlight") > 0 && !bevel()) {
+            g2.setColor(white(soft("innerHighlight")));
+            g2.drawLine(x, y + 1, x + w - 1, y + 1);
+        }
+        g2.dispose();
+    }
+
+    /** A diagonal reflection centred at a fraction of the width, brightest down its middle. */
+    private static void reflection(Graphics2D g2, int x, int y, int w, int h, float at, float strength) {
+        if (strength <= 0) return;
+        float half = Math.max(h, w * .09f), cx = x + w * at, lean = h * .6f;
+        Shape saved = g2.getClip();
+        g2.clipRect(x, y, w, h);
+        g2.setPaint(new LinearGradientPaint(cx - half, 0, cx + half, 0, new float[] { 0f, .5f, 1f },
+            new Color[] { white(0), white(strength * .5f), white(0) }));
+        g2.fill(new java.awt.Polygon(new int[] { Math.round(cx - half + lean), Math.round(cx + half + lean), Math.round(cx + half - lean), Math.round(cx - half - lean) },
+            new int[] { y, y, y + h, y + h }, 4));
+        g2.setClip(saved);
+    }
+
+    /**
+     * The window body's own effects, drawn over it: the face lightening toward the top (windowGradient, gone by 60% of
+     * the height) and glass's diagonal sheen from the top-left corner (windowSheen, gone by 38% of the width).
+     */
+    static void windowOverlay(Graphics g, int w, int h) {
+        float gradient = fx("windowGradient"), sheen = soft("windowSheen");
+        if (gradient <= 0 && sheen <= 0) return;
+        Graphics2D g2 = (Graphics2D) g.create();
+        if (gradient > 0) {
+            g2.setPaint(new GradientPaint(0, 0, white(gradient), 0, h * .6f, white(0)));
+            g2.fillRect(0, 0, w, Math.round(h * .6f));
+        }
+        if (sheen > 0) {
+            float reach = w * .38f;
+            g2.setPaint(new GradientPaint(0, 0, white(sheen), reach, reach * .5f, white(0)));
+            g2.fill(new java.awt.Polygon(new int[] { 0, Math.round(reach), 0 }, new int[] { 0, 0, Math.round(reach * 1.4f) }, 3));
         }
         g2.dispose();
     }

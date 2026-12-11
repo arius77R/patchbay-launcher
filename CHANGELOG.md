@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Classic look: Classic Look's effects.** Gel and Glass buttons get gloss, an inner highlight and a hover glow; the title bar gets Gel's sheen or Glass's two reflections; the window body lightens toward the top (Glass adds a diagonal sheen); the front or hovered tab has a 2 px stripe. The strengths are the `effects` in `res/themes.json`. Bevel is unchanged.
+
 ## 0.9.16
 
 - **macOS: audio inputs work in Bitwig started from the launcher, with nothing to click.** Since Patchbay moved into the launcher window (0.9.13), the launcher starts Bitwig, so macOS counted the launcher as responsible for Bitwig and its microphone permission decided whether Bitwig's audio inputs worked (0.9.15 asked for it once). The app now has a small helper, `Contents/Helpers/nohup`, that Patchbay's `launch-bitwig.sh` uses when it starts Bitwig: it runs the real `nohup` with responsibility disclaimed, so Bitwig is responsible for itself and its own microphone permission applies, as when it is opened from the Dock. Both Load buttons (the launcher's and Patchbay's) go this way. If the helper can't be used, the 0.9.15 behaviour stays (the launcher's own microphone permission).

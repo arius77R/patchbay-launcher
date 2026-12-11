@@ -20,6 +20,8 @@ public final class ClassicFrame extends BasicRootPaneUI {
     private TitleBar title;
     private LayoutManager before;
     private MouseAdapter resizer;
+    private JComponent overlay;
+    private Component previousGlass;
 
     public static ComponentUI createUI(JComponent c) { return new ClassicFrame(); }
 
@@ -50,6 +52,20 @@ public final class ClassicFrame extends BasicRootPaneUI {
         root.setLayout(new Layout());
         root.getLayeredPane().add(title, JLayeredPane.FRAME_CONTENT_LAYER);
         root.setBorder(new Edges());
+        overlay = new JComponent() { // the window effects over the body; the pointer passes through
+            @Override protected void paintComponent(Graphics g) {
+                Insets i = root.getInsets();
+                int top = title == null ? 0 : title.getHeight();
+                ClassicLook.windowOverlay(g.create(i.left, Math.max(i.top, top), Math.max(0, getWidth() - i.left - i.right),
+                    Math.max(0, getHeight() - Math.max(i.top, top) - i.bottom)),
+                    Math.max(0, getWidth() - i.left - i.right), Math.max(0, getHeight() - Math.max(i.top, top) - i.bottom));
+            }
+            @Override public boolean contains(int x, int y) { return false; }
+        };
+        overlay.setOpaque(false);
+        previousGlass = root.getGlassPane();
+        root.setGlassPane(overlay);
+        overlay.setVisible(true);
         resizer = new Resizer();
         root.addMouseListener(resizer);
         root.addMouseMotionListener(resizer);
@@ -60,6 +76,7 @@ public final class ClassicFrame extends BasicRootPaneUI {
         root.getLayeredPane().remove(title);
         root.setLayout(before);
         root.setBorder(null);
+        if (previousGlass != null) root.setGlassPane(previousGlass);
         root.removeMouseListener(resizer);
         root.removeMouseMotionListener(resizer);
         root.setCursor(null);

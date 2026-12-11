@@ -492,6 +492,10 @@ public final class Theme {
                 if (framed) { g2.setColor(ClassicLook.c("dark")); g2.drawRect(0, 0, w - 1, h - 1); } // the default key's dark line
                 ClassicLook.raised(g2, i, i, w - 2 * i, h - 2 * i, down, m.isRollover() && b.isEnabled());
             }
+            if (!ClassicLook.bevel() && "nav".equals(k) && (on || m.isRollover()) && b.isEnabled()) { // Gel and Glass: a 2 px stripe on the front or hovered tab
+                g2.setColor(ClassicLook.c(ClassicLook.pal.style == ClassicLook.Style.GEL ? "hover" : "selection"));
+                g2.fillRect(3, 1, w - 6, 2);
+            }
             if (ring(b)) ClassicLook.focus(g2, 4, 4, w - 8, h - 8);
             if (b.getClientProperty("badge") instanceof Integer n && n > 0) {
                 String s = String.valueOf(n);
