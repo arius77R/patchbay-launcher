@@ -146,9 +146,7 @@ final class SelfUpdate {
      */
     static void prepare(Release r, Path root, Consumer<String> status) throws IOException, InterruptedException {
         Path parent = root.getParent();
-        if (parent == null || !Files.isWritable(parent))
-            throw new IOException(PatchbayLauncher.t("No permission to write in the folder ") + parent
-                + PatchbayLauncher.t(". Download the new version from the project page."));
+        if (parent == null || !canWrite(parent)) throw new IOException(cantWrite(parent));
         Path stage = parent.resolve(".patchbay-launcher-update");
         Themes.remove(stage);
         Files.createDirectories(stage);
@@ -190,6 +188,28 @@ final class SelfUpdate {
      * Starts the swap script in the folder that holds the install, not inside it: Windows won't rename a
      * folder that a running program has as its working folder, and the launcher's own is the install.
      */
+    /**
+     * Whether a file can really be made in the folder. On Windows Files.isWritable can say yes for Program Files,
+     * which only administrators may change, so a small file is made and removed.
+     */
+    static boolean canWrite(Path folder) {
+        if (!Files.isWritable(folder)) return false;
+        try {
+            Path probe = Files.createTempFile(folder, ".patchbay-launcher-", ".tmp");
+            Files.deleteIfExists(probe);
+            return true;
+        } catch (IOException | SecurityException e) {
+            return false;
+        }
+    }
+
+    /** Why the launcher can't update itself in the folder, and what to do: move it where the user may write. */
+    static String cantWrite(Path folder) {
+        String t = PatchbayLauncher.t("No permission to write in the folder ") + folder + ". ";
+        if (Platform.WINDOWS && String.valueOf(folder).toLowerCase(java.util.Locale.ROOT).contains("program files")) t += PatchbayLauncher.t("Windows lets only administrators change Program Files. Close the launcher and move the whole Patchbay Launcher folder to a folder of yours, e.g. %LOCALAPPDATA%\\Programs or Documents: settings, Patchbay and mods stay.") + " ";
+        return t + PatchbayLauncher.t("Or download the new version from the project page.");
+    }
+
     private static void start(List<String> cmd, Path stage) throws IOException {
         Path log = PatchbayLauncher.data().resolve("logs").resolve("self-update.log");
         Files.createDirectories(log.getParent());

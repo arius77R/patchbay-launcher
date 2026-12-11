@@ -22,7 +22,7 @@ final class Categories {
         new Category("Audio Editor"), new Category("Automation"), new Category("Mixer"),
         new Category("Devices"), new Category("Browser"), new Category("Inspector"),
         new Category("Transport"), new Category("Interface"), new Category("Commands"),
-        new Category("Project"), new Category("Framework"), new Category("Other"));
+        new Category("Project"), new Category("Framework"), new Category("Dashboard"), new Category("Other"));
     static final String OTHER = "Other";
 
     /** The names mods used before the fixed list, and the category that took their place. */

@@ -62,6 +62,7 @@ Repositories that don't follow these rules are not supported. The launcher does 
    | `Commands` | commands and keyboard shortcuts |
    | `Project` | the project, export |
    | `Framework` | libraries other mods need |
+   | `Dashboard` | the Dashboard: projects, start page |
    | `Other` | anything that fits none of the above |
 
    Don't make up your own categories or collection names. When no category fits, use `Other`. The launcher also shows a mod with a category outside the list under `Other`. If you think a category is missing, ask the author of Patchbay Launcher (Marius R) to add it: in the [Issues](https://github.com/arius77R/patchbay-launcher/issues) or on the Bitwig Discord in the #launcher channel.
@@ -124,7 +125,7 @@ Copy this and paste it to the agent that prepares your release:
 
 > Prepare a release of my Patchbay mod (or mods) that is compatible with Patchbay Launcher. Follow these rules without exception:
 > 1. Each mod is one ZIP file, the same for every operating system, named `<mod-id>-<version>.zip`, where the version is `MAJOR.MINOR.PATCH` or `MAJOR.MINOR.PATCH-dev.N`. No operating system or other words in the file name.
-> 2. The ZIP contains `mod.json`; `mod.id` and `mod.version` must be exactly as in the file name. Fill in `mod.name` as `Category: Name`, where Category is exactly one of: Arranger, Clip Launcher, Piano Roll, Audio Editor, Automation, Mixer, Devices, Browser, Inspector, Transport, Interface, Commands, Project, Framework, Other — no categories of your own. Also fill in `mod.author`, `mod.description` and `built_against`.
+> 2. The ZIP contains `mod.json`; `mod.id` and `mod.version` must be exactly as in the file name. Fill in `mod.name` as `Category: Name`, where Category is exactly one of: Arranger, Clip Launcher, Piano Roll, Audio Editor, Automation, Mixer, Devices, Browser, Inspector, Transport, Interface, Commands, Project, Framework, Dashboard, Other — no categories of your own. Also fill in `mod.author`, `mod.description` and `built_against`.
 > 3. Save the same `mod.json` in the repository at `<mod-id>/mod.json` on the default branch.
 > 4. List every dependency (frameworks, other mods) in `requires` with `id` and `min_version`. Don't publish copies of other authors' frameworks under their `mod.id`.
 > 5. Create a published GitHub release (not a draft) and add each ZIP as a separate file in Assets. In the release description add a `| Mod | Download |` table with the mod name and the file name in backticks.

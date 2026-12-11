@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.17
 
+- **Classic look: Bevel, Gel and Glass, a colour of one's own and the theme's own window frames** (by asanielofficial, [#16](https://github.com/arius77R/patchbay-launcher/pull/16)). Windows Classic, Luna and Aero are now called Bevel, Gel and Glass; a saved choice carries over. *Custom…* under Colour opens a colour picker. On Windows and Linux the window and its dialogs get Classic's title bar and frame; on macOS the traffic lights stay and Classic's title colours sit behind them. Modern looks keep the system's frames.
+- **Dashboard category.** Mods named `Dashboard: …` (such as josepi909's Project Preview and Project Browser) are listed under Dashboard, as in Patchbay, instead of Other. Added to the category list in `docs/PUBLISHING.md`.
+- **Windows: a launcher in Program Files says why it can't update itself** and how to move it to a folder of one's own (settings, Patchbay and mods stay). The check now makes a small file in the folder, since Windows can report Program Files as writable when it is not.
 - **Classic look: Classic Look's effects.** Gel and Glass buttons get gloss, an inner highlight and a hover glow; the title bar gets Gel's sheen or Glass's two reflections; the window body lightens toward the top (Glass adds a diagonal sheen); the front or hovered tab has a 2 px stripe. The strengths are the `effects` in `res/themes.json`. Bevel is unchanged.
 
 ## 0.9.16

@@ -654,7 +654,10 @@ final class I18n {
         add("A new Patchbay Launcher version is available: ", "Eine neue Version von Patchbay Launcher ist verfügbar: ", "Une nouvelle version de Patchbay Launcher est disponible : ");
         add("Starting the new version…", "Neue Version wird gestartet…", "Démarrage de la nouvelle version…");
         add("No permission to write in the folder ", "Keine Schreibrechte im Ordner ", "Pas le droit d'écrire dans le dossier ");
-        add(". Download the new version from the project page.", ". Lade die neue Version von der Projektseite.", ". Téléchargez la nouvelle version depuis la page du projet.");
+        add("Or download the new version from the project page.", "Oder lade die neue Version von der Projektseite.", "Ou téléchargez la nouvelle version depuis la page du projet.");
+        add("Windows lets only administrators change Program Files. Close the launcher and move the whole Patchbay Launcher folder to a folder of yours, e.g. %LOCALAPPDATA%\\Programs or Documents: settings, Patchbay and mods stay.",
+            "Windows lässt nur Administratoren Programme (Program Files) ändern. Schließe den Launcher und verschiebe den ganzen Ordner Patchbay Launcher in einen eigenen Ordner, z. B. %LOCALAPPDATA%\\Programs oder Dokumente: Einstellungen, Patchbay und Mods bleiben.",
+            "Windows ne laisse que les administrateurs modifier Program Files. Fermez le launcher et déplacez tout le dossier Patchbay Launcher dans un dossier à vous, par ex. %LOCALAPPDATA%\\Programs ou Documents : réglages, Patchbay et mods restent.");
         add("Downloading the launcher ", "Launcher wird geladen: ", "Téléchargement du lanceur ");
         add("The downloaded file differs from the release on GitHub. Try again.", "Die geladene Datei weicht vom Release auf GitHub ab. Versuche es erneut.", "Le fichier téléchargé diffère de la version sur GitHub. Réessayez.");
         add("The downloaded file holds no launcher.", "Die geladene Datei enthält keinen Launcher.", "Le fichier téléchargé ne contient pas de lanceur.");
