@@ -14,14 +14,14 @@ import java.util.Map;
 
 /**
  * Classic Look by asanielofficial (github.com/asanielofficial/Classic-Look), used in Patchbay Launcher with its
- * author's permission: the palettes of its themes.json (Windows Classic, Luna, Aero; light and dark), the Color
- * setting and the drawing recipes of its THEMING.md, ported to Swing in his fork of this launcher. Everything is
+ * author's permission: the palettes of its themes.json (Bevel, Gel, Glass; light and dark), the Color
+ * setting (with a colour of one's own) and the drawing recipes of its THEMING.md, ported to Swing in their fork of this launcher. Everything is
  * built from edge() and raised(). It is the Classic look (Theme.Look.CLASSIC) on Windows, macOS and Linux.
  */
 final class ClassicLook {
     private ClassicLook() { }
 
-    enum Style { BEVEL, LUNA, AERO }
+    enum Style { BEVEL, GEL, GLASS }
 
     /** An id with the name shown for it. */
     record Choice(String id, String name) { @Override public String toString() { return name; } }
@@ -73,24 +73,38 @@ final class ClassicLook {
         return null;
     }
 
-    /** An unknown theme id falls back to classic, an unknown colour to default. */
-    static String themeId(String id) { return entry("themes", id) != null ? id : "classic"; }
-    static String colourId(String id) { return entry("colours", id) != null ? id : "default"; }
+    /** The themes' names before Classic Look renamed them, so saved settings carry over. */
+    private static final Map<String, String> OLD_IDS = Map.of("classic", "bevel", "luna", "gel", "aero", "glass");
+
+    /** An unknown theme id falls back to bevel, an unknown colour to default. A colour of one's own is "#rrggbb". */
+    static String themeId(String id) {
+        String now = OLD_IDS.getOrDefault(String.valueOf(id), String.valueOf(id));
+        return entry("themes", now) != null ? now : "bevel";
+    }
+    static boolean isCustom(String id) { return id != null && id.matches("#[0-9a-fA-F]{6}"); }
+    static String colourId(String id) {
+        if (isCustom(id)) return id.toLowerCase(java.util.Locale.ROOT);
+        return entry("colours", id) != null ? id : "default";
+    }
 
     static Palette palette(String theme, boolean dark, String colour) {
         Map<String, Object> t = entry("themes", themeId(theme));
         Palette p = new Palette();
-        p.style = switch (Mods.Json.text(t, "style")) { case "luna" -> Style.LUNA; case "aero" -> Style.AERO; default -> Style.BEVEL; };
+        p.style = switch (Mods.Json.text(t, "style")) { case "gel" -> Style.GEL; case "glass" -> Style.GLASS; default -> Style.BEVEL; };
         for (Map.Entry<String, Object> e : Mods.Json.object(t.get(dark ? "dark" : "light")).entrySet())
             p.set(e.getKey(), Color.decode(String.valueOf(e.getValue())));
         p.dark = dark;
         // the fixed values of the recipes
-        p.tokens.putIfAbsent("buttonOutline", p.style == Style.LUNA ? new Color(dark ? 0x6d8fc2 : 0x24518f) : p.get("dark"));
+        p.tokens.putIfAbsent("buttonOutline", p.style == Style.GEL ? new Color(dark ? 0x6d8fc2 : 0x24518f) : p.get("dark"));
         p.tokens.putIfAbsent("hoverTop", new Color(dark ? 0x40637f : 0xeaf6fd));
         p.tokens.putIfAbsent("hoverBottom", new Color(dark ? 0x27465f : 0xa7d9f5));
         p.tokens.putIfAbsent("tooltip", dark ? p.get("window") : new Color(0xffffe1));
         p.tokens.putIfAbsent("tooltipText", p.get("text"));
         p.tokens.putIfAbsent("tooltipOutline", dark ? p.get("border") : Color.BLACK);
+        // the title bar's buttons in gel and glass
+        p.tokens.putIfAbsent("closeButton", new Color(p.style == Style.GLASS ? 0xc75050 : 0xe0603c));
+        p.tokens.putIfAbsent("titleButton", new Color(p.style == Style.GLASS ? (dark ? 0x46627f : 0xbdd3ea) : 0x2f6fea));
+        if (isCustom(colour)) return withColour(p, Color.decode(colour));
         Map<String, Object> c = entry("colours", colour);
         return c == null ? p : withColour(p, Color.decode(Mods.Json.text(c, "value")));
     }
@@ -104,7 +118,8 @@ final class ClassicLook {
         float strength = Math.min(1f, hsb[1] * 2f);
         List<String> tinted = new ArrayList<>(List.of("title1", "title2", "border"));
         if (p.style != Style.BEVEL) tinted.add("buttonOutline");
-        if (p.style == Style.AERO) tinted.addAll(List.of("hover", "hoverTop", "hoverBottom"));
+        if (p.style != Style.BEVEL) tinted.add("titleButton");
+        if (p.style == Style.GLASS) tinted.addAll(List.of("hover", "hoverTop", "hoverBottom"));
         for (String key : tinted) p.set(key, tint(original.get(key), hsb[0], strength));
         Color title = p.get("titleText");
         if (Math.min(contrast(title, p.get("title1")), contrast(title, p.get("title2"))) < 3) {
@@ -195,18 +210,18 @@ final class ClassicLook {
         }
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        boolean aero = pal.style == Style.AERO, hot = aero && hovered;
+        boolean glass = pal.style == Style.GLASS, hot = glass && hovered;
         Color top = c("buttonTop"), bottom = c("buttonBottom");
         if (hot) { top = c("hoverTop"); bottom = c("hoverBottom"); }
         else if (pressed) { top = darker(c("buttonBottom"), .08f); bottom = darker(c("buttonTop"), .08f); }
-        if (aero && !pressed) // the glass split
+        if (glass && !pressed) // the glass split
             g2.setPaint(new LinearGradientPaint(x, y, x, y + h, new float[] { 0f, .48f, .52f, 1f },
                 new Color[] { top, darker(top, .03f), brighter(bottom, .05f), bottom }));
         else g2.setPaint(new GradientPaint(x, y, top, x, y + h, bottom));
         g2.fillRoundRect(x, y, w, h, 6, 6);
         g2.setColor(hot ? c("hover") : c("buttonOutline"));
         Theme.roundRect(g2, x, y, w - 1, h - 1, 6);
-        if (pal.style == Style.LUNA && hovered) {
+        if (pal.style == Style.GEL && hovered) {
             g2.setColor(c("hover"));
             g2.setStroke(new BasicStroke(1.5f));
             g2.draw(new java.awt.geom.RoundRectangle2D.Float(x + 1.75f, y + 1.75f, w - 3.5f, h - 3.5f, 4, 4));
@@ -223,17 +238,25 @@ final class ClassicLook {
         g2.dispose();
     }
 
-    /** The title bar's gradient: left to right in bevel, top to bottom otherwise, with aero's sheen. */
-    static void titleBar(Graphics g, int x, int y, int w, int h) {
+    /** The title bar's gradient: left to right in bevel, top to bottom otherwise, with glass's sheen. */
+    static void titleBar(Graphics g, int x, int y, int w, int h) { titleBar(g, x, y, w, h, true); }
+
+    /** An inactive window's title bar keeps 30% of each colour's saturation. */
+    static void titleBar(Graphics g, int x, int y, int w, int h, boolean active) {
         Graphics2D g2 = (Graphics2D) g.create();
-        g2.setPaint(bevel() ? new GradientPaint(x, y, c("title1"), x + w, y, c("title2"))
-            : new GradientPaint(x, y, c("title1"), x, y + h, c("title2")));
+        Color from = active ? c("title1") : faded(c("title1")), to = active ? c("title2") : faded(c("title2"));
+        g2.setPaint(bevel() ? new GradientPaint(x, y, from, x + w, y, to) : new GradientPaint(x, y, from, x, y + h, to));
         g2.fillRect(x, y, w, h);
-        if (pal.style == Style.AERO) {
+        if (pal.style == Style.GLASS) {
             g2.setColor(new Color(255, 255, 255, pal.dark ? 20 : 89));
             g2.fillRect(x, y, w, h / 2);
         }
         g2.dispose();
+    }
+
+    static Color faded(Color c) {
+        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
+        return Color.getHSBColor(hsb[0], hsb[1] * .3f, hsb[2]);
     }
 
     /** A tick in a 13 x 13 box. */

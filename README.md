@@ -103,7 +103,7 @@ The launcher bundles [Inter](https://rsms.me/inter/) and [JetBrains Mono](https:
 
 ## Classic Look
 
-The Classic look (Windows Classic, Luna and Aero, light and dark, with a colour choice) is [Classic Look](https://github.com/asanielofficial/Classic-Look) by asanielofficial, used with his permission: the palettes in `res/themes.json` and its drawing recipes, ported to Swing in `src/ClassicLook.java`.
+The Classic look (Bevel, Gel and Glass, light and dark, with a colour choice or a colour of your own) is [Classic Look](https://github.com/asanielofficial/Classic-Look) by asanielofficial, used with their permission: the palettes in `res/themes.json` and its drawing recipes, ported to Swing in `src/ClassicLook.java`.
 
 ## Building
 

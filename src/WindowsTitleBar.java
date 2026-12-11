@@ -41,6 +41,27 @@ final class WindowsTitleBar {
         }
     }
 
+    private static final int GWL_STYLE = -16, WS_MINIMIZEBOX = 0x00020000, WS_SYSMENU = 0x00080000;
+
+    /**
+     * A window the launcher frames itself (ClassicFrame) has none of the system's buttons, and without a minimize box
+     * a click on its taskbar button would not minimize it. Gives it one; call once the window is shown.
+     */
+    static void minimizable(JFrame frame) {
+        if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows")) return;
+        try {
+            Native n = new Native();
+            Object hwnd = n.call("user32", "FindWindowW", true, new Class<?>[] { n.address, n.address },
+                n.wide("SunAwtFrame"), n.wide(frame.getTitle()));
+            if (n.isNull(hwnd)) return;
+            int style = (int) n.call("user32", "GetWindowLongW", false, new Class<?>[] { n.address, int.class }, hwnd, GWL_STYLE);
+            n.call("user32", "SetWindowLongW", false, new Class<?>[] { n.address, int.class, int.class },
+                hwnd, GWL_STYLE, style | WS_MINIMIZEBOX | WS_SYSMENU);
+        } catch (Throwable notThisTime) {
+            // older Java: the title bar's own button still minimizes
+        }
+    }
+
     /** Windows colours are 0x00BBGGRR. */
     private static int colorRef(Color c) { return c.getRed() | c.getGreen() << 8 | c.getBlue() << 16; }
 

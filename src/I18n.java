@@ -613,13 +613,23 @@ final class I18n {
         add("Modern light", "Modern hell", "Moderne clair");
         add("default", "Standard", "par défaut");
         add("Classic", "Klassisch", "Classique");
-        add("Classic Look by asanielofficial, used with his permission.", "Classic Look von asanielofficial, mit seiner Erlaubnis verwendet.",
+        add("Classic Look by asanielofficial, used with their permission.", "Classic Look von asanielofficial, mit deren Erlaubnis verwendet.",
             "Classic Look par asanielofficial, utilisé avec sa permission.");
         add("The switch on the bottom bar flips dark and light.",
             "Der Schalter in der unteren Leiste wechselt zwischen dunkel und hell.",
             "L'interrupteur de la barre du bas passe de sombre à clair.");
         add("Style", "Stil", "Style");
         add("Colour", "Farbe", "Couleur");
+        add("Custom", "Eigene", "Personnalisée");
+        add("Custom…", "Eigene…", "Personnaliser…");
+        add("Custom colour", "Eigene Farbe", "Couleur personnalisée");
+        add("Saturation and brightness", "Sättigung und Helligkeit", "Saturation et luminosité");
+        add("Hue", "Farbton", "Teinte");
+        add("Preview", "Vorschau", "Aperçu");
+        add("List row", "Listenzeile", "Ligne de liste");
+        add("Selected row", "Gewählte Zeile", "Ligne sélectionnée");
+        add("Minimize", "Minimieren", "Réduire");
+        add("Maximize", "Maximieren", "Agrandir");
         add("Patchbay Launcher couldn't start.", "Patchbay Launcher konnte nicht gestartet werden.", "Patchbay Launcher n'a pas pu démarrer.");
         add("Copy the details", "Details kopieren", "Copier les détails");
         add("Show the log folder", "Log-Ordner anzeigen", "Afficher le dossier des journaux");

@@ -99,8 +99,8 @@ public final class Theme {
             @Override Color[] categories() { return CATEGORY_LIGHT; }
         },
         /**
-         * Classic Look by asanielofficial (with his permission; see ClassicLook): Windows Classic, Luna
-         * or Aero, light or dark, in a colour, kept as three settings of their own. Raised keys and sunken fields,
+         * Classic Look by asanielofficial (with their permission; see ClassicLook): Bevel, Gel
+         * or Glass, light or dark, in a colour, kept as three settings of their own. Raised keys and sunken fields,
          * lists on the "window" colour, the selection in its own colour with its own words.
          */
         CLASSIC("classic", false) {
@@ -126,14 +126,14 @@ public final class Theme {
                     ACCENT_TEXT = readable(ACCENT_TEXT, text, face, window);
                     UPDATE = readable(FAULT_TEXT, text, face, window);
                     FAULT_TEXT = readable(FAULT_TEXT, text, face, window);
-                }
+                } else if (ClassicLook.isCustom(classicColour())) ACCENT_TEXT = readable(ACCENT_TEXT, text, face, window); // a very dark colour of one's own
             }
             @Override boolean dark() { return ClassicLook.pal != null && ClassicLook.pal.dark; }
             @Override Color[] categories() { return dark() ? CATEGORY_DARK : CATEGORY_CLASSIC; }
             @Override boolean classic() { return true; }
             // Windows' own faces where the system has them (macOS has Tahoma and Monaco); else the bundled ones
             @Override String face() {
-                return ClassicLook.pal != null && ClassicLook.pal.style == ClassicLook.Style.AERO ? installed("Segoe UI", "Tahoma") : installed("Tahoma");
+                return ClassicLook.pal != null && ClassicLook.pal.style == ClassicLook.Style.GLASS ? installed("Segoe UI", "Tahoma") : installed("Tahoma");
             }
             @Override String monoFace() { return installed("Lucida Console", "Monaco"); }
         };
@@ -216,7 +216,10 @@ public final class Theme {
         return "light".equals(I18n.setting("appearance")) ? Look.MODERN_LIGHT : Look.MODERN_DARK;
     }
 
-    // Classic Look's three settings, kept apart as it asks: its theme (classic, luna, aero), dark or not, its colour.
+    /** Whether the launcher draws its windows' title bars and frames itself: the Classic look, except on macOS. */
+    static boolean ownFrames() { return look.classic() && !Platform.MAC; }
+
+    // Classic Look's three settings, kept apart as it asks: its theme (bevel, gel, glass), dark or not, its colour.
     static String classicTheme() { return ClassicLook.themeId(String.valueOf(I18n.setting("classicTheme"))); }
     static boolean classicDark() { return "true".equals(I18n.setting("classicDark")); }
     static String classicColour() { return ClassicLook.colourId(String.valueOf(I18n.setting("classicColour"))); }
@@ -370,6 +373,9 @@ public final class Theme {
         d.put("ButtonUI", FlatButtonUI.class.getName());
         d.put("ScrollBarUI", (look.classic() ? ClassicLook.ScrollBar.class : ThinScrollBarUI.class).getName());
         d.put("ProgressBarUI", look.classic() ? ClassicLook.Progress.class.getName() : "javax.swing.plaf.metal.MetalProgressBarUI");
+        // Classic on Windows and Linux: the window and every dialog framed by the theme (ClassicFrame); macOS keeps its own
+        JDialog.setDefaultLookAndFeelDecorated(ownFrames());
+        d.put("RootPaneUI", ownFrames() ? ClassicFrame.class.getName() : "javax.swing.plaf.metal.MetalRootPaneUI");
         d.put("ComboBoxUI", FlatComboUI.class.getName());
         FontUIResource f = new FontUIResource(text(13f));
         for (String k : new String[] { "Label", "Button", "ComboBox", "TextField", "TextArea", "Table", "TableHeader",
@@ -470,8 +476,8 @@ public final class Theme {
         }
 
         /**
-         * Classic Look: a raised key (ClassicLook.raised: bevelled, or Luna's and Aero's gradients), pressed while
-         * pressed or chosen (a tab, ON / OFF); in Windows Classic the main action and Start have a dark line round them.
+         * Classic Look: a raised key (ClassicLook.raised: bevelled, or Gel's and Glass's gradients), pressed while
+         * pressed or chosen (a tab, ON / OFF); in Bevel the main action and Start have a dark line round them.
          */
         private static void paintClassic(Graphics g, AbstractButton b, String k, boolean on) {
             ButtonModel m = b.getModel();
@@ -549,7 +555,7 @@ public final class Theme {
                 FontMetrics fm = g2.getFontMetrics();
                 int shift = b.getClientProperty("badge") instanceof Integer n && n > 0 ? -13 : 0, push = b.getModel().isPressed() || on ? 1 : 0;
                 if (b.getClientProperty("count") instanceof String count) shift -= countWidth(b, count) / 2; // name and count centred together
-                if (!b.isEnabled() && ClassicLook.bevel()) { // Windows Classic: greyed words embossed in white
+                if (!b.isEnabled() && ClassicLook.bevel()) { // Bevel: greyed words embossed in white
                     g2.setColor(ClassicLook.c("edge"));
                     BasicGraphicsUtils.drawStringUnderlineCharAt(b, g2, text, -1, r.x + shift + 1, r.y + fm.getAscent() + 1);
                 }

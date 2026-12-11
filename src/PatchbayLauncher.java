@@ -811,7 +811,7 @@ public final class PatchbayLauncher {
         bar.setBackground(Theme.TITLE);
         // on a Mac the window's red, yellow and green buttons sit on this bar: room for them at the left
         bar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR),
-            new EmptyBorder(11, Platform.MAC ? 84 : 18, 11, 18)));
+            new EmptyBorder(11, Platform.MAC && !Theme.look().classic() ? 84 : 18, 11, 18))); // Classic: they sit on the title strip
         if (Platform.MAC) moveWindowBy(bar);
 
         // in the middle: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
@@ -1352,7 +1352,8 @@ public final class PatchbayLauncher {
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
         settings = new JDialog(frame, t("Settings"), true);
-        settings.setUndecorated(true);
+        boolean framed = Theme.ownFrames(); // Classic on Windows and Linux: the dialog already has the theme's title bar
+        if (!framed) settings.setUndecorated(true);
         JButton close = Theme.button(t("Close"), "secondary");
         close.addActionListener(e -> settings.dispose());
         JButton cross = Theme.button("×", "bare");
@@ -1363,9 +1364,12 @@ public final class PatchbayLauncher {
         head.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.HAIR), new EmptyBorder(8, 20, 8, 12)));
         head.add(Theme.label(t("Settings"), Theme.bold(15f), Theme.ink(true, Theme.STRONG)), BorderLayout.WEST);
         head.add(cross, BorderLayout.EAST);
-        if (Theme.look().classic()) { // Classic: a dark blue title bar with white words, the window raised
-            head.setOpaque(true);
-            head.setBackground(Theme.ACCENT_SEL);
+        if (Theme.look().classic() && !framed) { // Classic on macOS: the theme's title bar, the window raised
+            head = new JPanel(new BorderLayout()) {
+                @Override protected void paintComponent(Graphics g) { ClassicLook.titleBar(g, 0, 0, getWidth(), getHeight()); }
+            };
+            head.add(Theme.label(t("Settings"), Theme.bold(15f), ClassicLook.c("titleText")), BorderLayout.WEST);
+            head.add(cross, BorderLayout.EAST);
             head.setBorder(new EmptyBorder(4, 8, 4, 4));
             cross.putClientProperty("kind", "secondary");
             cross.updateUI();
@@ -1379,9 +1383,9 @@ public final class PatchbayLauncher {
         foot.add(close);
         JPanel box = new JPanel(new BorderLayout());
         box.setBackground(Theme.FRAME);
-        box.setBorder(Theme.look().classic() ? new ClassicLook.Edge(false, 1, 1, 1, 1)
+        box.setBorder(framed ? BorderFactory.createEmptyBorder() : Theme.look().classic() ? new ClassicLook.Edge(false, 1, 1, 1, 1)
             : BorderFactory.createLineBorder(Theme.LINE));
-        box.add(head, BorderLayout.NORTH);
+        if (!framed) box.add(head, BorderLayout.NORTH);
         box.add(scroll, BorderLayout.CENTER);
         box.add(foot, BorderLayout.SOUTH);
         settings.setContentPane(box);
@@ -1434,19 +1438,42 @@ public final class PatchbayLauncher {
             list.add(Box.createVerticalStrut(8));
             list.add(classicChoice(t("Style"), "classicTheme", ClassicLook.themes(), Theme.classicTheme()));
             list.add(Box.createVerticalStrut(6));
-            list.add(classicChoice(t("Colour"), "classicColour", ClassicLook.colours(), Theme.classicColour()));
+            list.add(classicColourChoice());
         }
         list.add(Box.createVerticalStrut(6));
         list.add(Theme.wrapped(t("The switch on the bottom bar flips dark and light.") + " "
-            + t("Classic Look by asanielofficial, used with his permission."), 330, Theme.MUTED, 12f));
+            + t("Classic Look by asanielofficial, used with their permission."), 330, Theme.MUTED, 12f));
         return list;
+    }
+
+    /** Classic's colour: the ready ones, one's own while it is in use, and "Custom…" to pick one. */
+    private JComponent classicColourChoice() {
+        String current = Theme.classicColour();
+        java.util.List<ClassicLook.Choice> choices = new ArrayList<>(ClassicLook.colours());
+        if (ClassicLook.isCustom(current)) choices.add(new ClassicLook.Choice(current, t("Custom") + " (" + current + ")"));
+        choices.add(new ClassicLook.Choice("custom", t("Custom…")));
+        return classicChoice(t("Colour"), "classicColour", choices, current);
+    }
+
+    private void customColour(JComboBox<ClassicLook.Choice> box, String current) {
+        Color start = ClassicLook.isCustom(current) ? Color.decode(current) : ClassicLook.c("selection");
+        String picked = ColourPicker.ask(settings != null && settings.isShowing() ? settings : frame,
+            Theme.classicTheme(), Theme.classicDark(), start);
+        if (picked != null) classicChosen("classicColour", picked);
+        if (!box.isShowing()) return; // the window was built again in the new colour
+        for (int i = 0; i < box.getItemCount(); i++) // cancelled: the drop-down shows what is in use
+            if (box.getItemAt(i).id().equals(Theme.classicColour())) box.setSelectedIndex(i);
     }
 
     /** One of Classic's choices (style or colour) in a drop-down, kept under its key when picked. */
     private JComponent classicChoice(String name, String key, java.util.List<ClassicLook.Choice> choices, String current) {
         JComboBox<ClassicLook.Choice> box = new JComboBox<>(choices.toArray(new ClassicLook.Choice[0]));
         for (ClassicLook.Choice c : choices) if (c.id().equals(current)) box.setSelectedItem(c);
-        box.addActionListener(e -> classicChosen(key, ((ClassicLook.Choice) box.getSelectedItem()).id()));
+        box.addActionListener(e -> {
+            String id = ((ClassicLook.Choice) box.getSelectedItem()).id();
+            if (id.equals("custom")) SwingUtilities.invokeLater(() -> customColour(box, current));
+            else if (!id.equals(current)) classicChosen(key, id);
+        });
         box.setPreferredSize(new Dimension(220, 30));
         box.getAccessibleContext().setAccessibleName(name);
         JPanel row = new JPanel(new BorderLayout(12, 0));
@@ -1758,7 +1785,14 @@ public final class PatchbayLauncher {
         fillLauncherPage();
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.WELL);
-        root.add(topBar(), BorderLayout.NORTH);
+        if (Theme.look().classic() && Platform.MAC) { // Classic: the title's colours behind the traffic lights
+            JPanel north = new JPanel(new BorderLayout());
+            JComponent strip = ClassicFrame.strip(frame);
+            moveWindowBy(strip);
+            north.add(strip, BorderLayout.NORTH);
+            north.add(topBar(), BorderLayout.CENTER);
+            root.add(north, BorderLayout.NORTH);
+        } else root.add(topBar(), BorderLayout.NORTH);
         root.add(bottomBar(), BorderLayout.SOUTH);
         slideHost = new SlideHost(content, patchbayPanel);
         root.add(slideHost, BorderLayout.CENTER);
@@ -1807,6 +1841,11 @@ public final class PatchbayLauncher {
         if (iconUrl != null) frame.setIconImage(new ImageIcon(iconUrl).getImage());
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE); // closing asks first while Load runs
         frame.setMinimumSize(new Dimension(980, 640));
+        if (Theme.ownFrames()) { // Classic: the theme's own title bar and frame, not the system's
+            frame.setUndecorated(true);
+            frame.getRootPane().setWindowDecorationStyle(JRootPane.FRAME);
+            ClassicFrame.fit(frame);
+        }
         if (keptBounds != null) {
             frame.setBounds(keptBounds);
             if (keptState != Frame.NORMAL) frame.setExtendedState(keptState);
@@ -1836,8 +1875,7 @@ public final class PatchbayLauncher {
         select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes", "panel").contains(tabKey) ? tab : "patchbay");
         if (keptPanel && currentVersion() != null) { slideHost.jump(true); showPanel(); }
         frame.setVisible(true);
-        if (Theme.look().classic()) // Classic Look: the title bar in its own title colours (Windows 11; Windows 10 keeps its own)
-            WindowsTitleBar.paint(frame, Theme.look().dark(), ClassicLook.c("title1"), ClassicLook.c("titleText"), Theme.LINE);
+        if (Theme.ownFrames()) WindowsTitleBar.minimizable(frame); // Windows: the taskbar button still minimizes it
         else WindowsTitleBar.paint(frame, Theme.look().dark(), Theme.TITLE, Theme.TEXT, Theme.LINE); // Windows: no white frame around the launcher
         // the first tab would take the keyboard focus and look selected; the page takes it instead
         content.setFocusable(true);
@@ -3032,9 +3070,15 @@ public final class PatchbayLauncher {
             Theme.use(Theme.Look.CLASSIC);
             Theme.install();
             check(new JProgressBar().getUI() instanceof ClassicLook.Progress, "Classic draws its progress bar in blocks");
+            check(new JRootPane().getUI() instanceof ClassicFrame == !Platform.MAC, "Classic frames its windows itself, except on macOS");
+            check(ClassicLook.themeId("classic").equals("bevel") && ClassicLook.themeId("luna").equals("gel") && ClassicLook.themeId("aero").equals("glass"),
+                "themes saved under their old names carry over");
+            check("#12ab9f".equals(ColourPicker.parse(" 12AB9F ")) && ColourPicker.parse("#12ab9") == null, "a typed colour is read as #rrggbb");
+            check(ClassicLook.palette("gel", false, "#c2185b").get("selection").equals(new Color(0xc2185b)), "a colour of one's own is the selection");
             Theme.use(Theme.Look.MODERN_DARK);
             Theme.install();
             check(!(new JProgressBar().getUI() instanceof ClassicLook.Progress), "a Modern look after Classic has no Classic progress bar");
+            check(!(new JRootPane().getUI() instanceof ClassicFrame) && !JDialog.isDefaultLookAndFeelDecorated(), "a Modern look after Classic keeps the system's frames");
             Theme.use(before);
             Theme.install();
         }
@@ -3470,6 +3514,13 @@ public final class PatchbayLauncher {
             }
         }
 
+        /** The ready colours and some awkward ones of one's own: pale, dark and in between. */
+        private static java.util.List<ClassicLook.Choice> ownColoursToo() {
+            java.util.List<ClassicLook.Choice> out = new ArrayList<>(ClassicLook.colours());
+            for (String c : new String[] { "#ffff00", "#ffffff", "#000000", "#777777", "#c2185b" }) out.add(new ClassicLook.Choice(c, c));
+            return out;
+        }
+
         /** Modern light and the light Classic variants: words 4.5:1 on every ground they are drawn on, outlines of fields and keys 3:1 on white. */
         static void lightContrastTest() throws Exception {
             Theme.Look before = Theme.look();
@@ -3490,7 +3541,7 @@ public final class PatchbayLauncher {
                     && Theme.contrast(Theme.TRACK_OFF, Theme.FRAME) >= 3 && Theme.contrast(Theme.ACCENT, Theme.FRAME) >= 3, "Modern light: outlines, check boxes, the off switch and the focus ring are 3:1 on white");
                 check(Theme.contrast(Theme.FRAME, Theme.WELL) > 1.1 && Theme.contrast(Theme.WELL, Theme.TITLE) > 1.05, "Modern light: bars, page and cards are three separate layers");
                 String bad = null;
-                for (ClassicLook.Choice t : ClassicLook.themes()) for (ClassicLook.Choice c : ClassicLook.colours()) {
+                for (ClassicLook.Choice t : ClassicLook.themes()) for (ClassicLook.Choice c : ownColoursToo()) {
                     I18n.remember("classicTheme", t.id()); I18n.remember("classicColour", c.id()); I18n.remember("classicDark", "false");
                     Theme.use(Theme.Look.CLASSIC);
                     for (Color g : new Color[] { Theme.FRAME, Theme.FIELD }) for (Color w : new Color[] { Theme.TEXT, Theme.MUTED, Theme.DIM, Theme.ACCENT_TEXT, Theme.FAULT_TEXT, Theme.UPDATE })
