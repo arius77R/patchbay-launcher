@@ -278,12 +278,13 @@ public final class PatchbayLauncher {
     }
 
     private static String fetchText(String url, Path body, Path tag) throws IOException {
-        HttpURLConnection c = open(url);
-        c.setRequestProperty("Accept", "application/vnd.github+json");
-        if (Files.isRegularFile(body) && Files.isRegularFile(tag)) c.setRequestProperty("If-None-Match", Files.readString(tag).trim());
+        String kept = Files.isRegularFile(body) && Files.isRegularFile(tag) ? Files.readString(tag).trim() : null;
+        HttpURLConnection c = follow(url, k -> {
+            k.setRequestProperty("Accept", "application/vnd.github+json");
+            if (kept != null) k.setRequestProperty("If-None-Match", kept);
+        });
         try {
-            int status;
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            int status = c.getResponseCode();
             Connection.answered(c, status);
             if (status == 304) {
                 try { Files.setLastModifiedTime(body, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis())); } catch (IOException ignored) { }
@@ -317,21 +318,54 @@ public final class PatchbayLauncher {
     static HttpURLConnection open(String url) throws IOException {
         if (!url.startsWith("https://")) throw new IOException("only https: " + url);
         HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
-        c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(20_000);
         c.setReadTimeout(60_000);
         c.setRequestProperty("User-Agent", "PatchbayLauncher/" + VERSION);
+        // the user's GitHub token (private sources): only to GitHub's own hosts, and redirects are followed by
+        // follow() so it is never carried to another host (release files are served from a different one)
+        String token = GitHubToken.forHost(url) ? GitHubToken.get() : null;
+        c.setInstanceFollowRedirects(token == null);
+        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
         return c;
+    }
+
+    /**
+     * Opens url, prepares each request with prepare, and follows redirects itself (at most 8), each hop opened
+     * by open(): the token goes only to GitHub's hosts. Returns the last connection, its answer started.
+     */
+    static HttpURLConnection follow(String url, java.util.function.Consumer<HttpURLConnection> prepare) throws IOException {
+        for (int hop = 0; ; hop++) {
+            HttpURLConnection c = open(url);
+            if (prepare != null) prepare.accept(c);
+            int status;
+            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && hop < 8) {
+                String next = c.getHeaderField("Location");
+                c.disconnect();
+                if (next == null || next.isBlank()) throw new IOException(t("Download failed: empty redirect."));
+                url = URI.create(url).resolve(next).toString();
+                continue;
+            }
+            return c;
+        }
     }
 
     /** Downloads url to target through target.part; progress gets (bytes so far, total or -1). */
     static void download(String url, Path target, BiConsumer<Long, Long> progress) throws IOException {
         Files.createDirectories(target.getParent());
         Path part = target.resolveSibling(target.getFileName() + ".part");
-        HttpURLConnection c = open(url);
+        HttpURLConnection c = follow(url, null);
         try {
-            int status;
-            try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            int status = c.getResponseCode();
+            if (status == 404 && GitHubToken.present()) {
+                // a release file of a private repository: GitHub serves it only through its API address
+                String api = privateAssetUrl(url);
+                if (api != null) {
+                    c.disconnect();
+                    c = follow(api, k -> k.setRequestProperty("Accept", "application/octet-stream"));
+                    status = c.getResponseCode();
+                }
+            }
             Connection.answered(c, status);
             if (status != 200) throw new IOException(t("Download failed: HTTP ") + status);
             long total = c.getContentLengthLong(), done = 0;
@@ -350,6 +384,35 @@ public final class PatchbayLauncher {
             c.disconnect();
             Files.deleteIfExists(part);
         }
+    }
+
+    /**
+     * For github.com/o/r/releases/download/tag/name: the API address of that release file
+     * (api.github.com/repos/o/r/releases/assets/id), read from the release; null when it isn't one or isn't found.
+     */
+    static String privateAssetUrl(String url) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("https://github\\.com/([^/]+)/([^/]+)/releases/download/([^/]+)/([^/?#]+)").matcher(url);
+        if (!m.matches()) return null;
+        try {
+            String tag = java.net.URLDecoder.decode(m.group(3), StandardCharsets.UTF_8);
+            String name = java.net.URLDecoder.decode(m.group(4), StandardCharsets.UTF_8);
+            String json = httpText("https://api.github.com/repos/" + m.group(1) + "/" + m.group(2) + "/releases/tags/"
+                + java.net.URLEncoder.encode(tag, StandardCharsets.UTF_8).replace("+", "%20"), false);
+            return assetApiUrl(json, name);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** In a release's JSON, the API address ("url") of the file with this name; null when there is none. */
+    static String assetApiUrl(String releaseJson, String name) {
+        Object release = Mods.Json.parse(releaseJson);
+        if (!(release instanceof Map<?, ?> r) || !(r.get("assets") instanceof List<?> assets)) return null;
+        for (Object a : assets)
+            if (a instanceof Map<?, ?> asset && name.equals(asset.get("name")) && asset.get("url") instanceof String u
+                && u.startsWith("https://api.github.com/")) return u;
+        return null;
     }
 
     // ---------- install ----------
@@ -1169,6 +1232,55 @@ public final class PatchbayLauncher {
         return section(Theme.label(t("Bitwig Studio"), Theme.bold(13f), Theme.TEXT), null, body);
     }
 
+    /**
+     * The user's own GitHub token, for sources in private repositories: pasted once, kept where the system keeps
+     * secrets, sent only to GitHub. Removing it is one click.
+     */
+    private JPanel tokenSection() {
+        JLabel state = Theme.label("", Theme.text(12f), Theme.MUTED);
+        JButton set = Theme.button(t("Add token…"), "secondary");
+        JButton remove = Theme.button(t("Remove"), "secondary");
+        Runnable show = () -> {
+            boolean on = GitHubToken.present();
+            state.setText(on ? t("A token is kept.") : t("No token."));
+            set.setText(on ? t("Replace token…") : t("Add token…"));
+            remove.setVisible(on);
+        };
+        set.addActionListener(e -> {
+            JPasswordField field = new JPasswordField(36);
+            Object[] ask = { Theme.wrapped(t("Paste a GitHub token that can read your private repositories. On github.com: Settings › Developer settings › Fine-grained tokens, with read-only access to the repositories' Contents. The token is kept in your system's secure storage and sent only to GitHub."), 420, Theme.TEXT, 13f), field };
+            Window owner = settings != null ? settings : frame;
+            if (JOptionPane.showConfirmDialog(owner, ask, t("GitHub token"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            char[] typed = field.getPassword();
+            String token = new String(typed);
+            java.util.Arrays.fill(typed, '\0');
+            new Thread(() -> {
+                String error = null;
+                try { GitHubToken.set(token); askAgain(); }
+                catch (Exception ex) { error = String.valueOf(ex.getMessage()); }
+                String shown = error;
+                SwingUtilities.invokeLater(() -> {
+                    show.run();
+                    if (shown != null) JOptionPane.showMessageDialog(owner, shown, "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
+                });
+            }, "github-token").start();
+        });
+        remove.addActionListener(e -> new Thread(() -> {
+            try { GitHubToken.remove(); askAgain(); } catch (Exception ignored) { }
+            SwingUtilities.invokeLater(show);
+        }, "github-token").start());
+        show.run();
+        JPanel row = new JPanel(new BorderLayout(12, 0));
+        row.setOpaque(false);
+        JPanel text = new JPanel(new BorderLayout(0, 4));
+        text.setOpaque(false);
+        text.add(Theme.wrapped(t("Sources in private GitHub repositories need your own GitHub token. With a token, GitHub also allows many more requests per hour."), 420, Theme.MUTED, 13f), BorderLayout.CENTER);
+        text.add(state, BorderLayout.SOUTH);
+        row.add(text, BorderLayout.CENTER);
+        row.add(Theme.row(8, set, remove), BorderLayout.EAST);
+        return section(Theme.label(t("GitHub token"), Theme.bold(13f), Theme.TEXT), null, row);
+    }
+
     /** Saving what the user set up into one file, and bringing it back. */
     private JPanel backupSection() {
         JButton save = Theme.button(t("Save a backup…"), "secondary");
@@ -1590,6 +1702,8 @@ public final class PatchbayLauncher {
             420, Theme.MUTED, 13f), BorderLayout.CENTER);
         memory.add(Theme.row(8, clear), BorderLayout.EAST);
         col.add(section(null, null, memory));
+        col.add(Box.createVerticalStrut(12));
+        col.add(tokenSection());
         col.add(Box.createVerticalStrut(12));
 
         Set<String> skippedMaps = MapPacks.skippedVersions();
@@ -3277,6 +3391,49 @@ public final class PatchbayLauncher {
             check(PatchbayEmbed.installShowTiles(new FakePatchbayWindow("All", "On", "Off")) == null, "show tiles: other Show choices keep Patchbay's list");
         }
 
+        /** A Load button like Patchbay's: a count and a click. */
+        static final class FakeLoadButton extends JButton {
+            @SuppressWarnings("unused") private int count = 4;
+            int clicks;
+            FakeLoadButton() { super("Load"); addActionListener(e -> clicks++); }
+        }
+        static final class FakeLoadWindow {
+            final FakeLoadButton load = new FakeLoadButton();
+            FakeLoadWindow() { JPanel row = new JPanel(); row.add(new JButton("Stop")); row.add(load); }
+        }
+
+        /** #18: Patchbay's Load as a floating action button that clicks and follows Patchbay's own. */
+        static void loadFabTest() {
+            FakeLoadWindow w = new FakeLoadWindow();
+            LoadFab fab = LoadFab.install(w);
+            check(fab != null && !w.load.isVisible() && fab.getParent() == w.load.getParent(), "load button: in place of Patchbay's Load");
+            if (fab != null) {
+                check(fab.count() == 4, "load button: shows Patchbay's count");
+                fab.doClick(0);
+                check(w.load.clicks == 1, "load button: a click is Patchbay's Load");
+                w.load.setEnabled(false);
+                fab.doClick(0);
+                check(!fab.isEnabled() && w.load.clicks == 1, "load button: off while Patchbay's Load is off");
+            }
+            check(LoadFab.install(new Object()) == null, "load button: a Patchbay without that button keeps its own");
+        }
+
+        /** Private sources: the token goes only to GitHub's hosts; a private release file is fetched through the API. */
+        static void githubTokenTest() {
+            check(GitHubToken.forHost("https://api.github.com/repos/o/r") && GitHubToken.forHost("https://github.com/o/r/releases/download/v1/a.zip")
+                && GitHubToken.forHost("https://raw.githubusercontent.com/o/r/HEAD/x"), "token: sent to GitHub's own hosts");
+            check(!GitHubToken.forHost("https://objects.githubusercontent.com/x") && !GitHubToken.forHost("https://bitmod.app/x")
+                && !GitHubToken.forHost("http://api.github.com/x") && !GitHubToken.forHost("https://api.github.com.evil.example/x"),
+                "token: never to other hosts, file servers or plain http");
+            check(GitHubToken.clean(" github_pat_11ABCDEFG0123456789_abcdefghijklmnop \n") != null && GitHubToken.clean("ghp_short") == null
+                && GitHubToken.clean("ghp_aaaaaaaaaaaaaaaaaaaaaaaa\nrm -rf") == null, "token: only a token as GitHub makes them is kept");
+            String release = "{\"assets\":[{\"name\":\"a-1.0.zip\",\"url\":\"https://api.github.com/repos/o/r/releases/assets/7\"},"
+                + "{\"name\":\"b.zip\",\"url\":\"https://elsewhere/x\"}]}";
+            check("https://api.github.com/repos/o/r/releases/assets/7".equals(assetApiUrl(release, "a-1.0.zip")) && assetApiUrl(release, "b.zip") == null
+                && assetApiUrl(release, "c.zip") == null, "token: a private release file's API address is read from its release");
+            check(privateAssetUrl("https://example.com/o/r/releases/download/v1/a.zip") == null, "token: only github.com release files are looked up");
+        }
+
         static void knoqzSwitchOnTest() throws Exception {
             Path settings = Files.createTempDirectory("knoqz");
             String keep = System.getProperty("launcher.bmlsettings");
@@ -3819,6 +3976,8 @@ public final class PatchbayLauncher {
             modsDefaultTest();
             knoqzSwitchOnTest();
             showTilesTest();
+            loadFabTest();
+            githubTokenTest();
             mapPacksTest();
             lightContrastTest();
             embedLineTest();

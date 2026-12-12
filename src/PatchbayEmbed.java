@@ -39,6 +39,9 @@ final class PatchbayEmbed {
     private final Loader loader;
     final Path root;
 
+    /** Patchbay's Load as a floating action button (#18); null when Patchbay's own button is used. */
+    LoadFab loadFab;
+
     private PatchbayEmbed(Path root, Loader loader, Object window, JFrame frame, JComponent view) {
         this.root = root; this.loader = loader; this.window = window; this.frame = frame; this.view = view;
     }
@@ -105,6 +108,7 @@ final class PatchbayEmbed {
             PatchbayEmbed e = new PatchbayEmbed(root, loader, window, frame, view);
             e.moveWindowBindings();
             e.showTiles = installShowTiles(window);
+            e.loadFab = LoadFab.install(window);
             return e;
         } catch (Exception | LinkageError ex) {
             try { loader.close(); } catch (IOException ignored) { }
@@ -262,7 +266,7 @@ final class PatchbayEmbed {
 
     // ---------- reflection ----------
 
-    private static Object field(Object o, String name) throws ReflectiveOperationException {
+    static Object field(Object o, String name) throws ReflectiveOperationException {
         Field f = o.getClass().getDeclaredField(name);
         f.setAccessible(true);
         return f.get(o);

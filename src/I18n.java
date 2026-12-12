@@ -324,6 +324,21 @@ final class I18n {
         add("Show Patchbay's mods in the Mods tab", "Patchbay-Mods im Tab Mods anzeigen", "Afficher les mods de Patchbay dans l'onglet Mods");
         add("frameworks that came with Patchbay; other mods need them", "Frameworks, die mit Patchbay kamen; andere Mods brauchen sie", "frameworks venus avec Patchbay ; d'autres mods en ont besoin");
         add("Clear the GitHub memory", "GitHub-Speicher leeren", "Vider la mémoire GitHub");
+        // 0.9.18: the user's GitHub token, for private sources
+        add("GitHub token", "GitHub-Token", "Jeton GitHub");
+        add("Add token…", "Token hinzufügen…", "Ajouter un jeton…");
+        add("Replace token…", "Token ersetzen…", "Remplacer le jeton…");
+        add("A token is kept.", "Ein Token ist gespeichert.", "Un jeton est enregistré.");
+        add("No token.", "Kein Token.", "Aucun jeton.");
+        add("Sources in private GitHub repositories need your own GitHub token. With a token, GitHub also allows many more requests per hour.",
+            "Quellen in privaten GitHub-Repositorys brauchen dein eigenes GitHub-Token. Mit Token erlaubt GitHub außerdem viel mehr Anfragen pro Stunde.",
+            "Les sources dans des dépôts GitHub privés demandent votre propre jeton GitHub. Avec un jeton, GitHub autorise aussi beaucoup plus de requêtes par heure.");
+        add("Paste a GitHub token that can read your private repositories. On github.com: Settings › Developer settings › Fine-grained tokens, with read-only access to the repositories' Contents. The token is kept in your system's secure storage and sent only to GitHub.",
+            "Füge ein GitHub-Token ein, das deine privaten Repositorys lesen darf. Auf github.com: Settings › Developer settings › Fine-grained tokens, mit Nur-Lese-Zugriff auf die Contents der Repositorys. Das Token wird im sicheren Speicher deines Systems aufbewahrt und nur an GitHub gesendet.",
+            "Collez un jeton GitHub qui peut lire vos dépôts privés. Sur github.com : Settings › Developer settings › Fine-grained tokens, avec un accès en lecture seule aux Contents des dépôts. Le jeton est gardé dans le stockage sécurisé de votre système et n'est envoyé qu'à GitHub.");
+        add("That doesn't look like a GitHub token.", "Das sieht nicht wie ein GitHub-Token aus.", "Cela ne ressemble pas à un jeton GitHub.");
+        add("The token couldn't be kept in the Keychain.", "Das Token konnte nicht im Schlüsselbund gespeichert werden.", "Le jeton n'a pas pu être enregistré dans le trousseau.");
+        add("The token couldn't be kept.", "Das Token konnte nicht gespeichert werden.", "Le jeton n'a pas pu être enregistré.");
         add("Cleared", "Geleert", "Vidée");
         add("The launcher keeps the lists it got from GitHub to save requests. If it shows something its repository no longer has, clear this memory: everything is fetched again. Installed mods, devices and themes stay.",
             "Der Launcher merkt sich die von GitHub geladenen Listen, um Anfragen zu sparen. Zeigt er etwas, das es im Repository nicht mehr gibt, leere diesen Speicher: alles wird neu geladen. Installierte Mods, Geräte und Themes bleiben.",
@@ -783,6 +798,7 @@ final class I18n {
             "Load läuft noch. Patchbay bereitet weiter vor und startet Bitwig auch ohne den Launcher, aber du siehst dann nicht, ob es geklappt hat.",
             "Load est encore en cours. Patchbay continue la préparation et démarre Bitwig sans le lanceur, mais vous ne verrez pas si cela a marché.");
         add("Load", "Load", "Load");
+        add("Start Bitwig with the ticked mods", "Bitwig mit den angehakten Mods starten", "Démarrer Bitwig avec les mods cochés");
         add("Open Patchbay window", "Patchbay-Fenster öffnen", "Ouvrir la fenêtre de Patchbay");
         add("Show log", "Log zeigen", "Afficher le journal");
         add("Hide log", "Log ausblenden", "Masquer le journal");

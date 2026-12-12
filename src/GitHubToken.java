@@ -1,0 +1,172 @@
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The user's own GitHub token, for sources in private repositories (and GitHub's higher limit).
+ * Kept where the system keeps secrets: macOS Keychain, Windows (DPAPI, readable only by this
+ * Windows user), Linux Secret Service through secret-tool, else a file only the user can read.
+ * The token never goes into argv, a log or the launcher's settings, and is sent only to GitHub.
+ */
+final class GitHubToken {
+    private GitHubToken() { }
+
+    static final String SERVICE = "Patchbay Launcher GitHub";
+    private static final Set<String> HOSTS = Set.of("api.github.com", "github.com", "raw.githubusercontent.com", "codeload.github.com");
+
+    private static volatile String cached;
+    private static volatile boolean read;
+
+    /** Whether the token may be sent with a request to this address: https, and GitHub's own hosts only. */
+    static boolean forHost(String url) {
+        try {
+            URI u = URI.create(url);
+            return "https".equals(u.getScheme()) && u.getHost() != null && HOSTS.contains(u.getHost().toLowerCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException bad) {
+            return false;
+        }
+    }
+
+    /** The kept token, or null. Read once per run. */
+    static String get() {
+        if (read) return cached;
+        synchronized (GitHubToken.class) {
+            if (!read) {
+                try { cached = clean(load()); } catch (IOException | InterruptedException | RuntimeException e) { cached = null; }
+                read = true;
+            }
+        }
+        return cached;
+    }
+
+    static boolean present() { return get() != null; }
+
+    /** Keeps a new token (replacing the old one). */
+    static void set(String token) throws IOException, InterruptedException {
+        String t = clean(token);
+        if (t == null) throw new IOException(PatchbayLauncher.t("That doesn't look like a GitHub token."));
+        store(t);
+        cached = t;
+        read = true;
+    }
+
+    /** Removes the kept token. */
+    static void remove() throws IOException, InterruptedException {
+        erase();
+        cached = null;
+        read = true;
+    }
+
+    /** A token as GitHub makes them: letters, digits and _ only; null for anything else. */
+    static String clean(String token) {
+        if (token == null) return null;
+        String t = token.strip();
+        if (t.length() < 20 || t.length() > 255 || !t.matches("[A-Za-z0-9_]+")) return null;
+        return t;
+    }
+
+    // ---------- where it is kept ----------
+
+    private static Path file() { return PatchbayLauncher.data().resolve("github-token"); }
+
+    private static String load() throws IOException, InterruptedException {
+        if (Platform.MAC) return run(List.of("security", "find-generic-password", "-s", SERVICE, "-a", "github", "-w"), null);
+        if (Platform.WINDOWS) {
+            if (!Files.isRegularFile(file())) return null;
+            String script = "$e = [Console]::In.ReadToEnd().Trim(); $s = ConvertTo-SecureString $e; "
+                + "[Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))";
+            return powershell(script, Files.readString(file()));
+        }
+        if (secretTool()) {
+            String t = run(List.of("secret-tool", "lookup", "service", "patchbay-launcher", "account", "github"), null);
+            if (t != null) return t;
+        }
+        return Files.isRegularFile(file()) ? Files.readString(file()) : null;
+    }
+
+    private static void store(String t) throws IOException, InterruptedException {
+        if (Platform.MAC) {
+            // through security's own command line on stdin, so the token is never in a process's arguments
+            String cmd = "add-generic-password -U -s \"" + SERVICE + "\" -a github -w " + t + "\n";
+            run(List.of("security", "-i"), cmd);
+            if (!t.equals(clean(load())))
+                throw new IOException(PatchbayLauncher.t("The token couldn't be kept in the Keychain."));
+            return;
+        }
+        if (Platform.WINDOWS) {
+            String script = "$t = [Console]::In.ReadToEnd().Trim(); ConvertFrom-SecureString (ConvertTo-SecureString $t -AsPlainText -Force)";
+            String sealed = powershell(script, t);
+            if (sealed == null || sealed.isBlank()) throw new IOException(PatchbayLauncher.t("The token couldn't be kept."));
+            writePrivate(sealed);
+            return;
+        }
+        if (secretTool()) {
+            run(List.of("secret-tool", "store", "--label=" + SERVICE, "service", "patchbay-launcher", "account", "github"), t);
+            if (t.equals(clean(run(List.of("secret-tool", "lookup", "service", "patchbay-launcher", "account", "github"), null)))) {
+                Files.deleteIfExists(file());
+                return;
+            }
+        }
+        writePrivate(t);
+    }
+
+    private static void erase() throws IOException, InterruptedException {
+        if (Platform.MAC) run(List.of("security", "delete-generic-password", "-s", SERVICE, "-a", "github"), null);
+        else if (!Platform.WINDOWS && secretTool()) run(List.of("secret-tool", "clear", "service", "patchbay-launcher", "account", "github"), null);
+        Files.deleteIfExists(file());
+    }
+
+    /** A file only this user can read (on Windows its folder is already the user's own). */
+    private static void writePrivate(String text) throws IOException {
+        Path f = file();
+        Files.createDirectories(f.getParent());
+        Path part = f.resolveSibling(f.getFileName() + ".part");
+        Files.deleteIfExists(part);
+        try {
+            Files.createFile(part, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        } catch (UnsupportedOperationException noPosix) {
+            Files.createFile(part);
+        }
+        Files.writeString(part, text);
+        Files.move(part, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static boolean secretTool() {
+        for (String dir : String.valueOf(System.getenv("PATH")).split(java.io.File.pathSeparator))
+            if (!dir.isEmpty() && Files.isExecutable(Path.of(dir, "secret-tool"))) return true;
+        return false;
+    }
+
+    private static String powershell(String script, String input) throws IOException, InterruptedException {
+        String full = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; " + script;
+        return run(List.of("powershell", "-NoProfile", "-NonInteractive", "-EncodedCommand", SchemeRegistration.windowsEncodedCommand(full)), input);
+    }
+
+    /** Runs a command, writes input to it, returns its first line of output when it ends well, else null. */
+    private static String run(List<String> cmd, String input) throws IOException, InterruptedException {
+        Process p;
+        try {
+            p = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        } catch (IOException missing) {
+            return null;
+        }
+        try (OutputStream in = p.getOutputStream()) {
+            if (input != null) in.write(input.getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] out;
+        try (InputStream o = p.getInputStream()) { out = o.readNBytes(64 * 1024); }
+        if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return null; }
+        if (p.exitValue() != 0) return null;
+        String text = new String(out, StandardCharsets.UTF_8).strip();
+        int nl = text.indexOf('\n');
+        return nl < 0 ? text : text.substring(0, nl).strip();
+    }
+}
