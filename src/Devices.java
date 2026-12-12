@@ -594,12 +594,31 @@ final class Devices {
 
         private String build() { return (String) buildBox.getSelectedItem(); }
 
-        /** The build whose folders go on Patchbay's Device Folders list: the chosen one, or with All builds the one for this Bitwig (two builds of a device share an ID). */
+        /**
+         * The build whose folders go on Patchbay's Device Folders list (two builds of a device share an ID, so only one):
+         * the one for the installed Bitwig, whatever build is shown, so downloading a device while another build is in view
+         * doesn't take the right build off the list. When Bitwig's version isn't known, the chosen build (with All builds, the newest).
+         */
         private String listedBuild() {
-            if (!allBuilds().equals(build())) return build();
             TreeSet<String> builds = new TreeSet<>();
             for (Item i : items) if (!i.build().isEmpty()) builds.add(i.build());
-            return builds.isEmpty() ? null : pickBuild(builds, bitwig);
+            if (builds.isEmpty()) return build();
+            if (bitwig != null || allBuilds().equals(build())) return pickBuild(builds, bitwig);
+            return build();
+        }
+
+        /**
+         * Puts Patchbay's Device Folders list right after each listing, not only after a download or an uninstall: a list
+         * that drifted (another build in view at a download, a folder taken off in Patchbay) is mended without a click.
+         * Nitro reads the list when Bitwig starts, so a change counts from the next start. Nothing is written for an empty listing.
+         */
+        private void syncFolders() {
+            if (items.isEmpty()) return;
+            List<Path> wanted = foldersFor(visible(items, listedBuild()));
+            if (wanted.isEmpty() && !Files.isRegularFile(folderListFile())) return; // no devices and no list: Patchbay's settings stay untouched
+            new Thread(() -> {
+                try { register(wanted); } catch (IOException | RuntimeException ex) { System.err.println("device folders: " + ex.getMessage()); }
+            }, "device-folders").start();
         }
 
         /** My gear (false) or Browse (true); see browse. */
@@ -673,6 +692,7 @@ final class Devices {
             filling = false;
             setBusy(false, message);
             rebuild();
+            syncFolders();
         }
 
         /** The list's order for a Sort choice. */
