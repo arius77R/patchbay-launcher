@@ -1246,25 +1246,7 @@ public final class PatchbayLauncher {
             set.setText(on ? t("Replace token…") : t("Add token…"));
             remove.setVisible(on);
         };
-        set.addActionListener(e -> {
-            JPasswordField field = new JPasswordField(36);
-            Object[] ask = { Theme.wrapped(t("Paste a GitHub token that can read your private repositories. On github.com: Settings › Developer settings › Fine-grained tokens, with read-only access to the repositories' Contents. The token is kept in your system's secure storage and sent only to GitHub."), 420, Theme.TEXT, 13f), field };
-            Window owner = settings != null ? settings : frame;
-            if (JOptionPane.showConfirmDialog(owner, ask, t("GitHub token"), JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
-            char[] typed = field.getPassword();
-            String token = new String(typed);
-            java.util.Arrays.fill(typed, '\0');
-            new Thread(() -> {
-                String error = null;
-                try { GitHubToken.set(token); askAgain(); }
-                catch (Exception ex) { error = String.valueOf(ex.getMessage()); }
-                String shown = error;
-                SwingUtilities.invokeLater(() -> {
-                    show.run();
-                    if (shown != null) JOptionPane.showMessageDialog(owner, shown, "Patchbay Launcher", JOptionPane.WARNING_MESSAGE);
-                });
-            }, "github-token").start();
-        });
+        set.addActionListener(e -> GitHubToken.ask(settings != null ? settings : frame, show));
         remove.addActionListener(e -> new Thread(() -> {
             try { GitHubToken.remove(); askAgain(); } catch (Exception ignored) { }
             SwingUtilities.invokeLater(show);

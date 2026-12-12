@@ -73,6 +73,30 @@ final class GitHubToken {
         return t;
     }
 
+    /**
+     * Asks for a token in a dialog over owner and keeps it in the background; after runs on the event thread
+     * when it is kept (or the keeping failed, which is shown).
+     */
+    static void ask(java.awt.Window owner, Runnable after) {
+        javax.swing.JPasswordField field = new javax.swing.JPasswordField(36);
+        Object[] ask = { Theme.wrapped(PatchbayLauncher.t("Paste a GitHub token that can read your private repositories. On github.com: Settings › Developer settings › Fine-grained tokens, with read-only access to the repositories' Contents. The token is kept in your system's secure storage and sent only to GitHub."), 420, Theme.TEXT, 13f), field };
+        if (javax.swing.JOptionPane.showConfirmDialog(owner, ask, PatchbayLauncher.t("GitHub token"), javax.swing.JOptionPane.OK_CANCEL_OPTION,
+            javax.swing.JOptionPane.PLAIN_MESSAGE) != javax.swing.JOptionPane.OK_OPTION) return;
+        char[] typed = field.getPassword();
+        String token = new String(typed);
+        java.util.Arrays.fill(typed, '\0');
+        new Thread(() -> {
+            String error = null;
+            try { set(token); PatchbayLauncher.askAgain(); }
+            catch (Exception ex) { error = String.valueOf(ex.getMessage()); }
+            String shown = error;
+            javax.swing.SwingUtilities.invokeLater(() -> {
+                if (shown != null) javax.swing.JOptionPane.showMessageDialog(owner, shown, "Patchbay Launcher", javax.swing.JOptionPane.WARNING_MESSAGE);
+                if (after != null) after.run();
+            });
+        }, "github-token").start();
+    }
+
     // ---------- where it is kept ----------
 
     private static Path file() { return PatchbayLauncher.data().resolve("github-token"); }

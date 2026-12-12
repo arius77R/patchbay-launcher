@@ -514,6 +514,10 @@ final class Sources {
     }
 
     /** What the repository holds for this group, in a sentence for the user. */
+    /** What the check says about a repository GitHub doesn't show without a token: missing, or private. */
+    static final java.util.function.Supplier<String> NOT_FOUND_NO_TOKEN = () -> PatchbayLauncher.t(
+        "There is no such repository, or it is private. For a private repository, add your GitHub token in Settings › GitHub token.");
+
     static String check(Source s) {
         try {
             switch (s.group()) {
@@ -548,7 +552,8 @@ final class Sources {
         } catch (IOException | RuntimeException ex) {
             String m = String.valueOf(ex.getMessage());
             if (m.contains("HTTP 404"))
-                return PatchbayLauncher.t("There is no such repository, or it is private.");
+                return GitHubToken.present() ? PatchbayLauncher.t("There is no such repository, or your GitHub token can't read it.")
+                    : NOT_FOUND_NO_TOKEN.get();
             return m;
         }
     }
@@ -1158,7 +1163,20 @@ final class Sources {
             if (s.builtin()) parts.add(badge(changed(s) ? PatchbayLauncher.t("built-in · changed") : PatchbayLauncher.t("built-in")));
             else checkPrivate(s.repo(), this::rebuild);
             if (isPrivate(s.repo())) parts.add(badge(PatchbayLauncher.t("private")));
-            if (missing(s)) parts.add(fault(PatchbayLauncher.t("doesn't exist")));
+            if (missing(s)) {
+                // GitHub answers "not found" both for a repository that isn't there and for a private one without a token
+                JComponent f = fault(GitHubToken.present() ? PatchbayLauncher.t("doesn't exist") : PatchbayLauncher.t("not found or private"));
+                parts.add(f);
+                if (!GitHubToken.present()) {
+                    f.setToolTipText(PatchbayLauncher.t("If this repository is private, add your GitHub token in Settings › GitHub token."));
+                    JButton token = Theme.button(PatchbayLauncher.t("Add token…"), "secondary");
+                    token.putClientProperty("small", true);
+                    token.setFont(Theme.text(11f));
+                    token.setToolTipText(PatchbayLauncher.t("If this repository is private, add your GitHub token in Settings › GitHub token."));
+                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), () -> { ASKED_PRIVATE.clear(); changed.run(); rebuild(); }));
+                    parts.add(token);
+                }
+            }
             JPanel top = Theme.row(8, parts.toArray(new Component[0]));
             top.setAlignmentX(LEFT_ALIGNMENT);
             text.add(top);
@@ -1378,7 +1396,13 @@ final class Sources {
             buildForm();
             new Thread(() -> {
                 String result = check(s);
-                SwingUtilities.invokeLater(() -> { message.setText(result); buildForm(); });
+                SwingUtilities.invokeLater(() -> {
+                    message.setText(result);
+                    buildForm();
+                    // not found without a token: it may be private, so the token window opens at once; with a token, checked again
+                    if (!GitHubToken.present() && result.equals(NOT_FOUND_NO_TOKEN.get()))
+                        GitHubToken.ask(SwingUtilities.getWindowAncestor(this), () -> { if (GitHubToken.present()) { ASKED_PRIVATE.clear(); runCheck(); } });
+                });
             }, "source-check").start();
         }
 
