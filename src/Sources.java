@@ -468,7 +468,22 @@ final class Sources {
     }
 
     /** What GitHub says about a repository: who owns it, what it is, when it last changed. */
-    record RepoInfo(String owner, String description, String changed, int stars, String license) { }
+    record RepoInfo(String owner, String description, String changed, int stars, String license, boolean isPrivate) { }
+
+    /** Repositories GitHub said are private (seen with the user's token), and those already asked about in this run. */
+    private static final Set<String> PRIVATE = java.util.concurrent.ConcurrentHashMap.newKeySet(), ASKED_PRIVATE = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean isPrivate(String repo) { return PRIVATE.contains(repo.toLowerCase(java.util.Locale.ROOT)); }
+
+    /** Asks GitHub once per run, in the background, whether a source the user added is private; then runs changed. */
+    static void checkPrivate(String repo, Runnable changed) {
+        if (!GitHubToken.present() || !ASKED_PRIVATE.add(repo.toLowerCase(java.util.Locale.ROOT))) return;
+        new Thread(() -> {
+            try {
+                if (repoInfo(repo).isPrivate() && PRIVATE.add(repo.toLowerCase(java.util.Locale.ROOT))) SwingUtilities.invokeLater(changed);
+            } catch (IOException | RuntimeException ignored) { }
+        }, "private-source").start();
+    }
 
     static RepoInfo repoInfo(String repo) throws IOException {
         String f = System.getProperty("launcher.fixtures"); // offline test
@@ -480,7 +495,8 @@ final class Sources {
         String pushed = Mods.Json.text(m, "pushed_at");
         return new RepoInfo(Objects.requireNonNullElse(Mods.Json.text(owner, "login"), repo.substring(0, repo.indexOf('/'))),
             Mods.Json.text(m, "description"), pushed == null || pushed.length() < 10 ? null : pushed.substring(0, 10),
-            m.get("stargazers_count") instanceof Number n ? n.intValue() : 0, Mods.Json.text(licence, "spdx_id"));
+            m.get("stargazers_count") instanceof Number n ? n.intValue() : 0, Mods.Json.text(licence, "spdx_id"),
+            Boolean.TRUE.equals(m.get("private")));
     }
 
     /** What a repository holds for its group: how many mods, devices or themes (0: nothing the launcher can use), or, for a list of theme repositories, how many it links to. */
@@ -1140,6 +1156,8 @@ final class Sources {
             JLabel repo = Theme.label(s.repo(), Theme.mono(13f), s.enabled() ? Theme.TEXT : Theme.MUTED);
             List<Component> parts = new ArrayList<>(List.of(repo));
             if (s.builtin()) parts.add(badge(changed(s) ? PatchbayLauncher.t("built-in · changed") : PatchbayLauncher.t("built-in")));
+            else checkPrivate(s.repo(), this::rebuild);
+            if (isPrivate(s.repo())) parts.add(badge(PatchbayLauncher.t("private")));
             if (missing(s)) parts.add(fault(PatchbayLauncher.t("doesn't exist")));
             JPanel top = Theme.row(8, parts.toArray(new Component[0]));
             top.setAlignmentX(LEFT_ALIGNMENT);

@@ -326,6 +326,7 @@ final class I18n {
         add("Clear the GitHub memory", "GitHub-Speicher leeren", "Vider la mémoire GitHub");
         // 0.9.18: the user's GitHub token, for private sources
         add("GitHub token", "GitHub-Token", "Jeton GitHub");
+        add("private", "privat", "privé");
         add("Add token…", "Token hinzufügen…", "Ajouter un jeton…");
         add("Replace token…", "Token ersetzen…", "Remplacer le jeton…");
         add("A token is kept.", "Ein Token ist gespeichert.", "Un jeton est enregistré.");
@@ -798,6 +799,7 @@ final class I18n {
             "Load läuft noch. Patchbay bereitet weiter vor und startet Bitwig auch ohne den Launcher, aber du siehst dann nicht, ob es geklappt hat.",
             "Load est encore en cours. Patchbay continue la préparation et démarre Bitwig sans le lanceur, mais vous ne verrez pas si cela a marché.");
         add("Load", "Load", "Load");
+        add("Launch Bitwig", "Bitwig starten", "Lancer Bitwig");
         add("Start Bitwig with the ticked mods", "Bitwig mit den angehakten Mods starten", "Démarrer Bitwig avec les mods cochés");
         add("Open Patchbay window", "Patchbay-Fenster öffnen", "Ouvrir la fenêtre de Patchbay");
         add("Show log", "Log zeigen", "Afficher le journal");
