@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.18
+
+- **Launch Bitwig in Patchbay's window** ([#18](https://github.com/arius77R/patchbay-launcher/issues/18)). In Go Patchbay, Patchbay's Load button is replaced by **↳ Launch Bitwig**, as in #18's mockup: the same height as Patchbay's buttons, the accent colour and a soft glow that grows on hover. The tooltip says how many mods are ticked.
+- **Private sources with a GitHub token.** Sources in private GitHub repositories work with a token of one's own. A source can be marked **Private repository** when it is added; without a token for its account, the token window opens. Several tokens can be kept, one per GitHub account, each with a description; the launcher sends each repository its own account's token, and only to GitHub's hosts. Tokens are listed in Settings › GitHub tokens (Add token…, Remove). They are kept in the system's secure storage: the Keychain on macOS, Windows' protected storage (DPAPI), the Secret Service on Linux. A private source has a green **private** mark and says which token it uses; a source GitHub doesn't show says **not found or private** with an **Add token…** button. An **ⓘ** beside the tick box and in Settings explains how to make a fine-grained token on github.com, with **Open GitHub**.
+- **Devices: All builds** (asked by Funkboy Pablo). The build list in Devices starts with **All builds**: devices of every Bitwig build at once, each marked with its build. Patchbay's Device Folders still get only the build for the installed Bitwig, since two builds of a device share an ID. The choice is kept.
+
 ## 0.9.17
 
 - **Classic look: Bevel, Gel and Glass, a colour of one's own and the theme's own window frames** (by asanielofficial, [#16](https://github.com/arius77R/patchbay-launcher/pull/16)). Windows Classic, Luna and Aero are now called Bevel, Gel and Glass; a saved choice carries over. *Custom…* under Colour opens a colour picker. On Windows and Linux the window and its dialogs get Classic's title bar and frame; on macOS the traffic lights stay and Classic's title colours sit behind them. Modern looks keep the system's frames.
