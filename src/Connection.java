@@ -83,11 +83,9 @@ final class Connection {
      */
     static void check() {
         try {
-            HttpURLConnection c = PatchbayLauncher.open("https://api.github.com/rate_limit");
+            HttpURLConnection c = PatchbayLauncher.follow("https://api.github.com/rate_limit", null); // follow: an expired token is set aside
             try {
-                int status;
-                try { status = c.getResponseCode(); } catch (IOException none) { unreachable(); return; }
-                answered(c, status);
+                answered(c, c.getResponseCode());
             } finally { c.disconnect(); }
         } catch (IOException none) {
             unreachable();

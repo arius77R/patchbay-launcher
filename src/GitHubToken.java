@@ -84,15 +84,22 @@ final class GitHubToken {
         return any;
     }
 
+    /** Tokens GitHub answered 401 to in this run (expired or revoked): not sent again until the launcher starts again or the token is replaced. */
+    private static final Set<String> rejected = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static void reject(String id) { rejected.add(id); }
+    static boolean rejected(String id) { return rejected.contains(id); }
+
     /**
-     * The secret to send with a request to url, or null: only to GitHub's hosts; the token kept for the
+     * The token to send with a request to url, or null: only to GitHub's hosts; the token kept for the
      * repository's account, else one for any account, else (public repositories, GitHub's higher limit) the first.
+     * A token GitHub rejected in this run, or whose secret can't be read, is left out.
      */
-    static String forUrl(String url) {
+    static Token forUrl(String url) {
         if (!forHost(url) || !present()) return null;
         Token t = tokenFor(ownerOf(url));
-        if (t == null) t = list().get(0);
-        return secret(t.id());
+        if (t == null || rejected(t.id())) t = list().stream().filter(x -> !rejected(x.id())).findFirst().orElse(null);
+        return t == null || secret(t.id()) == null ? null : t;
     }
 
     /** A token's secret, read once per run. */
@@ -120,6 +127,7 @@ final class GitHubToken {
         store(id, t);
         secrets.put(id, t);
         readIds.add(id);
+        rejected.remove(id);
         Token made = new Token(id, l, o);
         if (same != null) next.replaceAll(x -> x.id().equals(id) ? made : x); else next.add(made);
         writeList(next);

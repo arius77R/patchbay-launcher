@@ -380,7 +380,7 @@ final class Devices {
      * listed themselves and every other key in the file stay as they are. Returns true when the
      * file was changed.
      */
-    static boolean register(List<Path> wanted) throws IOException {
+    static synchronized boolean register(List<Path> wanted) throws IOException {
         Path file = folderListFile();
         Map<String, Object> config;
         if (Files.isRegularFile(file)) {

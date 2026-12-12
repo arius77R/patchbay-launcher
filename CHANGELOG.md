@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.19
+
+- **Devices downloaded but missing in Bitwig** ([#19](https://github.com/arius77R/patchbay-launcher/issues/19)). The launcher put on Patchbay's Device Folders list the build that was in view in the build list, so downloading a device while another build was shown could take the right build's folder off the list, and Bitwig no longer saw those devices. The list now always gets the build for the installed Bitwig, and the launcher puts it right each time the device list is read, not only after a download or an uninstall. It takes effect the next time Bitwig starts.
+- **An expired or revoked GitHub token no longer stops everything.** GitHub answers every request made with such a token with an error, public sources included. The launcher now sets the token aside for that run, asks again without it, and marks it in Settings › GitHub tokens as *rejected by GitHub: expired or revoked*.
+
 ## 0.9.18
 
 - **Launch Bitwig in Patchbay's window** ([#18](https://github.com/arius77R/patchbay-launcher/issues/18)). In Go Patchbay, Patchbay's Load button is replaced by **↳ Launch Bitwig**, as in #18's mockup: the same height as Patchbay's buttons, the accent colour and a soft glow that grows on hover. The tooltip says how many mods are ticked.

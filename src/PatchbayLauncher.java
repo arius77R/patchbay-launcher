@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.18";
+    static final String VERSION = "0.9.19";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -315,7 +315,10 @@ public final class PatchbayLauncher {
         } finally { c.disconnect(); }
     }
 
-    static HttpURLConnection open(String url) throws IOException {
+    static HttpURLConnection open(String url) throws IOException { return open(url, GitHubToken.forUrl(url)); }
+
+    /** As open(url), with this token (null: none). */
+    static HttpURLConnection open(String url, GitHubToken.Token token) throws IOException {
         if (!url.startsWith("https://")) throw new IOException("only https: " + url);
         HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
         c.setConnectTimeout(20_000);
@@ -323,22 +326,34 @@ public final class PatchbayLauncher {
         c.setRequestProperty("User-Agent", "PatchbayLauncher/" + VERSION);
         // the user's GitHub token (private sources): only to GitHub's own hosts, and redirects are followed by
         // follow() so it is never carried to another host (release files are served from a different one)
-        String token = GitHubToken.forUrl(url);
-        c.setInstanceFollowRedirects(token == null);
-        if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
+        String secret = token != null && GitHubToken.forHost(url) ? GitHubToken.secret(token.id()) : null;
+        c.setInstanceFollowRedirects(secret == null);
+        if (secret != null) c.setRequestProperty("Authorization", "Bearer " + secret);
         return c;
     }
 
     /**
      * Opens url, prepares each request with prepare, and follows redirects itself (at most 8), each hop opened
      * by open(): the token goes only to GitHub's hosts. Returns the last connection, its answer started.
+     * A token GitHub rejects (401: expired or revoked) is set aside for this run and the request is made again
+     * without it, so an old token never stops the public sources; a raw file not found with a token is asked for
+     * once more without it.
      */
     static HttpURLConnection follow(String url, java.util.function.Consumer<HttpURLConnection> prepare) throws IOException {
+        boolean bare = false;
         for (int hop = 0; ; hop++) {
-            HttpURLConnection c = open(url);
+            GitHubToken.Token token = bare ? null : GitHubToken.forUrl(url);
+            bare = false;
+            HttpURLConnection c = open(url, token);
             if (prepare != null) prepare.accept(c);
             int status;
             try { status = c.getResponseCode(); } catch (IOException none) { Connection.unreachable(); throw none; }
+            if (token != null && hop < 8 && (status == 401 || status == 404 && url.startsWith("https://raw.githubusercontent.com/"))) {
+                if (status == 401) GitHubToken.reject(token.id());
+                else bare = true;
+                c.disconnect();
+                continue;
+            }
             if ((status == 301 || status == 302 || status == 303 || status == 307 || status == 308) && hop < 8) {
                 String next = c.getHeaderField("Location");
                 c.disconnect();
@@ -1252,7 +1267,9 @@ public final class PatchbayLauncher {
                 line.setAlignmentX(Component.LEFT_ALIGNMENT);
                 JLabel name = Theme.label(k.label(), Theme.text(13f), Theme.TEXT);
                 JLabel who = Theme.label(k.owner().isEmpty() ? t("any account") : k.owner(), Theme.mono(12f), Theme.MUTED);
-                line.add(Theme.row(10, name, who), BorderLayout.CENTER);
+                if (GitHubToken.rejected(k.id())) // GitHub answered 401 with it in this run
+                    line.add(Theme.row(10, name, who, Theme.label(t("rejected by GitHub: expired or revoked"), Theme.text(12f), Theme.FAULT_TEXT)), BorderLayout.CENTER);
+                else line.add(Theme.row(10, name, who), BorderLayout.CENTER);
                 JButton remove = Theme.button(t("Remove"), "secondary");
                 remove.putClientProperty("small", true);
                 remove.setFont(Theme.text(12f));

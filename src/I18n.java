@@ -340,6 +340,7 @@ final class I18n {
         add("Add token…", "Token hinzufügen…", "Ajouter un jeton…");
         add("Private repository", "Privates Repository", "Dépôt privé");
         add("GitHub tokens", "GitHub-Tokens", "Jetons GitHub");
+        add("rejected by GitHub: expired or revoked", "von GitHub abgelehnt: abgelaufen oder widerrufen", "refusé par GitHub : expiré ou révoqué");
         add("any account", "jedes Konto", "tout compte");
         add("Token: ", "Token: ", "Jeton : ");
         add("Token", "Token", "Jeton");
