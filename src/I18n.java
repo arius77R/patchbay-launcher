@@ -342,6 +342,29 @@ final class I18n {
         add("Your GitHub token is saved in Settings and is used for this source.", "Dein GitHub-Token ist in den Einstellungen gespeichert und wird für diese Quelle verwendet.", "Votre jeton GitHub est enregistré dans les Réglages et sert pour cette source.");
         add("A private repository needs a GitHub token. It is saved in Settings.", "Ein privates Repository braucht einen GitHub-Token. Er wird in den Einstellungen gespeichert.", "Un dépôt privé a besoin d'un jeton GitHub. Il est enregistré dans les Réglages.");
         add("Replace token…", "Token ersetzen…", "Remplacer le jeton…");
+        add("How to add a GitHub token", "So fügst du einen GitHub-Token hinzu", "Comment ajouter un jeton GitHub");
+        add("Open GitHub", "GitHub öffnen", "Ouvrir GitHub");
+        add("On github.com open <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b> and click <b>Generate new token</b>.",
+            "Öffne auf github.com <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b> und klicke auf <b>Generate new token</b>.",
+            "Sur github.com, ouvrez <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b> et cliquez sur <b>Generate new token</b>.");
+        add("Name it, e.g. <i>Patchbay Launcher</i>. Choose when it expires (e.g. 90 days).",
+            "Gib ihm einen Namen, z. B. <i>Patchbay Launcher</i>. Wähle, wann er abläuft (z. B. 90 Tage).",
+            "Donnez-lui un nom, par ex. <i>Patchbay Launcher</i>. Choisissez quand il expire (par ex. 90 jours).");
+        add("<b>Repository access:</b> <i>Only select repositories</i>, then pick your private repositories.",
+            "<b>Repository access:</b> <i>Only select repositories</i>, dann wähle deine privaten Repositories.",
+            "<b>Repository access :</b> <i>Only select repositories</i>, puis choisissez vos dépôts privés.");
+        add("<b>Permissions › Repository permissions › Contents:</b> <i>Read-only</i>.",
+            "<b>Permissions › Repository permissions › Contents:</b> <i>Read-only</i>.",
+            "<b>Permissions › Repository permissions › Contents :</b> <i>Read-only</i>.");
+        add("Click <b>Generate token</b> and copy it (it starts with github_pat_). GitHub shows it only once.",
+            "Klicke auf <b>Generate token</b> und kopiere ihn (er beginnt mit github_pat_). GitHub zeigt ihn nur einmal.",
+            "Cliquez sur <b>Generate token</b> et copiez-le (il commence par github_pat_). GitHub ne l'affiche qu'une fois.");
+        add("In the launcher click <b>Add token…</b> and paste it.",
+            "Klicke im Launcher auf <b>Token hinzufügen…</b> und füge ihn ein.",
+            "Dans le lanceur, cliquez sur <b>Ajouter un jeton…</b> et collez-le.");
+        add("The token is kept in your system's secure storage (Keychain on Mac, protected storage on Windows) and sent only to GitHub. You can remove it in Settings at any time.",
+            "Der Token wird im sicheren Speicher deines Systems aufbewahrt (Schlüsselbund auf dem Mac, geschützter Speicher unter Windows) und nur an GitHub gesendet. Du kannst ihn jederzeit in den Einstellungen entfernen.",
+            "Le jeton est conservé dans le stockage sécurisé de votre système (Trousseau sur Mac, stockage protégé sous Windows) et envoyé uniquement à GitHub. Vous pouvez le supprimer à tout moment dans les Réglages.");
         add("A token is kept.", "Ein Token ist gespeichert.", "Un jeton est enregistré.");
         add("No token.", "Kein Token.", "Aucun jeton.");
         add("Sources in private GitHub repositories need your own GitHub token. With a token, GitHub also allows many more requests per hour.",

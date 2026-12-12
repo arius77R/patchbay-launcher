@@ -1350,7 +1350,7 @@ final class Sources {
                 if (draftPrivate && !GitHubToken.present())
                     GitHubToken.ask(SwingUtilities.getWindowAncestor(this), this::buildForm);
             });
-            add(col, priv, draftPrivate ? 4 : 14);
+            add(col, Theme.row(6, priv, GitHubToken.infoButton(() -> SwingUtilities.getWindowAncestor(this), this::buildForm)), draftPrivate ? 4 : 14);
             if (draftPrivate) {
                 if (GitHubToken.present()) {
                     add(col, Theme.wrapped(PatchbayLauncher.t("Your GitHub token is saved in Settings and is used for this source."), 214, Theme.MUTED, 12f), 14);

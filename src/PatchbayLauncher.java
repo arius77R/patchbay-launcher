@@ -1260,7 +1260,7 @@ public final class PatchbayLauncher {
         text.add(state, BorderLayout.SOUTH);
         row.add(text, BorderLayout.CENTER);
         row.add(Theme.row(8, set, remove), BorderLayout.EAST);
-        return section(Theme.label(t("GitHub token"), Theme.bold(13f), Theme.TEXT), null, row);
+        return section(Theme.row(6, Theme.label(t("GitHub token"), Theme.bold(13f), Theme.TEXT), GitHubToken.infoButton(() -> settings != null ? settings : frame, show)), null, row);
     }
 
     /** Saving what the user set up into one file, and bringing it back. */

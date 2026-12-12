@@ -97,6 +97,67 @@ final class GitHubToken {
         }, "github-token").start();
     }
 
+    /** The page on github.com where a fine-grained token is made. */
+    static final String NEW_TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new";
+
+    /** A small round "i" that opens help(); owner is asked for when clicked, after: as for ask. */
+    static javax.swing.JComponent infoButton(java.util.function.Supplier<java.awt.Window> owner, Runnable after) {
+        javax.swing.JButton b = new javax.swing.JButton() {
+            @Override protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                boolean hot = getModel().isRollover() || hasFocus();
+                java.awt.Color c = hot ? Theme.ACCENT : Theme.MUTED;
+                int d = Math.min(getWidth(), getHeight()) - 2, x = (getWidth() - d) / 2, y = (getHeight() - d) / 2;
+                g2.setColor(c);
+                g2.setStroke(new java.awt.BasicStroke(1.3f));
+                g2.drawOval(x, y, d, d);
+                g2.setFont(Theme.bold(11f));
+                java.awt.FontMetrics fm = g2.getFontMetrics();
+                g2.drawString("i", x + (d - fm.stringWidth("i")) / 2f + 0.5f, y + (d + fm.getAscent() - fm.getDescent()) / 2f);
+                g2.dispose();
+            }
+        };
+        b.setPreferredSize(new java.awt.Dimension(18, 18));
+        b.setContentAreaFilled(false);
+        b.setBorderPainted(false);
+        b.setFocusPainted(false);
+        b.setRolloverEnabled(true);
+        b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        b.setToolTipText(PatchbayLauncher.t("How to add a GitHub token"));
+        b.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("How to add a GitHub token"));
+        b.addActionListener(e -> help(owner.get(), after));
+        return b;
+    }
+
+    /** How to make a token on github.com and add it here, with Open GitHub, Add token… and Close. */
+    static void help(java.awt.Window owner, Runnable after) {
+        String[] steps = {
+            PatchbayLauncher.t("On github.com open <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b> and click <b>Generate new token</b>."),
+            PatchbayLauncher.t("Name it, e.g. <i>Patchbay Launcher</i>. Choose when it expires (e.g. 90 days)."),
+            PatchbayLauncher.t("<b>Repository access:</b> <i>Only select repositories</i>, then pick your private repositories."),
+            PatchbayLauncher.t("<b>Permissions › Repository permissions › Contents:</b> <i>Read-only</i>."),
+            PatchbayLauncher.t("Click <b>Generate token</b> and copy it (it starts with github_pat_). GitHub shows it only once."),
+            PatchbayLauncher.t("In the launcher click <b>Add token…</b> and paste it."),
+        };
+        StringBuilder html = new StringBuilder("<html><body style='width:440px'><ol style='margin-left:18px'>");
+        for (String step : steps) html.append("<li style='margin-bottom:6px'>").append(step).append("</li>");
+        html.append("</ol><p>").append(PatchbayLauncher.t("The token is kept in your system's secure storage (Keychain on Mac, protected storage on Windows) and sent only to GitHub. You can remove it in Settings at any time."))
+            .append("</p></body></html>");
+        javax.swing.JLabel text = new javax.swing.JLabel(html.toString());
+        text.setFont(Theme.text(13f));
+        text.setForeground(Theme.TEXT);
+        String github = PatchbayLauncher.t("Open GitHub"), add = present() ? PatchbayLauncher.t("Replace token…") : PatchbayLauncher.t("Add token…"), close = PatchbayLauncher.t("Close");
+        while (true) {
+            int pick = javax.swing.JOptionPane.showOptionDialog(owner, text, PatchbayLauncher.t("How to add a GitHub token"), javax.swing.JOptionPane.DEFAULT_OPTION,
+                javax.swing.JOptionPane.PLAIN_MESSAGE, null, new String[] { github, add, close }, add);
+            if (pick == 0) { Platform.open(NEW_TOKEN_PAGE); continue; } // the steps stay open beside the page
+            if (pick == 1) ask(owner, after);
+            return;
+        }
+    }
+
     // ---------- where it is kept ----------
 
     private static Path file() { return PatchbayLauncher.data().resolve("github-token"); }
