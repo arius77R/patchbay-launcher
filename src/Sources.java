@@ -1164,7 +1164,7 @@ final class Sources {
             List<Component> parts = new ArrayList<>(List.of(repo));
             if (s.builtin()) parts.add(badge(changed(s) ? PatchbayLauncher.t("built-in · changed") : PatchbayLauncher.t("built-in")));
             else checkPrivate(s.repo(), this::rebuild);
-            if (isPrivate(s.repo())) parts.add(badge(PatchbayLauncher.t("private")));
+            if (isPrivate(s.repo())) parts.add(privateBadge());
             if (missing(s)) {
                 // GitHub answers "not found" both for a repository that isn't there and for a private one without a token
                 JComponent f = fault(GitHubToken.present() ? PatchbayLauncher.t("doesn't exist") : PatchbayLauncher.t("not found or private"));
@@ -1221,6 +1221,33 @@ final class Sources {
             l.setOpaque(true);
             l.setBackground(Theme.CONTROL);
             l.setBorder(new EmptyBorder(1, 7, 1, 7));
+            return l;
+        }
+
+        /** "private" lit green, with a soft green glow around it. */
+        private static JComponent privateBadge() {
+            Color green = new Color(0x3DDC84);
+            JLabel l = new JLabel(PatchbayLauncher.t("private")) {
+                @Override protected void paintComponent(Graphics g) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int w = getWidth(), h = getHeight(), glow = 2;
+                    for (int i = glow; i >= 1; i--) {
+                        g2.setColor(new Color(green.getRed(), green.getGreen(), green.getBlue(), 28 * (glow - i + 1)));
+                        g2.fillRoundRect(glow - i, glow - i, w - 2 * (glow - i), h - 2 * (glow - i), 8 + 2 * i, 8 + 2 * i);
+                    }
+                    g2.setColor(new Color(green.getRed(), green.getGreen(), green.getBlue(), 50));
+                    g2.fillRoundRect(glow, glow, w - 2 * glow, h - 2 * glow, 6, 6);
+                    g2.setColor(new Color(green.getRed(), green.getGreen(), green.getBlue(), 170));
+                    g2.drawRoundRect(glow, glow, w - 2 * glow - 1, h - 2 * glow - 1, 6, 6);
+                    g2.dispose();
+                    super.paintComponent(g);
+                }
+            };
+            l.setFont(Theme.text(11f));
+            l.setForeground(green);
+            l.setOpaque(false);
+            l.setBorder(new EmptyBorder(2, 9, 2, 9));
             return l;
         }
 
