@@ -515,8 +515,17 @@ final class Sources {
 
     /** What the repository holds for this group, in a sentence for the user. */
     /** What the check says about a repository GitHub doesn't show without a token: missing, or private. */
+    /** The account a repository belongs to: "arius77R" for arius77R/bitwig-mods. */
+    static String ownerOf(String repo) {
+        int slash = repo == null ? -1 : repo.indexOf('/');
+        return slash > 0 ? repo.substring(0, slash) : "";
+    }
+
+    /** Whether a token is kept for this repository's account (or for any account). */
+    static boolean hasToken(String repo) { return GitHubToken.tokenFor(ownerOf(repo)) != null; }
+
     static final java.util.function.Supplier<String> NOT_FOUND_NO_TOKEN = () -> PatchbayLauncher.t(
-        "There is no such repository, or it is private. For a private repository, add your GitHub token in Settings › GitHub token.");
+        "There is no such repository, or it is private. For a private repository, add a GitHub token for its account in Settings › GitHub tokens.");
 
     static String check(Source s) {
         try {
@@ -552,7 +561,7 @@ final class Sources {
         } catch (IOException | RuntimeException ex) {
             String m = String.valueOf(ex.getMessage());
             if (m.contains("HTTP 404"))
-                return GitHubToken.present() ? PatchbayLauncher.t("There is no such repository, or your GitHub token can't read it.")
+                return hasToken(s.repo()) ? PatchbayLauncher.t("There is no such repository, or your GitHub token can't read it.")
                     : NOT_FOUND_NO_TOKEN.get();
             return m;
         }
@@ -573,6 +582,11 @@ final class Sources {
         /** Nothing picked yet: the form only says what to do; no row is marked. */
         private boolean idle = true;
         private final JTextField repoField = new JTextField();
+        /** The account of the repository typed in the form, or "". */
+        private String formOwner() {
+            String repo = normalizeRepo(repoField.getText());
+            return repo == null ? "" : ownerOf(repo);
+        }
         private final JTextField filterField = new JTextField();
         private final JLabel message = new JLabel();
         /** Brings back the built-in sources as the launcher ships them; shown while one is removed or changed. */
@@ -1167,15 +1181,15 @@ final class Sources {
             if (isPrivate(s.repo())) parts.add(privateBadge());
             if (missing(s)) {
                 // GitHub answers "not found" both for a repository that isn't there and for a private one without a token
-                JComponent f = fault(GitHubToken.present() ? PatchbayLauncher.t("doesn't exist") : PatchbayLauncher.t("not found or private"));
+                JComponent f = fault(hasToken(s.repo()) ? PatchbayLauncher.t("doesn't exist") : PatchbayLauncher.t("not found or private"));
                 parts.add(f);
-                if (!GitHubToken.present()) {
-                    f.setToolTipText(PatchbayLauncher.t("If this repository is private, add your GitHub token in Settings › GitHub token."));
+                if (!hasToken(s.repo())) {
+                    f.setToolTipText(PatchbayLauncher.t("If this repository is private, add a GitHub token for its account in Settings › GitHub tokens."));
                     JButton token = Theme.button(PatchbayLauncher.t("Add token…"), "secondary");
                     token.putClientProperty("small", true);
                     token.setFont(Theme.text(11f));
-                    token.setToolTipText(PatchbayLauncher.t("If this repository is private, add your GitHub token in Settings › GitHub token."));
-                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), () -> { ASKED_PRIVATE.clear(); changed.run(); rebuild(); }));
+                    token.setToolTipText(PatchbayLauncher.t("If this repository is private, add a GitHub token for its account in Settings › GitHub tokens."));
+                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), ownerOf(s.repo()), () -> { ASKED_PRIVATE.clear(); changed.run(); rebuild(); }));
                     parts.add(token);
                 }
             }
@@ -1183,7 +1197,8 @@ final class Sources {
             top.setAlignmentX(LEFT_ALIGNMENT);
             text.add(top);
             text.add(Box.createVerticalStrut(3));
-            JLabel meta = Theme.label(describe(s), Theme.text(12f), Theme.MUTED);
+            GitHubToken.Token used = isPrivate(s.repo()) ? GitHubToken.tokenFor(ownerOf(s.repo())) : null;
+            JLabel meta = Theme.label(describe(s) + (used == null ? "" : " · " + PatchbayLauncher.t("Token: ") + used.label()), Theme.text(12f), Theme.MUTED);
             meta.setAlignmentX(LEFT_ALIGNMENT);
             text.add(meta);
             row.add(text, BorderLayout.CENTER);
@@ -1347,18 +1362,22 @@ final class Sources {
                 draftPrivate = priv.isSelected();
                 buildForm();
                 // ticked without a token: the token window opens at once
-                if (draftPrivate && !GitHubToken.present())
-                    GitHubToken.ask(SwingUtilities.getWindowAncestor(this), this::buildForm);
+                if (draftPrivate && GitHubToken.tokenFor(formOwner()) == null)
+                    GitHubToken.ask(SwingUtilities.getWindowAncestor(this), formOwner(), this::buildForm);
             });
-            add(col, Theme.row(6, priv, GitHubToken.infoButton(() -> SwingUtilities.getWindowAncestor(this), this::buildForm)), draftPrivate ? 4 : 14);
+            add(col, Theme.row(6, priv, GitHubToken.infoButton(() -> SwingUtilities.getWindowAncestor(this), this::formOwner, this::buildForm)), draftPrivate ? 4 : 14);
             if (draftPrivate) {
-                if (GitHubToken.present()) {
-                    add(col, Theme.wrapped(PatchbayLauncher.t("Your GitHub token is saved in Settings and is used for this source."), 214, Theme.MUTED, 12f), 14);
+                String account = formOwner();
+                GitHubToken.Token used = GitHubToken.tokenFor(account);
+                if (used != null) {
+                    add(col, Theme.wrapped(PatchbayLauncher.t("Uses the token “") + used.label() + "” (" + (used.owner().isEmpty() ? PatchbayLauncher.t("any account") : used.owner())
+                        + PatchbayLauncher.t("). Tokens are kept in Settings."), 214, Theme.MUTED, 12f), 14);
                 } else {
-                    add(col, Theme.wrapped(PatchbayLauncher.t("A private repository needs a GitHub token. It is saved in Settings."), 214, Theme.MUTED, 12f), 6);
+                    add(col, Theme.wrapped((account.isEmpty() ? PatchbayLauncher.t("A private repository needs a GitHub token.")
+                        : PatchbayLauncher.t("No token for ") + account + PatchbayLauncher.t(" yet.")) + " " + PatchbayLauncher.t("It is kept in Settings."), 214, Theme.MUTED, 12f), 6);
                     JButton token = Theme.button(PatchbayLauncher.t("Add token…"), "secondary");
                     token.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
-                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), this::buildForm));
+                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), formOwner(), this::buildForm));
                     add(col, token, 14);
                 }
             }
@@ -1453,8 +1472,8 @@ final class Sources {
                     message.setText(result);
                     buildForm();
                     // not found without a token: it may be private, so the token window opens at once; with a token, checked again
-                    if (!GitHubToken.present() && result.equals(NOT_FOUND_NO_TOKEN.get()))
-                        GitHubToken.ask(SwingUtilities.getWindowAncestor(this), () -> { if (GitHubToken.present()) { ASKED_PRIVATE.clear(); runCheck(); } });
+                    if (!hasToken(s.repo()) && result.equals(NOT_FOUND_NO_TOKEN.get()))
+                        GitHubToken.ask(SwingUtilities.getWindowAncestor(this), ownerOf(s.repo()), () -> { if (hasToken(s.repo())) { ASKED_PRIVATE.clear(); runCheck(); } });
                 });
             }, "source-check").start();
         }

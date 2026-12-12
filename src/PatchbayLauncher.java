@@ -323,7 +323,7 @@ public final class PatchbayLauncher {
         c.setRequestProperty("User-Agent", "PatchbayLauncher/" + VERSION);
         // the user's GitHub token (private sources): only to GitHub's own hosts, and redirects are followed by
         // follow() so it is never carried to another host (release files are served from a different one)
-        String token = GitHubToken.forHost(url) ? GitHubToken.get() : null;
+        String token = GitHubToken.forUrl(url);
         c.setInstanceFollowRedirects(token == null);
         if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
         return c;
@@ -1237,30 +1237,52 @@ public final class PatchbayLauncher {
      * secrets, sent only to GitHub. Removing it is one click.
      */
     private JPanel tokenSection() {
-        JLabel state = Theme.label("", Theme.text(12f), Theme.MUTED);
+        JPanel list = new JPanel();
+        list.setOpaque(false);
+        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
         JButton set = Theme.button(t("Add token…"), "secondary");
-        JButton remove = Theme.button(t("Remove"), "secondary");
-        Runnable show = () -> {
-            boolean on = GitHubToken.present();
-            state.setText(on ? t("A token is kept.") : t("No token."));
-            set.setText(on ? t("Replace token…") : t("Add token…"));
-            remove.setVisible(on);
+        Runnable[] show = new Runnable[1];
+        show[0] = () -> {
+            list.removeAll();
+            List<GitHubToken.Token> kept = GitHubToken.list();
+            if (kept.isEmpty()) list.add(Theme.label(t("No token."), Theme.text(12f), Theme.MUTED));
+            for (GitHubToken.Token k : kept) {
+                JPanel line = new JPanel(new BorderLayout(12, 0));
+                line.setOpaque(false);
+                line.setAlignmentX(Component.LEFT_ALIGNMENT);
+                JLabel name = Theme.label(k.label(), Theme.text(13f), Theme.TEXT);
+                JLabel who = Theme.label(k.owner().isEmpty() ? t("any account") : k.owner(), Theme.mono(12f), Theme.MUTED);
+                line.add(Theme.row(10, name, who), BorderLayout.CENTER);
+                JButton remove = Theme.button(t("Remove"), "secondary");
+                remove.putClientProperty("small", true);
+                remove.setFont(Theme.text(12f));
+                remove.getAccessibleContext().setAccessibleName(t("Remove token ") + k.label());
+                remove.addActionListener(e -> new Thread(() -> {
+                    try { GitHubToken.remove(k.id()); askAgain(); } catch (Exception ignored) { }
+                    SwingUtilities.invokeLater(show[0]);
+                }, "github-token").start());
+                line.add(remove, BorderLayout.EAST);
+                line.setMaximumSize(new Dimension(Integer.MAX_VALUE, line.getPreferredSize().height));
+                list.add(line);
+                list.add(Box.createVerticalStrut(6));
+            }
+            list.revalidate();
+            list.repaint();
         };
-        set.addActionListener(e -> GitHubToken.ask(settings != null ? settings : frame, show));
-        remove.addActionListener(e -> new Thread(() -> {
-            try { GitHubToken.remove(); askAgain(); } catch (Exception ignored) { }
-            SwingUtilities.invokeLater(show);
-        }, "github-token").start());
-        show.run();
-        JPanel row = new JPanel(new BorderLayout(12, 0));
+        set.addActionListener(e -> GitHubToken.ask(settings != null ? settings : frame, show[0]));
+        show[0].run();
+        JPanel top = new JPanel(new BorderLayout(12, 0));
+        top.setOpaque(false);
+        top.add(Theme.wrapped(t("Sources in private GitHub repositories need a GitHub token: one for each account whose private repositories you add. With a token, GitHub also allows many more requests per hour."), 420, Theme.MUTED, 13f), BorderLayout.CENTER);
+        JPanel side = new JPanel(new BorderLayout());
+        side.setOpaque(false);
+        side.add(set, BorderLayout.NORTH);
+        top.add(side, BorderLayout.EAST);
+        JPanel row = new JPanel(new BorderLayout(0, 10));
         row.setOpaque(false);
-        JPanel text = new JPanel(new BorderLayout(0, 4));
-        text.setOpaque(false);
-        text.add(Theme.wrapped(t("Sources in private GitHub repositories need your own GitHub token. With a token, GitHub also allows many more requests per hour."), 420, Theme.MUTED, 13f), BorderLayout.CENTER);
-        text.add(state, BorderLayout.SOUTH);
-        row.add(text, BorderLayout.CENTER);
-        row.add(Theme.row(8, set, remove), BorderLayout.EAST);
-        return section(Theme.row(6, Theme.label(t("GitHub token"), Theme.bold(13f), Theme.TEXT), GitHubToken.infoButton(() -> settings != null ? settings : frame, show)), null, row);
+        row.add(top, BorderLayout.NORTH);
+        row.add(list, BorderLayout.CENTER);
+        return section(Theme.row(6, Theme.label(t("GitHub tokens"), Theme.bold(13f), Theme.TEXT), GitHubToken.infoButton(() -> settings != null ? settings : frame, show[0])), null, row);
     }
 
     /** Saving what the user set up into one file, and bringing it back. */
@@ -3409,6 +3431,9 @@ public final class PatchbayLauncher {
                 "token: never to other hosts, file servers or plain http");
             check(GitHubToken.clean(" github_pat_11ABCDEFG0123456789_abcdefghijklmnop \n") != null && GitHubToken.clean("ghp_short") == null
                 && GitHubToken.clean("ghp_aaaaaaaaaaaaaaaaaaaaaaaa\nrm -rf") == null, "token: only a token as GitHub makes them is kept");
+            check("arius77R".equals(GitHubToken.ownerOf("https://api.github.com/repos/arius77R/x/releases")) && "o".equals(GitHubToken.ownerOf("https://github.com/o/r/releases/download/v1/a.zip"))
+                && "o".equals(GitHubToken.ownerOf("https://raw.githubusercontent.com/o/r/HEAD/x")) && GitHubToken.ownerOf("https://api.github.com/rate_limit") == null,
+                "token: the account a GitHub address is about picks the token");
             String release = "{\"assets\":[{\"name\":\"a-1.0.zip\",\"url\":\"https://api.github.com/repos/o/r/releases/assets/7\"},"
                 + "{\"name\":\"b.zip\",\"url\":\"https://elsewhere/x\"}]}";
             check("https://api.github.com/repos/o/r/releases/assets/7".equals(assetApiUrl(release, "a-1.0.zip")) && assetApiUrl(release, "b.zip") == null

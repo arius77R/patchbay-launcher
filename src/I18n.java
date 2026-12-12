@@ -328,20 +328,39 @@ final class I18n {
         add("GitHub token", "GitHub-Token", "Jeton GitHub");
         add("private", "privat", "privé");
         add("not found or private", "nicht gefunden oder privat", "introuvable ou privé");
-        add("If this repository is private, add your GitHub token in Settings › GitHub token.",
-            "Wenn dieses Repository privat ist, füge dein GitHub-Token unter Einstellungen › GitHub-Token hinzu.",
-            "Si ce dépôt est privé, ajoutez votre jeton GitHub dans Réglages › Jeton GitHub.");
+        add("If this repository is private, add a GitHub token for its account in Settings › GitHub tokens.",
+            "Wenn dieses Repository privat ist, füge unter Einstellungen › GitHub-Tokens einen Token für sein Konto hinzu.",
+            "Si ce dépôt est privé, ajoutez un jeton GitHub pour son compte dans Réglages › Jetons GitHub.");
         add("There is no such repository, or your GitHub token can't read it.",
             "Dieses Repository gibt es nicht, oder dein GitHub-Token darf es nicht lesen.",
             "Ce dépôt n'existe pas, ou votre jeton GitHub ne peut pas le lire.");
-        add("There is no such repository, or it is private. For a private repository, add your GitHub token in Settings › GitHub token.",
-            "Dieses Repository gibt es nicht, oder es ist privat. Für ein privates Repository füge dein GitHub-Token unter Einstellungen › GitHub-Token hinzu.",
-            "Ce dépôt n'existe pas, ou il est privé. Pour un dépôt privé, ajoutez votre jeton GitHub dans Réglages › Jeton GitHub.");
+        add("There is no such repository, or it is private. For a private repository, add a GitHub token for its account in Settings › GitHub tokens.",
+            "Dieses Repository gibt es nicht, oder es ist privat. Für ein privates Repository füge unter Einstellungen › GitHub-Tokens einen Token für sein Konto hinzu.",
+            "Ce dépôt n'existe pas, ou il est privé. Pour un dépôt privé, ajoutez un jeton GitHub pour son compte dans Réglages › Jetons GitHub.");
         add("Add token…", "Token hinzufügen…", "Ajouter un jeton…");
         add("Private repository", "Privates Repository", "Dépôt privé");
-        add("Your GitHub token is saved in Settings and is used for this source.", "Dein GitHub-Token ist in den Einstellungen gespeichert und wird für diese Quelle verwendet.", "Votre jeton GitHub est enregistré dans les Réglages et sert pour cette source.");
-        add("A private repository needs a GitHub token. It is saved in Settings.", "Ein privates Repository braucht einen GitHub-Token. Er wird in den Einstellungen gespeichert.", "Un dépôt privé a besoin d'un jeton GitHub. Il est enregistré dans les Réglages.");
-        add("Replace token…", "Token ersetzen…", "Remplacer le jeton…");
+        add("GitHub tokens", "GitHub-Tokens", "Jetons GitHub");
+        add("any account", "jedes Konto", "tout compte");
+        add("Token: ", "Token: ", "Jeton : ");
+        add("Token", "Token", "Jeton");
+        add("Description", "Beschreibung", "Description");
+        add("e.g. My private mods", "z. B. Meine privaten Mods", "par ex. Mes mods privés");
+        add("GitHub account the repositories belong to", "GitHub-Konto, dem die Repositories gehören", "Compte GitHub auquel appartiennent les dépôts");
+        add("empty: any account", "leer: jedes Konto", "vide : tout compte");
+        add("One token reads the repositories of one account. For private repositories of another account, add another token.",
+            "Ein Token liest die Repositories eines Kontos. Für private Repositories eines anderen Kontos füge einen weiteren Token hinzu.",
+            "Un jeton lit les dépôts d'un seul compte. Pour les dépôts privés d'un autre compte, ajoutez un autre jeton.");
+        add("That doesn't look like a GitHub account name.", "Das sieht nicht wie ein GitHub-Kontoname aus.", "Cela ne ressemble pas à un nom de compte GitHub.");
+        add("Remove token ", "Token entfernen: ", "Supprimer le jeton ");
+        add("Sources in private GitHub repositories need a GitHub token: one for each account whose private repositories you add. With a token, GitHub also allows many more requests per hour.",
+            "Quellen in privaten GitHub-Repositories brauchen einen GitHub-Token: einen für jedes Konto, dessen private Repositories du hinzufügst. Mit einem Token erlaubt GitHub außerdem viel mehr Anfragen pro Stunde.",
+            "Les sources dans des dépôts GitHub privés ont besoin d'un jeton GitHub : un pour chaque compte dont vous ajoutez des dépôts privés. Avec un jeton, GitHub autorise aussi beaucoup plus de requêtes par heure.");
+        add("Uses the token “", "Verwendet den Token „", "Utilise le jeton « ");
+        add("). Tokens are kept in Settings.", "). Tokens werden in den Einstellungen verwaltet.", "). Les jetons sont gérés dans les Réglages.");
+        add("A private repository needs a GitHub token.", "Ein privates Repository braucht einen GitHub-Token.", "Un dépôt privé a besoin d'un jeton GitHub.");
+        add("No token for ", "Noch kein Token für ", "Pas encore de jeton pour ");
+        add(" yet.", ".", ".");
+        add("It is kept in Settings.", "Er wird in den Einstellungen gespeichert.", "Il est enregistré dans les Réglages.");
         add("How to add a GitHub token", "So fügst du einen GitHub-Token hinzu", "Comment ajouter un jeton GitHub");
         add("Open GitHub", "GitHub öffnen", "Ouvrir GitHub");
         add("On github.com open <b>Settings › Developer settings › Personal access tokens › Fine-grained tokens</b> and click <b>Generate new token</b>.",
@@ -359,13 +378,12 @@ final class I18n {
         add("Click <b>Generate token</b> and copy it (it starts with github_pat_). GitHub shows it only once.",
             "Klicke auf <b>Generate token</b> und kopiere ihn (er beginnt mit github_pat_). GitHub zeigt ihn nur einmal.",
             "Cliquez sur <b>Generate token</b> et copiez-le (il commence par github_pat_). GitHub ne l'affiche qu'une fois.");
-        add("In the launcher click <b>Add token…</b> and paste it.",
-            "Klicke im Launcher auf <b>Token hinzufügen…</b> und füge ihn ein.",
-            "Dans le lanceur, cliquez sur <b>Ajouter un jeton…</b> et collez-le.");
+        add("In the launcher click <b>Add token…</b>, give it a description, type the account the repositories belong to and paste the token.",
+            "Klicke im Launcher auf <b>Token hinzufügen…</b>, gib eine Beschreibung ein, trage das Konto ein, dem die Repositories gehören, und füge den Token ein.",
+            "Dans le lanceur, cliquez sur <b>Ajouter un jeton…</b>, donnez une description, indiquez le compte auquel appartiennent les dépôts et collez le jeton.");
         add("The token is kept in your system's secure storage (Keychain on Mac, protected storage on Windows) and sent only to GitHub. You can remove it in Settings at any time.",
             "Der Token wird im sicheren Speicher deines Systems aufbewahrt (Schlüsselbund auf dem Mac, geschützter Speicher unter Windows) und nur an GitHub gesendet. Du kannst ihn jederzeit in den Einstellungen entfernen.",
             "Le jeton est conservé dans le stockage sécurisé de votre système (Trousseau sur Mac, stockage protégé sous Windows) et envoyé uniquement à GitHub. Vous pouvez le supprimer à tout moment dans les Réglages.");
-        add("A token is kept.", "Ein Token ist gespeichert.", "Un jeton est enregistré.");
         add("No token.", "Kein Token.", "Aucun jeton.");
         add("Sources in private GitHub repositories need your own GitHub token. With a token, GitHub also allows many more requests per hour.",
             "Quellen in privaten GitHub-Repositorys brauchen dein eigenes GitHub-Token. Mit Token erlaubt GitHub außerdem viel mehr Anfragen pro Stunde.",
