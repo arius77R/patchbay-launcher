@@ -270,8 +270,15 @@ final class Devices {
         return pick;
     }
 
+    /** The picker's first entry: devices of every build at once, each marked with its build. */
+    static String allBuilds() { return PatchbayLauncher.t("All builds"); }
+
+    /** "Bitwig-6.1.7" → "6.1.7", for the mark beside a device when every build is shown. */
+    static String buildLabel(String build) { return build.startsWith("Bitwig-") ? build.substring(7) : build; }
+
     /** Items for the chosen build: those in it and those that serve every version. */
     static List<Item> visible(List<Item> all, String build) {
+        if (allBuilds().equals(build)) return all;
         return all.stream().filter(i -> i.build().isEmpty() || i.build().equals(build)).toList();
     }
 
@@ -441,7 +448,8 @@ final class Devices {
                     case 0 -> checked.contains(key(row.item()));
                     case 1 -> favourites.contains(key(row.item()));
                     case 2 -> row.item().type();
-                    case 3 -> row.item().name();
+                    case 3 -> allBuilds().equals(build()) && !row.item().build().isEmpty()
+                        ? row.item().name() + "   " + buildLabel(row.item().build()) : row.item().name();
                     default -> pulledReason(row.item()) != null && row.rank() != 2 ? "withdrawn|" + PatchbayLauncher.t("withdrawn")
                         : isLeftover(row.item()) ? "removed|" + PatchbayLauncher.t("removed") : switch (row.rank()) {
                         case 0 -> "update|" + PatchbayLauncher.t("update");
@@ -563,7 +571,11 @@ final class Devices {
                 onOff.keys(), progress); // ON / OFF under the categories; the connection is on the bottom bar
             add(Theme.listPage(PatchbayLauncher.t("Devices"), null, body, null, null), BorderLayout.CENTER);
 
-            buildBox.addActionListener(e -> { if (!filling) rebuild(); });
+            buildBox.addActionListener(e -> {
+                if (filling) return;
+                I18n.remember("devicesAllBuilds", String.valueOf(allBuilds().equals(build())));
+                rebuild();
+            });
             checkAllButton.addActionListener(e -> checkAll());
             installButton.addActionListener(e -> installChecked());
             switchButton.addActionListener(e -> {
@@ -581,6 +593,14 @@ final class Devices {
         }
 
         private String build() { return (String) buildBox.getSelectedItem(); }
+
+        /** The build whose folders go on Patchbay's Device Folders list: the chosen one, or with All builds the one for this Bitwig (two builds of a device share an ID). */
+        private String listedBuild() {
+            if (!allBuilds().equals(build())) return build();
+            TreeSet<String> builds = new TreeSet<>();
+            for (Item i : items) if (!i.build().isEmpty()) builds.add(i.build());
+            return builds.isEmpty() ? null : pickBuild(builds, bitwig);
+        }
 
         /** My gear (false) or Browse (true); see browse. */
         void browseMode(boolean on) {
@@ -644,8 +664,11 @@ final class Devices {
             String keep = build();
             filling = true;
             buildBox.removeAllItems();
+            if (builds.size() > 1) buildBox.addItem(allBuilds());
             for (String b : builds) buildBox.addItem(b);
-            if (!builds.isEmpty()) buildBox.setSelectedItem(keep != null && builds.contains(keep) ? keep : pickBuild(builds, detected));
+            if (keep == null && "true".equals(I18n.setting("devicesAllBuilds"))) keep = allBuilds();
+            boolean keepAll = allBuilds().equals(keep) && builds.size() > 1;
+            if (!builds.isEmpty()) buildBox.setSelectedItem(keepAll || keep != null && builds.contains(keep) ? keep : pickBuild(builds, detected));
             buildBox.setVisible(!builds.isEmpty());
             filling = false;
             setBusy(false, message);
@@ -1004,7 +1027,7 @@ final class Devices {
             try {
                 for (Item item : chosen) Devices.remove(item);
                 for (Item item : chosen) checked.remove(key(item));
-                register(foldersFor(visible(items, build())));
+                register(foldersFor(visible(items, listedBuild())));
                 status.setText(PatchbayLauncher.t("Uninstalled: ") + named(chosen));
             } catch (IOException ex) {
                 JOptionPane.showMessageDialog(this, String.valueOf(ex.getMessage()), "Patchbay Launcher", JOptionPane.ERROR_MESSAGE);
@@ -1016,7 +1039,7 @@ final class Devices {
             List<Item> picks = checkedRows().stream().filter(Panel::downloadable).map(Row::item).toList();
             if (picks.isEmpty()) return;
             if (!bitwigClosed()) return;
-            List<Item> shown = visible(items, build());
+            List<Item> shown = visible(items, listedBuild());
             setBusy(true, "");
             new Thread(() -> {
                 try {

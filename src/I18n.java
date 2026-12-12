@@ -494,6 +494,7 @@ final class I18n {
         add("Panel preview: ", "Panel-Vorschau: ", "Aperçu du panneau : ");
         add("Size", "Größe", "Taille");
         add("all", "alle", "toutes");
+        add("All builds", "Alle Builds", "Toutes les versions");
         add("Files in the repository", "Dateien im Repository", "Fichiers du dépôt");
         add("Releases", "Releases", "Versions publiées");
         add("Added by you · ", "Von dir hinzugefügt · ", "Ajouté par vous · ");
