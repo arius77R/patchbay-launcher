@@ -568,6 +568,8 @@ final class Sources {
         /** The source being edited, or a new one (id null). */
         private Source draft;
         private String draftGroup = MODS;
+        /** "Private repository" ticked in the form: the token window opens at once when there's no token. */
+        private boolean draftPrivate;
         /** Nothing picked yet: the form only says what to do; no row is marked. */
         private boolean idle = true;
         private final JTextField repoField = new JTextField();
@@ -1190,7 +1192,7 @@ final class Sources {
             edit.putClientProperty("small", true);
             edit.setFont(Theme.text(12f));
             edit.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("Edit ") + s.repo());
-            edit.addActionListener(e -> { idle = false; draft = s; draftGroup = s.group(); message.setText(""); rebuild(); });
+            edit.addActionListener(e -> { idle = false; draft = s; draftGroup = s.group(); draftPrivate = isPrivate(s.repo()); message.setText(""); rebuild(); });
             JPanel right = new JPanel(new GridBagLayout());
             right.setOpaque(false);
             right.add(edit);
@@ -1249,6 +1251,7 @@ final class Sources {
             idle = false;
             draft = null;
             draftGroup = group;
+            draftPrivate = false;
             repoField.setText("");
             filterField.setText(group.equals(PATCHBAY) ? Platform.releasePattern() : group.equals(MODS) ? "*.zip" : "");
             message.setText("");
@@ -1308,7 +1311,30 @@ final class Sources {
             add(col, Theme.label(PatchbayLauncher.t("GitHub repository (owner/name)"), Theme.text(12f), Theme.MUTED), 6);
             repoField.putClientProperty("JTextField.placeholderText", "polarity/bitwig-mods");
             repoField.getAccessibleContext().setAccessibleName(PatchbayLauncher.t("GitHub repository"));
-            add(col, repoField, 14);
+            add(col, repoField, 8);
+            JCheckBox priv = new JCheckBox(PatchbayLauncher.t("Private repository"), draftPrivate);
+            priv.setOpaque(false);
+            priv.setForeground(Theme.TEXT);
+            priv.setFont(Theme.text(13f));
+            priv.addActionListener(e -> {
+                draftPrivate = priv.isSelected();
+                buildForm();
+                // ticked without a token: the token window opens at once
+                if (draftPrivate && !GitHubToken.present())
+                    GitHubToken.ask(SwingUtilities.getWindowAncestor(this), this::buildForm);
+            });
+            add(col, priv, draftPrivate ? 4 : 14);
+            if (draftPrivate) {
+                if (GitHubToken.present()) {
+                    add(col, Theme.wrapped(PatchbayLauncher.t("Your GitHub token is saved in Settings and is used for this source."), 214, Theme.MUTED, 12f), 14);
+                } else {
+                    add(col, Theme.wrapped(PatchbayLauncher.t("A private repository needs a GitHub token. It is saved in Settings."), 214, Theme.MUTED, 12f), 6);
+                    JButton token = Theme.button(PatchbayLauncher.t("Add token…"), "secondary");
+                    token.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
+                    token.addActionListener(e -> GitHubToken.ask(SwingUtilities.getWindowAncestor(this), this::buildForm));
+                    add(col, token, 14);
+                }
+            }
 
             add(col, Theme.label(PatchbayLauncher.t("Where files come from"), Theme.text(12f), Theme.MUTED), 6);
             add(col, Theme.label(inRepository(draftGroup)

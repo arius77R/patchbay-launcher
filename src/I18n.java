@@ -338,6 +338,9 @@ final class I18n {
             "Dieses Repository gibt es nicht, oder es ist privat. Für ein privates Repository füge dein GitHub-Token unter Einstellungen › GitHub-Token hinzu.",
             "Ce dépôt n'existe pas, ou il est privé. Pour un dépôt privé, ajoutez votre jeton GitHub dans Réglages › Jeton GitHub.");
         add("Add token…", "Token hinzufügen…", "Ajouter un jeton…");
+        add("Private repository", "Privates Repository", "Dépôt privé");
+        add("Your GitHub token is saved in Settings and is used for this source.", "Dein GitHub-Token ist in den Einstellungen gespeichert und wird für diese Quelle verwendet.", "Votre jeton GitHub est enregistré dans les Réglages et sert pour cette source.");
+        add("A private repository needs a GitHub token. It is saved in Settings.", "Ein privates Repository braucht einen GitHub-Token. Er wird in den Einstellungen gespeichert.", "Un dépôt privé a besoin d'un jeton GitHub. Il est enregistré dans les Réglages.");
         add("Replace token…", "Token ersetzen…", "Remplacer le jeton…");
         add("A token is kept.", "Ein Token ist gespeichert.", "Un jeton est enregistré.");
         add("No token.", "Kein Token.", "Aucun jeton.");
