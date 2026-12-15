@@ -4,6 +4,8 @@
 
 A small desktop app for macOS, Windows and Linux that installs, updates and opens [Patchbay](https://github.com/shaboogen-dev/Patchbay), the mod loader for Bitwig Studio, without Terminal or a console window. It also downloads and updates mods, devices and themes from GitHub.
 
+> **0.9.20 is the last version.** Patchbay now does most of what the launcher did (updates, maps, mods, devices and themes from GitHub sources, its own Library), so the launcher ends here. When Patchbay 1.0 is out, use [Patchbay](https://github.com/shaboogen-dev/Patchbay) itself. 0.9.20 keeps working with Patchbay 0.36 until then.
+
 > **Official source.** The official Patchbay Launcher is only published at [github.com/arius77R/patchbay-launcher](https://github.com/arius77R/patchbay-launcher). Other copies or renamed versions are not made or supported by me.
 
 > **Unofficial, made and supported by [Marius R (arius77R)](https://github.com/arius77R).** Patchbay Launcher is a separate project from Patchbay: it is not made by the authors of Patchbay, the mods or the devices it downloads, nor by Bitwig GmbH. **Questions and problems with the launcher go to this repository's [Issues](../../issues)**, not to Patchbay. Bitwig and Bitwig Studio are trademarks of Bitwig GmbH.

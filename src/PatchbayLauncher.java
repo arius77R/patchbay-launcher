@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.19-zacchino.3";
+    static final String VERSION = "0.9.20";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -733,8 +733,8 @@ public final class PatchbayLauncher {
         return page;
     }
 
-    // ---- Explore (Zacchino version, test only) ----
-    private final JButton backToExplore = Theme.button("← " + t("Back to Explore"), "secondary");
+    // ---- Explore ----
+    private final JButton backToExplore = Theme.button("← " + t("Back to Explore"), "accent");
     private Explore explore;
     private JComponent explorePage() {
         explore = new Explore(modsPanel, devicesPanel, themesPanel, new Explore.Actions() {
@@ -786,7 +786,7 @@ public final class PatchbayLauncher {
         boolean library = key.equals("gear") || key.equals("browse");
         cards.show(content, library ? "library" : key);
         barStatuses.show(barStatus, library ? shownKind : "none");
-        String lit = key.equals("browse") ? "explore" : key; // Zacchino version: Browse is Explore's results
+        String lit = key.equals("browse") ? "explore" : key; // Browse is Explore's results
         for (Map.Entry<String, JButton> e : nav.entrySet()) {
             e.getValue().putClientProperty("current", e.getKey().equals(lit));
             e.getValue().repaint();
@@ -917,7 +917,7 @@ public final class PatchbayLauncher {
 
         // in the middle: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
         JPanel tabs = Theme.tabStrip(t("Sections"));
-        String[][] items = { { "explore", "Explore" }, { "gear", "My Library" }, { "sources", t("Sources") } }; // Zacchino version: Explore first, Browse is its results
+        String[][] items = { { "explore", t("Explore") }, { "gear", t("My Library") }, { "sources", t("Sources") } }; // Explore first, Browse is its results
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> select(it[0]));

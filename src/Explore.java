@@ -12,9 +12,9 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 /**
- * Explore (Zacchino version, test only): the marketplace front from Zacchino's design (patchbay-launcher-design PR #1).
- * Heroes, Top charts and Highlights, drawn from explore.sample.json bundled in the jar; names, authors and descriptions
- * come from the launcher's own mod list. Typing in Search or opening an item goes to Browse, the existing list.
+ * Explore: the marketplace front from Zacchino's design (patchbay-launcher-design PR #1).
+ * Heroes, Top charts and Highlights. Downloads and dates come from the mod sources' releases on GitHub; names, authors
+ * and descriptions come from the launcher's own mod list. Typing in Search or opening an item goes to Browse, the existing list.
  */
 final class Explore extends JPanel {
     /** What the page asks the launcher to do. */
@@ -170,9 +170,9 @@ final class Explore extends JPanel {
     private static String ago(Instant at) {
         long min = Math.max(0, Duration.between(at, Instant.now()).toMinutes());
         if (min < 1) return PatchbayLauncher.t("just now");
-        if (min < 60) return min + " min ago";
-        if (min < 48 * 60) return (min / 60) + " h ago";
-        return (min / (24 * 60)) + " d ago";
+        if (min < 60) return PatchbayLauncher.t("{n} min ago").replace("{n}", String.valueOf(min));
+        if (min < 48 * 60) return PatchbayLauncher.t("{n} h ago").replace("{n}", String.valueOf(min / 60));
+        return PatchbayLauncher.t("{n} d ago").replace("{n}", String.valueOf(min / (24 * 60)));
     }
 
     /** The mods on the launcher's list, with their numbers, the given order; only those the list holds. */
@@ -202,7 +202,7 @@ final class Explore extends JPanel {
         heroRow.add(hero(featured, "FEATURED", featured == null ? "" : count(featured.downloads()) + " " + PatchbayLauncher.t("downloads") + " · " + PatchbayLauncher.t("updated") + " " + ago(featured.last()), "waves"));
         add(heroRow, 0);
 
-        add(caption("TOP CHARTS"), 22);
+        add(caption(PatchbayLauncher.t("TOP CHARTS")), 22);
         JPanel tops = new JPanel(new GridLayout(1, 3, 16, 0));
         tops.setOpaque(false);
         tops.add(topMods());
@@ -210,13 +210,11 @@ final class Explore extends JPanel {
         tops.add(recent());
         add(tops, 8);
 
-        add(caption("HIGHLIGHTS"), 22);
-        JPanel hl = new JPanel(new GridLayout(2, 2, 16, 16));
+        add(caption(PatchbayLauncher.t("HIGHLIGHTS")), 22);
+        JPanel hl = new JPanel(new GridLayout(1, 2, 16, 0));
         hl.setOpaque(false);
         hl.add(themeOfMonth());
         hl.add(tutorial());
-        hl.add(community());
-        hl.add(wishlist());
         add(hl, 8);
         body.revalidate();
         body.repaint();
@@ -243,7 +241,7 @@ final class Explore extends JPanel {
         JPanel card = new Pattern(style, seed);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(new EmptyBorder(16, 18, 16, 18));
-        JLabel tag = new Pill(badge);
+        JLabel tag = new Pill(PatchbayLauncher.t(badge));
         JLabel reason = Theme.label(b == null ? PatchbayLauncher.t("Counting downloads…") : why, Theme.text(12f), Theme.MUTED);
         JPanel head = Theme.row(8, tag, reason);
         JLabel title = Theme.label(b == null ? "" : b.name(), Theme.bold(18f), Theme.STRONG);
@@ -374,7 +372,7 @@ final class Explore extends JPanel {
             row.setBorder(new EmptyBorder(3, 2, 3, 2));
             rows.add(row);
         }
-        return chart(new Glyph("clock", 14, Theme.ACCENT), PatchbayLauncher.t("Recently updated"), "Top 10", rows, null, null);
+        return chart(new Glyph("clock", 14, Theme.ACCENT), PatchbayLauncher.t("Recently updated"), PatchbayLauncher.t("Top 10"), rows, null, null);
     }
 
     // ---------- highlights ----------
@@ -429,8 +427,8 @@ final class Explore extends JPanel {
                 g.drawRect(0, 0, getWidth() - 1, getHeight() - 1);
             }
         };
-        return highlight(strip, "THEME OF THE MONTH", t == null ? PatchbayLauncher.t("Loading themes…") : t[0],
-            t == null ? "" : "by " + Theme.owner(t[1]), small(PatchbayLauncher.t("View theme"), "secondary", () -> actions.open("browse:themes")));
+        return highlight(strip, PatchbayLauncher.t("THEME OF THE MONTH"), t == null ? PatchbayLauncher.t("Loading themes…") : t[0],
+            t == null ? "" : PatchbayLauncher.t("by") + " " + Theme.owner(t[1]), small(PatchbayLauncher.t("View theme"), "secondary", () -> actions.open("browse:themes")));
     }
 
     private JComponent iconBox(String glyph) {
@@ -451,21 +449,9 @@ final class Explore extends JPanel {
     }
 
     private JComponent tutorial() {
-        return highlight(iconBox("book"), "TUTORIAL", PatchbayLauncher.t("Getting started"),
+        return highlight(iconBox("book"), PatchbayLauncher.t("TUTORIAL"), PatchbayLauncher.t("Getting started"),
             PatchbayLauncher.t("Install mods, devices and themes, and start Bitwig with them, step by step."),
             small(PatchbayLauncher.t("Read the guide") + " ↗", "secondary", () -> actions.open("guide")));
-    }
-
-    private JComponent community() {
-        return highlight(iconBox("chat"), "COMMUNITY", PatchbayLauncher.t("Bitwig Discord"),
-            PatchbayLauncher.t("Ask questions, share mods and get help from other users."),
-            small(PatchbayLauncher.t("Open Discord") + " ↗", "primary", () -> actions.url(PatchbayLauncher.DISCORD)));
-    }
-
-    private JComponent wishlist() {
-        return highlight(iconBox("heart"), "WISHLIST", PatchbayLauncher.t("Ideas for new mods"),
-            PatchbayLauncher.t("See and vote on what people ask for on bitwish.top."),
-            small(PatchbayLauncher.t("Open wishlist") + " ↗", "secondary", () -> actions.url("https://bitwish.top/top")));
     }
 
     // ---------- small parts ----------
@@ -659,17 +645,8 @@ final class Explore extends JPanel {
                 case "rise" -> { p.moveTo(5, 4); p.lineTo(19, 4); p.moveTo(12, 20); p.lineTo(12, 8); p.moveTo(7, 13); p.lineTo(12, 8); p.lineTo(17, 13); }
                 case "download" -> { p.moveTo(12, 4); p.lineTo(12, 15); p.moveTo(7, 10); p.lineTo(12, 15); p.lineTo(17, 10); p.moveTo(5, 20); p.lineTo(19, 20); }
                 case "clock" -> { p.append(new java.awt.geom.Ellipse2D.Float(3, 3, 18, 18), false); p.moveTo(12, 7); p.lineTo(12, 12); p.lineTo(15.5, 14); }
-                case "heart" -> {
-                    p.moveTo(12, 20);
-                    p.curveTo(4, 14, 2, 9, 6, 5.5);
-                    p.curveTo(9, 3.5, 11.5, 5.5, 12, 7.5);
-                    p.curveTo(12.5, 5.5, 15, 3.5, 18, 5.5);
-                    p.curveTo(22, 9, 20, 14, 12, 20);
-                }
                 case "book" -> { p.moveTo(12, 6.5); p.curveTo(9, 4.5, 6, 4.5, 3, 5.5); p.lineTo(3, 19); p.curveTo(6, 18, 9, 18, 12, 20); p.curveTo(15, 18, 18, 18, 21, 19);
                     p.lineTo(21, 5.5); p.curveTo(18, 4.5, 15, 4.5, 12, 6.5); p.lineTo(12, 20); }
-                case "chat" -> { p.moveTo(4, 5); p.lineTo(20, 5); p.lineTo(20, 16); p.lineTo(10, 16); p.lineTo(6, 20); p.lineTo(6, 16); p.lineTo(4, 16); p.closePath();
-                    p.moveTo(8, 10.5); p.lineTo(16, 10.5); }
                 case "modulator" -> { p.moveTo(3, 12); p.curveTo(6, 3, 9, 3, 12, 12); p.curveTo(15, 21, 18, 21, 21, 12); }
                 case "note-fx" -> { p.append(new java.awt.geom.Ellipse2D.Float(4, 14, 6, 6), false); p.moveTo(10, 17); p.lineTo(10, 5); p.lineTo(17, 8); p.moveTo(17, 12); p.lineTo(21, 12); p.moveTo(19, 10); p.lineTo(19, 14); }
                 case "audio-fx" -> { p.moveTo(4, 9); p.lineTo(4, 15); p.moveTo(20, 9); p.lineTo(20, 15); p.append(new java.awt.geom.Rectangle2D.Float(8, 6, 8, 12), false); }

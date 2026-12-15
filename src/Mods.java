@@ -971,7 +971,7 @@ final class Mods {
             return info == null || info.author() == null ? "" : info.author();
         }
 
-        // ---- Explore (Zacchino version): what the front page reads from this list ----
+        // ---- Explore: what the front page reads from this list ----
         /** One mod as Explore shows it. */
         record Brief(String id, String name, String author, String version, String description, String category, boolean installed, boolean update) { }
         private final List<Runnable> changed = new ArrayList<>();
@@ -1696,7 +1696,7 @@ final class Mods {
 
         /** The rows the Show filter lets through, mods that can run first, then updates, installed, new; and the counts. */
         private void refilter() {
-            for (Runnable r : changed) r.run(); // Explore (Zacchino version) draws from the same list
+            for (Runnable r : changed) r.run(); // Explore draws from the same list
             String keep = table.getSelectedRow() >= 0 && table.getSelectedRow() < rows.size() ? rows.get(table.getSelectedRow()).id() : null;
             int show = showChoice();
             boolean bundledShown = "true".equals(String.valueOf(I18n.setting("showPatchbayMods")));

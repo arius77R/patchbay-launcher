@@ -537,6 +537,7 @@ public final class Theme {
                 case "bare" -> { bg = null; line = null; } // only its icon and words
                 case "primary" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? ACCENT_SEL : CONTROL; line = b.isEnabled() ? ACCENT : HAIR; }
                 case "danger" -> { bg = !b.isEnabled() ? DISABLED : m.isRollover() ? DANGER_HOVER : CONTROL; line = b.isEnabled() ? CTRL : HAIR; }
+                case "accent" -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? ACCENT : HAIR; } // Accent Button: an orange 1 px line
                 default -> { bg = !b.isEnabled() ? DISABLED : m.isPressed() ? HEAD : m.isRollover() ? CONTROL_HOVER : CONTROL; line = b.isEnabled() ? CTRL : HAIR; }
             }
             if (bg != null) { g2.setColor(bg); g2.fillRoundRect(0, 0, w, h, 6, 6); }

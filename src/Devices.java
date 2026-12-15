@@ -512,7 +512,7 @@ final class Devices {
         private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
-        /** Explore's search (Zacchino version): the words go into this list's Search field. */
+        /** Explore's search: the words go into this list's Search field. */
         void search(String words) {
             if (!searchField.getText().equals(words)) searchField.setText(words);
             searchField.requestFocusInWindow();
@@ -705,7 +705,7 @@ final class Devices {
         /** A list read (or, offline, only the files on disk): the builds in the picker, then the rows. */
         private void listed(List<Item> found, Map<String, String> pulled, String detected, String message) {
             items = found;
-            listedHooks.forEach(Runnable::run); // Explore (Zacchino version) counts the types again
+            listedHooks.forEach(Runnable::run); // Explore counts the types again
             withdrawn = pulled;
             bitwig = detected;
             TreeSet<String> builds = new TreeSet<>();

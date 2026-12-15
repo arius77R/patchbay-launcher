@@ -971,6 +971,44 @@ final class I18n {
         add("No sound from your audio interface in Bitwig started from the launcher? System Settings › Privacy & Security › Microphone → turn on Patchbay Launcher.",
             "Kein Ton vom Audio-Interface in Bitwig, das vom Launcher gestartet wurde? Systemeinstellungen › Datenschutz und Sicherheit › Mikrofon → Patchbay Launcher einschalten.",
             "Pas de son de votre interface audio dans Bitwig lancé depuis le launcher ? Réglages Système › Confidentialité et sécurité › Microphone → activer Patchbay Launcher.");
+
+        // 0.9.20: Explore
+        add("Explore", "Entdecken", "Découvrir");
+        add("My Library", "Meine Bibliothek", "Ma bibliothèque");
+        add("Back to Explore", "Zurück zu Entdecken", "Retour à Découvrir");
+        add("Search mods, devices and themes", "Mods, Geräte und Themes suchen", "Rechercher mods, appareils et thèmes");
+        add("Filters", "Filter", "Filtres");
+        add("Counting downloads…", "Zähle Downloads…", "Comptage des téléchargements…");
+        add("Couldn't reach GitHub", "GitHub nicht erreichbar", "GitHub injoignable");
+        add("Updated", "Aktualisiert", "Mis à jour");
+        add("Downloads and dates counted from the sources' releases on GitHub", "Downloads und Daten aus den Releases der Quellen auf GitHub gezählt", "Téléchargements et dates comptés depuis les releases des sources sur GitHub");
+        add("just now", "gerade eben", "à l'instant");
+        add("{n} min ago", "vor {n} Min.", "il y a {n} min");
+        add("{n} h ago", "vor {n} Std.", "il y a {n} h");
+        add("{n} d ago", "vor {n} T.", "il y a {n} j");
+        add("NEW", "NEU", "NOUVEAU");
+        add("FEATURED", "EMPFOHLEN", "À LA UNE");
+        add("downloads", "Downloads", "téléchargements");
+        add("updated", "aktualisiert", "mis à jour");
+        add("Open", "Öffnen", "Ouvrir");
+        add("Get", "Holen", "Obtenir");
+        add("TOP CHARTS", "CHARTS", "CLASSEMENTS");
+        add("Top 5 mods", "Top 5 Mods", "Top 5 des mods");
+        add("Downloads on GitHub", "Downloads auf GitHub", "Téléchargements sur GitHub");
+        add("See all mods", "Alle Mods", "Tous les mods");
+        add("By type", "Nach Typ", "Par type");
+        add("See all devices", "Alle Geräte", "Tous les appareils");
+        add("Recently updated", "Kürzlich aktualisiert", "Mis à jour récemment");
+        add("Top 10", "Top 10", "Top 10");
+        add("HIGHLIGHTS", "HIGHLIGHTS", "À DÉCOUVRIR");
+        add("THEME OF THE MONTH", "THEME DES MONATS", "THÈME DU MOIS");
+        add("Loading themes…", "Lade Themes…", "Chargement des thèmes…");
+        add("by", "von", "par");
+        add("View theme", "Theme ansehen", "Voir le thème");
+        add("TUTORIAL", "ANLEITUNG", "TUTORIEL");
+        add("Getting started", "Erste Schritte", "Premiers pas");
+        add("Install mods, devices and themes, and start Bitwig with them, step by step.", "Mods, Geräte und Themes installieren und Bitwig damit starten, Schritt für Schritt.", "Installez mods, appareils et thèmes, et lancez Bitwig avec eux, pas à pas.");
+        add("Read the guide", "Anleitung lesen", "Lire le guide");
     }
 
     /** "<mod> needs <id> [min version]" in the language in use; installedVersion is null when the needed mod is absent. */
