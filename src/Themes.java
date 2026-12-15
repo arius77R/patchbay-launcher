@@ -568,6 +568,11 @@ final class Themes {
         private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
+        private final List<Runnable> listedHooks = new ArrayList<>();
+        /** Explore draws again when the theme list has come. */
+        void onListed(Runnable r) { listedHooks.add(r); }
+        /** For Explore's Theme of the month: the themes from sources, as name and repository. */
+        List<String[]> named() { return items.stream().filter(i -> !i.isLocal()).map(i -> new String[] { i.name(), i.repo() }).toList(); }
         private boolean busy, loaded;
         private String shownPreview;
         /** A theme to select at the next rebuild (the one just added from a file). */
@@ -623,7 +628,7 @@ final class Themes {
                 try {
                     List<String> failed = new ArrayList<>();
                     List<Item> found = fetch(failed);
-                    SwingUtilities.invokeLater(() -> { items = found; setBusy(false, failedNote(failed)); rebuild(); });
+                    SwingUtilities.invokeLater(() -> { items = found; setBusy(false, failedNote(failed)); rebuild(); listedHooks.forEach(Runnable::run); });
                 } catch (IOException | RuntimeException ex) {
                     // GitHub couldn't be read: the installed themes are still listed (rebuild adds the ones on disk)
                     SwingUtilities.invokeLater(() -> { items = List.of(); setBusy(false, String.valueOf(ex.getMessage())); rebuild(); });

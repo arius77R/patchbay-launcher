@@ -971,6 +971,40 @@ final class Mods {
             return info == null || info.author() == null ? "" : info.author();
         }
 
+        // ---- Explore (Zacchino version): what the front page reads from this list ----
+        /** One mod as Explore shows it. */
+        record Brief(String id, String name, String author, String version, String description, String category, boolean installed, boolean update) { }
+        private final List<Runnable> changed = new ArrayList<>();
+        /** Runs after each change of the list or of what is known about a mod. */
+        void onChange(Runnable r) { changed.add(r); }
+        /** The mod with this id as the list knows it now; null when no source offers it and it isn't installed. */
+        Brief brief(String id) {
+            for (Row r : all) if (r.id().equals(id)) return briefOf(r);
+            return null;
+        }
+        /** Every mod on the list, installed or not. */
+        List<Brief> briefs() { return all.stream().map(this::briefOf).toList(); }
+        private Brief briefOf(Row r) {
+            Info info = infos.get(r.id());
+            String name = nameOf(r);
+            String version = r.available() != null ? r.available().version() : r.installed();
+            return new Brief(r.id(), name, authorOrOwner(r), version == null ? "" : version,
+                info == null || info.description() == null ? "" : info.description(), Categories.of(name), r.installed() != null, r.rank() == 0);
+        }
+        /** Explore's search: the words go into this list's Search field. */
+        void search(String words) {
+            if (!searchField.getText().equals(words)) searchField.setText(words);
+            searchField.requestFocusInWindow();
+            searchField.setCaretPosition(words.length());
+        }
+        /** Explore opens a mod: the list (in Browse) selects it. */
+        void reveal(String id) {
+            revealId = id;
+            if (!searchField.getText().isEmpty()) searchField.setText("");
+            refilter();
+            revealId = null;
+        }
+
         /** updatesFound gets the number of installed mods with a newer version each time the list is rebuilt. */
         Panel(Consumer<Integer> updatesFound) {
             super(new BorderLayout());
@@ -1662,6 +1696,7 @@ final class Mods {
 
         /** The rows the Show filter lets through, mods that can run first, then updates, installed, new; and the counts. */
         private void refilter() {
+            for (Runnable r : changed) r.run(); // Explore (Zacchino version) draws from the same list
             String keep = table.getSelectedRow() >= 0 && table.getSelectedRow() < rows.size() ? rows.get(table.getSelectedRow()).id() : null;
             int show = showChoice();
             boolean bundledShown = "true".equals(String.valueOf(I18n.setting("showPatchbayMods")));

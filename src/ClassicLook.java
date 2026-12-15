@@ -88,7 +88,16 @@ final class ClassicLook {
         return entry("colours", id) != null ? id : "default";
     }
 
-    static Palette palette(String theme, boolean dark, String colour) {
+    static Palette palette(String theme, boolean dark, String colour) { return palette(theme, dark, colour, null); }
+
+    /** The palette with the user's own changes (ClassicCustom) laid over it: effects, colours of single tokens. */
+    static Palette palette(String theme, boolean dark, String colour, ClassicCustom custom) {
+        Palette p = base(theme, dark, colour);
+        if (custom != null) custom.apply(p);
+        return p;
+    }
+
+    private static Palette base(String theme, boolean dark, String colour) {
         Map<String, Object> t = entry("themes", themeId(theme));
         Palette p = new Palette();
         p.style = switch (Mods.Json.text(t, "style")) { case "gel" -> Style.GEL; case "glass" -> Style.GLASS; default -> Style.BEVEL; };
@@ -117,35 +126,90 @@ final class ClassicLook {
         p.set("selection", colour);
         p.set("selectionText", contrast(colour, Color.WHITE) >= contrast(colour, Color.BLACK) ? Color.WHITE : Color.BLACK);
         p.set("wave", p.dark ? brighter(colour, .5f) : colour);
-        float[] hsb = Color.RGBtoHSB(colour.getRed(), colour.getGreen(), colour.getBlue(), null);
+        float[] hsb = hsb(colour);
         float strength = Math.min(1f, hsb[1] * 2f);
         List<String> tinted = new ArrayList<>(List.of("title1", "title2", "border"));
         if (p.style != Style.BEVEL) tinted.add("buttonOutline");
         if (p.style != Style.BEVEL) tinted.add("titleButton");
         if (p.style == Style.GLASS) tinted.addAll(List.of("hover", "hoverTop", "hoverBottom"));
         for (String key : tinted) p.set(key, tint(original.get(key), hsb[0], strength));
+        fixTitleText(p);
+        return p;
+    }
+
+    /** Black or white title words when the colours behind them would make the set ones hard to read. */
+    static void fixTitleText(Palette p) {
         Color title = p.get("titleText");
         if (Math.min(contrast(title, p.get("title1")), contrast(title, p.get("title2"))) < 3) {
             double white = Math.min(contrast(Color.WHITE, p.get("title1")), contrast(Color.WHITE, p.get("title2")));
             double black = Math.min(contrast(Color.BLACK, p.get("title1")), contrast(Color.BLACK, p.get("title2")));
             p.set("titleText", white >= black ? Color.WHITE : Color.BLACK);
         }
-        return p;
+    }
+
+    /** A colour of one's own as the accent: the selection, its words and the wave follow it. */
+    static void setSelection(Palette p, Color colour) {
+        p.set("selection", colour);
+        p.set("selectionText", contrast(colour, Color.WHITE) >= contrast(colour, Color.BLACK) ? Color.WHITE : Color.BLACK);
+        p.set("wave", p.dark ? brighter(colour, .5f) : colour);
+    }
+
+    /** Hue, saturation and brightness as Classic Look's reference computes them (single precision, whole numbers rounded), so the colours match. */
+    static float[] hsb(Color c) {
+        int r = c.getRed(), g = c.getGreen(), b = c.getBlue(), hi = Math.max(r, Math.max(g, b)), lo = Math.min(r, Math.min(g, b));
+        float[] out = new float[3];
+        if (hi <= 0) return out;
+        out[1] = (float) (hi - lo) / hi;
+        if (out[1] > 0) {
+            float hue = 0;
+            if (hi != lo) {
+                float inv = 1f / (hi - lo), red = (hi - r) * inv, green = (hi - g) * inv, blue = (hi - b) * inv;
+                hue = r == hi ? blue - green : g == hi ? 2f + red - blue : 4f + green - red;
+                hue *= 1f / 6f;
+                if (hue < 0) hue += 1f;
+            }
+            out[0] = hue;
+        }
+        out[2] = hi / 255f;
+        return out;
+    }
+
+    /** Rounds to the nearest whole number, halves to the even one (the reference's byte conversion). */
+    private static int even(float x) {
+        int fl = (int) Math.floor(x);
+        float d = x - fl;
+        return d < .5f ? fl : d > .5f ? fl + 1 : fl % 2 == 0 ? fl : fl + 1;
+    }
+
+    static Color fromHsb(float h, float s, float v) {
+        v = Math.min(255f, Math.max(0f, v * 255f));
+        int iv = even(v);
+        if (s <= 0) return new Color(iv, iv, iv);
+        s = Math.min(1f, s);
+        h = (h - (float) Math.floor(h)) * 360f / 60f;
+        float fr = h - (float) Math.floor(h);
+        int x = even(v * (1f - s)), up = even(v * (1f - s * (1f - fr))), down = even(v * (1f - s * fr));
+        if (h < 1) return new Color(iv, up, x);
+        if (h < 2) return new Color(down, iv, x);
+        if (h < 3) return new Color(x, iv, up);
+        if (h < 4) return new Color(x, down, iv);
+        if (h < 5) return new Color(up, x, iv);
+        return new Color(iv, x, down);
     }
 
     /** c in another hue at the same luminance, so it is as light to the eye as before. */
     private static Color tint(Color c, float hue, float strength) {
-        float saturation = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null)[1] * strength;
-        double target = luminance(c);
-        boolean fade = luminance(Color.getHSBColor(hue, saturation, 1f)) < target;
+        float saturation = hsb(c)[1] * strength;
+        double target = contrast(c, Color.BLACK);
+        boolean fade = contrast(fromHsb(hue, saturation, 1f), Color.BLACK) < target;
         float low = 0f, high = 1f;
         for (int i = 0; i < 16; i++) {
-            float mid = (low + high) / 2;
-            Color trial = fade ? Color.getHSBColor(hue, saturation * (1 - mid), 1f) : Color.getHSBColor(hue, saturation, mid);
-            if (luminance(trial) < target) low = mid; else high = mid;
+            float mid = (low + high) * .5f;
+            Color trial = fade ? fromHsb(hue, saturation * (1 - mid), 1f) : fromHsb(hue, saturation, mid);
+            if (contrast(trial, Color.BLACK) < target) low = mid; else high = mid;
         }
-        float x = (low + high) / 2;
-        return fade ? Color.getHSBColor(hue, saturation * (1 - x), 1f) : Color.getHSBColor(hue, saturation, x);
+        float x = (low + high) * .5f;
+        return fade ? fromHsb(hue, saturation * (1 - x), 1f) : fromHsb(hue, saturation, x);
     }
 
     // ---------- colour arithmetic ----------
@@ -162,13 +226,15 @@ final class ClassicLook {
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
 
+    /** The spec's arithmetic, in single precision with the fraction cut off, so every port gets the same numbers. */
     static Color darker(Color c, float a) {
-        return new Color(Math.round(c.getRed() / (1 + a)), Math.round(c.getGreen() / (1 + a)), Math.round(c.getBlue() / (1 + a)));
+        float k = 1f / (1f + a);
+        return new Color((int) (k * c.getRed()), (int) (k * c.getGreen()), (int) (k * c.getBlue()));
     }
 
     static Color brighter(Color c, float a) {
-        return new Color(Math.round(255 - (255 - c.getRed()) / (1 + a)), Math.round(255 - (255 - c.getGreen()) / (1 + a)),
-            Math.round(255 - (255 - c.getBlue()) / (1 + a)));
+        float k = 1f / (1f + a);
+        return new Color((int) (255f - k * (255 - c.getRed())), (int) (255f - k * (255 - c.getGreen())), (int) (255f - k * (255 - c.getBlue())));
     }
 
     /** a with share t of b. */
@@ -180,6 +246,8 @@ final class ClassicLook {
     // ---------- the current palette and the two primitives ----------
 
     static Palette pal;
+    /** The user's own changes, as laid over pal (Theme.Look.CLASSIC sets both). */
+    static ClassicCustom custom = new ClassicCustom();
     static Color c(String token) { return pal.get(token); }
     static boolean bevel() { return pal.style == Style.BEVEL; }
 
@@ -209,6 +277,7 @@ final class ClassicLook {
             Color line = c(sunken ? "border" : "shadow");
             ring(g, x, y, w, h, line, line);
         }
+        if (sunken && w > 24 && h > 16) fieldShade(g, x + 1, y + 1, w - 2, h - 2);
     }
 
     /** The surface of a button or a thumb. */
@@ -259,6 +328,66 @@ final class ClassicLook {
             g2.setStroke(new BasicStroke(1.5f));
             g2.draw(new java.awt.geom.RoundRectangle2D.Float(x + 1.75f, y + 1.75f, w - 3.5f, h - 3.5f, 4, 4));
         }
+        g2.dispose();
+    }
+
+    /** What a selection is drawn from (THEMING.md, "Selection and backgrounds"); the numbers every port shares. */
+    record SelectionLook(Color top, Color bottom, Color outline, float rimAlpha, float glossAlpha) { }
+
+    static SelectionLook selectionLook(Palette p, boolean active) {
+        java.util.function.Function<String, Float> fx = n -> p.effects.getOrDefault(n, 0f);
+        Color selection = p.get("selection"), face = p.get("face");
+        Color base = selection;
+        if (!active) {
+            float[] hsb = hsb(selection);
+            base = mix(fromHsb(hsb[0], hsb[1] * .3f, hsb[2]), face, fx.apply("inactiveSelection"));
+        }
+        float lift = fx.apply("selectionLift"), sink = fx.apply("selectionSink"), outline = fx.apply("selectionOutline");
+        float dim = p.dark ? .5f : 1f;
+        return new SelectionLook(lift > 0 ? brighter(base, lift) : base, sink > 0 ? darker(base, sink) : base,
+            darker(base, outline * (active ? 1f : .625f)), // equal to base when the style has no outline: drawn only for outline > 0
+            fx.apply("selectionRim") * dim, fx.apply("selectionGloss") * dim);
+    }
+
+    /**
+     * A selected row, menu item or bar: a soft gradient between the corners with a line along the top (gel) or a rim
+     * and a gloss (glass), and a thin outline; flat in bevel. Not focused: muted.
+     */
+    static void selection(Graphics g, int x, int y, int w, int h, boolean active) {
+        SelectionLook s = selectionLook(pal, active);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        int arc = Math.round(fx("radius")) * 2;
+        g2.setPaint(new GradientPaint(x, y, s.top(), x, y + h, s.bottom()));
+        java.awt.geom.RoundRectangle2D.Float body = new java.awt.geom.RoundRectangle2D.Float(x + .5f, y + .5f, w - 1, h - 1, arc, arc);
+        g2.fill(body);
+        if (s.glossAlpha() > 0) {
+            Shape saved = g2.getClip();
+            g2.clip(body);
+            g2.setColor(white(s.glossAlpha()));
+            g2.fillRect(x, y, w, h / 2);
+            g2.setClip(saved);
+        }
+        if (s.rimAlpha() > 0) {
+            g2.setColor(white(s.rimAlpha()));
+            if (pal.style == Style.GLASS) g2.draw(new java.awt.geom.RoundRectangle2D.Float(x + 1.5f, y + 1.5f, w - 3, h - 3, Math.max(0, arc - 2), Math.max(0, arc - 2)));
+            else g2.drawLine(x + arc / 2, y + 1, x + w - 1 - arc / 2, y + 1);
+        }
+        if (fx("selectionOutline") > 0) {
+            g2.setColor(s.outline());
+            g2.draw(body);
+        }
+        g2.dispose();
+    }
+
+    /** The shadow just inside the top edge of a sunken field, list or menu: it reads as sunken. */
+    static void fieldShade(Graphics g, int x, int y, int w, int h) {
+        float shade = fx("fieldShade") * (pal.dark ? 3.75f : 1f);
+        if (shade <= 0) return;
+        shade = Math.min(1f, shade);
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.setPaint(new GradientPaint(x, y, new Color(0, 0, 0, Math.round(255 * shade)), x, y + 6, new Color(0, 0, 0, 0)));
+        g2.fillRect(x, y, w, Math.min(6, h));
         g2.dispose();
     }
 
@@ -330,8 +459,8 @@ final class ClassicLook {
     }
 
     static Color faded(Color c) {
-        float[] hsb = Color.RGBtoHSB(c.getRed(), c.getGreen(), c.getBlue(), null);
-        return Color.getHSBColor(hsb[0], hsb[1] * .3f, hsb[2]);
+        float[] hsb = hsb(c);
+        return fromHsb(hsb[0], hsb[1] * .3f, hsb[2]);
     }
 
     /** A tick in a 13 x 13 box. */
@@ -340,7 +469,8 @@ final class ClassicLook {
         g.fillRect(x, y, 13, 13);
         edge(g, x, y, 13, 13, true);
         if (!on) return;
-        g.setColor(enabled ? c("text") : mix(c("text"), c("window"), .5f));
+        Color ink = bevel() ? c("text") : darker(c("selection"), .3f);
+        g.setColor(enabled ? ink : mix(ink, c("window"), .5f));
         for (int i = 0; i < 7; i++) g.fillRect(x + 3 + i, y + (i < 3 ? 5 + i : 9 - i), 1, 3);
     }
 
@@ -361,7 +491,8 @@ final class ClassicLook {
             g2.drawOval(x, y, 12, 12);
         }
         if (on) {
-            g2.setColor(c("text"));
+            if (bevel()) g2.setColor(c("text"));
+            else g2.setPaint(new GradientPaint(x, y + 4, brighter(c("selection"), .25f), x, y + 9, darker(c("selection"), .3f)));
             g2.fillOval(x + 4, y + 4, 5, 5);
         }
         g2.dispose();

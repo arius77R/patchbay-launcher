@@ -141,7 +141,14 @@
       "glow": 0,
       "titleSheen": 0,
       "windowSheen": 0,
-      "windowGradient": 0
+      "windowGradient": 0,
+      "selectionLift": 0,
+      "selectionSink": 0,
+      "selectionOutline": 0,
+      "selectionRim": 0,
+      "selectionGloss": 0,
+      "inactiveSelection": 0.55,
+      "fieldShade": 0
     },
     "gel": {
       "radius": 3,
@@ -151,7 +158,14 @@
       "glow": 0.6,
       "titleSheen": 0.18,
       "windowSheen": 0,
-      "windowGradient": 0.03
+      "windowGradient": 0.03,
+      "selectionLift": 0.18,
+      "selectionSink": 0.12,
+      "selectionOutline": 0.4,
+      "selectionRim": 0.33,
+      "selectionGloss": 0,
+      "inactiveSelection": 0.55,
+      "fieldShade": 0.08
     },
     "glass": {
       "radius": 3,
@@ -161,7 +175,14 @@
       "glow": 0.8,
       "titleSheen": 0.4,
       "windowSheen": 0.22,
-      "windowGradient": 0.06
+      "windowGradient": 0.06,
+      "selectionLift": 0.1,
+      "selectionSink": 0.15,
+      "selectionOutline": 0.4,
+      "selectionRim": 0.32,
+      "selectionGloss": 0.27,
+      "inactiveSelection": 0.55,
+      "fieldShade": 0.08
     }
   },
   "colours": [

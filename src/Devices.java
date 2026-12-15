@@ -512,6 +512,35 @@ final class Devices {
         private final Theme.Progress progress = new Theme.Progress();
         private final Map<String, BufferedImage> previews = new HashMap<>();
         private List<Item> items = List.of();
+        /** Explore's search (Zacchino version): the words go into this list's Search field. */
+        void search(String words) {
+            if (!searchField.getText().equals(words)) searchField.setText(words);
+            searchField.requestFocusInWindow();
+            searchField.setCaretPosition(words.length());
+        }
+        private final List<Runnable> listedHooks = new ArrayList<>();
+        /** Explore draws again when the device list has come. */
+        void onListed(Runnable r) { listedHooks.add(r); }
+        /** For Explore: how many devices of each type the list holds (one per name), most first. */
+        java.util.List<Map.Entry<String, Integer>> typeCounts() {
+            Map<String, java.util.Set<String>> by = new java.util.TreeMap<>();
+            for (Item i : items) by.computeIfAbsent(i.type() == null || i.type().isBlank() ? i.kind() : i.type(), k -> new java.util.HashSet<>()).add(i.name().toLowerCase(Locale.ROOT));
+            java.util.List<Map.Entry<String, Integer>> out = new java.util.ArrayList<>();
+            for (Map.Entry<String, java.util.Set<String>> e : by.entrySet()) out.add(Map.entry(e.getKey(), e.getValue().size()));
+            out.sort((x, y) -> y.getValue() - x.getValue());
+            return out;
+        }
+        /** Loads the list once if nothing asked for it yet (Explore shows its numbers). */
+        void preload() { if (items.isEmpty()) shown(); }
+        /** For Explore's Top devices: "Polarity · 2 builds" for a device by name, "" when the list doesn't hold it (yet). */
+        String line(String name) {
+            List<Item> same = items.stream().filter(i -> i.name().equalsIgnoreCase(name)).toList();
+            if (same.isEmpty()) return "";
+            String owner = Theme.owner(same.get(0).repo());
+            owner = owner.isEmpty() ? owner : Character.toUpperCase(owner.charAt(0)) + owner.substring(1);
+            long builds = same.stream().map(Item::build).distinct().count();
+            return owner + " · " + builds + (builds == 1 ? " build" : " builds");
+        }
         /** Devices their author withdrew because of problems: "repo file" to the reason. */
         private Map<String, String> withdrawn = Map.of();
         private String bitwig;
@@ -676,6 +705,7 @@ final class Devices {
         /** A list read (or, offline, only the files on disk): the builds in the picker, then the rows. */
         private void listed(List<Item> found, Map<String, String> pulled, String detected, String message) {
             items = found;
+            listedHooks.forEach(Runnable::run); // Explore (Zacchino version) counts the types again
             withdrawn = pulled;
             bitwig = detected;
             TreeSet<String> builds = new TreeSet<>();

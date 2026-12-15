@@ -105,7 +105,8 @@ public final class Theme {
          */
         CLASSIC("classic", false) {
             @Override void colours() {
-                ClassicLook.Palette p = ClassicLook.palette(classicTheme(), classicDark(), classicColour());
+                ClassicLook.custom = ClassicCustom.current();
+                ClassicLook.Palette p = ClassicLook.palette(classicTheme(), classicDark(), classicColour(), ClassicLook.custom);
                 ClassicLook.pal = p;
                 Color face = p.get("face"), window = p.get("window"), text = p.get("text");
                 TITLE = face; FRAME = face; WELL = face; HEAD = p.get("light");
@@ -281,16 +282,25 @@ public final class Theme {
     private static final java.util.Map<String, Font> FACES = new java.util.HashMap<>();
     /** A system font by name, made once. */
     private static Font face(String name) { return FACES.computeIfAbsent(name, n -> new Font(n, Font.PLAIN, 1)); }
+    /** Classic: the user's text size (percent) and, for words, their typeface. */
+    private static float sized(float size) { return look.classic() ? size * ClassicLook.custom.size / 100f : size; }
+    private static String ownFace() { return look.classic() && ClassicLook.custom.font != null ? installed(ClassicLook.custom.font) : null; }
+
     static Font text(float size) {
+        size = sized(size);
+        if (ownFace() != null) return face(ownFace()).deriveFont(size);
         if (look.face() != null) return face(look.face()).deriveFont(size - 1);
         return regular != null ? regular.deriveFont(size) : new Font(Font.SANS_SERIF, Font.PLAIN, Math.round(size));
     }
-    static Font medium(float size) { return look.face() == null && medium != null ? medium.deriveFont(size) : text(size); }
+    static Font medium(float size) { return look.face() == null && ownFace() == null && medium != null ? medium.deriveFont(sized(size)) : text(size); }
     static Font bold(float size) {
+        size = sized(size);
+        if (ownFace() != null) return new Font(ownFace(), Font.BOLD, 1).deriveFont(size);
         if (look.face() != null) return new Font(look.face(), Font.BOLD, 1).deriveFont(size - 1);
         return semibold != null ? semibold.deriveFont(size) : new Font(Font.SANS_SERIF, Font.BOLD, Math.round(size));
     }
     static Font mono(float size) {
+        size = sized(size);
         if (look.monoFace() != null) return face(look.monoFace()).deriveFont(size - 1);
         return mono != null ? mono.deriveFont(size) : new Font(Font.MONOSPACED, Font.PLAIN, Math.round(size));
     }
@@ -366,6 +376,7 @@ public final class Theme {
         d.put("MenuItem.font", new FontUIResource(text(13f)));
         d.put("MenuItem.border", new javax.swing.plaf.BorderUIResource(new EmptyBorder(5, 12, 5, 24)));
         d.put("MenuItem.acceleratorForeground", MUTED);
+        if (look.classic()) d.put("MenuItemUI", ClassicMenuItem.class.getName());
         d.put("Separator.foreground", HAIR);
         d.put("Separator.background", FRAME);
         d.put("PopupMenuSeparator.foreground", HAIR);
@@ -708,6 +719,24 @@ public final class Theme {
             p.getList().setSelectionBackground(ACCENT_SEL);
             p.getList().setSelectionForeground(ink(true, STRONG));
             p.getList().setFont(comboBox.getFont());
+            if (look.classic()) { // Classic: the chosen line as the selection recipe draws it
+                ListCellRenderer<Object> inner = createRenderer();
+                p.getList().setCellRenderer((list, v, i, sel, foc) -> {
+                    Component c = inner.getListCellRendererComponent(list, v, i, false, false);
+                    if (!sel || !(c instanceof JLabel l)) return c;
+                    JLabel lit = new JLabel(l.getText(), l.getHorizontalAlignment()) {
+                        @Override protected void paintComponent(Graphics g) {
+                            ClassicLook.selection(g, 0, 0, getWidth(), getHeight(), true);
+                            super.paintComponent(g);
+                        }
+                    };
+                    lit.setFont(l.getFont());
+                    lit.setForeground(ClassicLook.c("selectionText"));
+                    lit.setBorder(l.getBorder());
+                    lit.setOpaque(false);
+                    return lit;
+                });
+            }
             return p;
         }
     }
@@ -743,6 +772,33 @@ public final class Theme {
             g2.fillRoundRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 6, 6);
             g2.dispose();
         }
+    }
+
+    /** Classic: the menu line under the pointer is drawn as the selection recipe says. */
+    public static final class ClassicMenuItem extends javax.swing.plaf.basic.BasicMenuItemUI {
+        public static ComponentUI createUI(JComponent c) { return new ClassicMenuItem(); }
+        @Override protected void paintBackground(Graphics g, JMenuItem item, Color bg) {
+            if (item.getModel().isArmed() || item.isSelected() && item.getParent() instanceof JMenuBar) {
+                g.setColor(item.getBackground());
+                g.fillRect(0, 0, item.getWidth(), item.getHeight());
+                ClassicLook.selection(g, 0, 0, item.getWidth(), item.getHeight(), true);
+            } else super.paintBackground(g, item, bg);
+        }
+    }
+
+    /** A list row: its own colour when selected; in Classic the selection as its recipe draws it (gradient, rim, outline). */
+    static JPanel row(LayoutManager layout, boolean selected) {
+        JPanel row = new JPanel(layout) {
+            @Override protected void paintComponent(Graphics g) {
+                if (selected && look.classic()) {
+                    g.setColor(FIELD);
+                    g.fillRect(0, 0, getWidth(), getHeight());
+                    ClassicLook.selection(g, 0, 0, getWidth(), getHeight(), true);
+                } else super.paintComponent(g);
+            }
+        };
+        row.setBackground(selected ? ACCENT_SEL : FIELD);
+        return row;
     }
 
     /** A rounded check box like Patchbay's: filled accent with a dark tick when on. */
@@ -1920,11 +1976,20 @@ public final class Theme {
             }
         });
         DefaultTableCellRenderer cells = new DefaultTableCellRenderer() {
+            private boolean lit, active;
+            @Override protected void paintComponent(Graphics g) {
+                if (lit) ClassicLook.selection(g, 0, 0, getWidth(), getHeight(), active); // Classic: the selection as its recipe draws it
+                super.paintComponent(g);
+            }
             @Override public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {
                 JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, s, false, r, c);
+                lit = look.classic() && s;
+                active = t.hasFocus() || t.isEditing();
+                if (lit) l.setOpaque(false);
+                if (lit) l.setForeground(active ? ClassicLook.c("selectionText") : TEXT);
                 l.setBorder(new EmptyBorder(0, 10, 0, 6));
                 l.setFont(text(13f));
-                l.setForeground(ink(s, TEXT));
+                if (!lit) l.setForeground(ink(s, TEXT));
                 return l;
             }
         };

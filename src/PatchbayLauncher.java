@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
  * Not affiliated with Patchbay's author or with Bitwig GmbH.
  */
 public final class PatchbayLauncher {
-    static final String VERSION = "0.9.19";
+    static final String VERSION = "0.9.19-zacchino.3";
     /** The release list of the Patchbay source in use (the built-in one unless the user picked another). */
     static String api() { return "https://api.github.com/repos/" + Sources.patchbay().repo() + "/releases?per_page=100"; }
     static String t(String en) { return I18n.t(en); }
@@ -723,11 +723,31 @@ public final class PatchbayLauncher {
         head.setOpaque(false);
         head.setBorder(new javax.swing.border.EmptyBorder(14, 18, 0, 18));
         head.add(strip, BorderLayout.WEST);
+        backToExplore.addActionListener(e -> select("explore"));
+        backToExplore.setVisible(false);
+        head.add(Theme.row(0, backToExplore), BorderLayout.EAST);
         JPanel page = new JPanel(new BorderLayout());
         page.setOpaque(false);
         page.add(head, BorderLayout.NORTH);
         page.add(kindCards, BorderLayout.CENTER);
         return page;
+    }
+
+    // ---- Explore (Zacchino version, test only) ----
+    private final JButton backToExplore = Theme.button("← " + t("Back to Explore"), "secondary");
+    private Explore explore;
+    private JComponent explorePage() {
+        explore = new Explore(modsPanel, devicesPanel, themesPanel, new Explore.Actions() {
+            @Override public void results(String kind, String words) {
+                select("browse:" + kind);
+                if (kind.equals("devices")) devicesPanel.search(words);
+                else if (kind.equals("mods")) modsPanel.search(words);
+            }
+            @Override public void openMod(String id) { select("browse:mods"); modsPanel.reveal(id); }
+            @Override public void open(String key) { select(key); }
+            @Override public void url(String url) { browse(url); }
+        });
+        return explore;
     }
 
     /** Shows Mods, Devices or Themes on the My gear / Browse page; each of the two tabs remembers its own. */
@@ -766,10 +786,13 @@ public final class PatchbayLauncher {
         boolean library = key.equals("gear") || key.equals("browse");
         cards.show(content, library ? "library" : key);
         barStatuses.show(barStatus, library ? shownKind : "none");
+        String lit = key.equals("browse") ? "explore" : key; // Zacchino version: Browse is Explore's results
         for (Map.Entry<String, JButton> e : nav.entrySet()) {
-            e.getValue().putClientProperty("current", e.getKey().equals(key));
+            e.getValue().putClientProperty("current", e.getKey().equals(lit));
             e.getValue().repaint();
         }
+        backToExplore.setVisible(key.equals("browse"));
+        if (key.equals("explore") && explore != null) explore.shown();
         guideButton.putClientProperty("current", key.equals("guide"));
         guideButton.repaint();
         if (key.equals("patchbay")) refreshButtons(); // Restore Patchbay's mods shows when one was uninstalled in Mods
@@ -894,7 +917,7 @@ public final class PatchbayLauncher {
 
         // in the middle: what you work with (My gear, Browse, Sources); right: everything about Patchbay (its tab, version, Start)
         JPanel tabs = Theme.tabStrip(t("Sections"));
-        String[][] items = { { "gear", "My gear" }, { "browse", "Browse" }, { "sources", t("Sources") } };
+        String[][] items = { { "explore", "Explore" }, { "gear", "My Library" }, { "sources", t("Sources") } }; // Zacchino version: Explore first, Browse is its results
         for (String[] it : items) {
             JButton b = Theme.button(it[1], "nav");
             b.addActionListener(e -> select(it[0]));
@@ -1133,6 +1156,22 @@ public final class PatchbayLauncher {
             return;
         }
         I18n.remember(key, value);
+        Theme.choose(Theme.look());
+        Theme.use(Theme.look());
+        Theme.install();
+        rebuild();
+    }
+
+    /** Classic's own changes (effects, colours, text, a theme file) kept; the window is built again in them. */
+    private void classicCustomChosen(String theme, String colour, ClassicCustom custom) {
+        if (busy) {
+            JOptionPane.showMessageDialog(frame, t("Wait until the launcher finishes what it is doing."),
+                "Patchbay Launcher", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (theme != null) I18n.remember("classicTheme", theme);
+        if (colour != null) I18n.remember("classicColour", colour);
+        custom.save();
         Theme.choose(Theme.look());
         Theme.use(Theme.look());
         Theme.install();
@@ -1572,6 +1611,12 @@ public final class PatchbayLauncher {
             list.add(classicChoice(t("Style"), "classicTheme", ClassicLook.themes(), Theme.classicTheme()));
             list.add(Box.createVerticalStrut(6));
             list.add(classicColourChoice());
+            list.add(Box.createVerticalStrut(8));
+            list.add(ClassicCustomise.build(new ClassicCustomise.Host() {
+                @Override public Window owner() { return settings != null && settings.isShowing() ? settings : frame; }
+                @Override public void apply(String theme, String colour, ClassicCustom custom) { classicCustomChosen(theme, colour, custom); }
+                @Override public void say(String message) { statusLabel.setText(message); }
+            }));
         }
         list.add(Box.createVerticalStrut(6));
         list.add(Theme.wrapped(t("The switch on the bottom bar flips dark and light.") + " "
@@ -1914,6 +1959,7 @@ public final class PatchbayLauncher {
         content.setBackground(Theme.WELL);
         content.add(patchbayPage(), "patchbay");
         content.add(libraryPage(), "library");
+        content.add(explorePage(), "explore");
         content.add(sourcesPanel, "sources");
         content.add(Guide.page(), "guide");
         content.add(launcherPage, "launcher");
@@ -2005,7 +2051,7 @@ public final class PatchbayLauncher {
         });
         followScale(frame);
         refreshLocal();
-        String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "gear");
+        String tab = keptTab != null ? keptTab : System.getProperty("launcher.tab", currentVersion() == null ? "patchbay" : "explore");
         String tabKey = tab.contains(":") ? tab.substring(0, tab.indexOf(':')) : tab;
         select(nav.containsKey(tabKey) || List.of("mods", "devices", "themes", "panel").contains(tabKey) ? tab : "patchbay");
         if (keptPanel && currentVersion() != null) { slideHost.jump(true); showPanel(); }
@@ -3210,6 +3256,31 @@ public final class PatchbayLauncher {
                 "themes saved under their old names carry over");
             check("#12ab9f".equals(ColourPicker.parse(" 12AB9F ")) && ColourPicker.parse("#12ab9") == null, "a typed colour is read as #rrggbb");
             check(ClassicLook.palette("gel", false, "#c2185b").get("selection").equals(new Color(0xc2185b)), "a colour of one's own is the selection");
+            {
+                ClassicCustom c = new ClassicCustom();
+                c.effects.put("gloss", .9f); c.effects.put("radius", 8f);
+                c.light.put("title1", "#112233"); c.dark.put("selection", "#336699");
+                c.font = "Serif"; c.size = 120;
+                ClassicCustom back = ClassicCustom.fromMap(Mods.Json.object(Mods.Json.parse(Mods.Json.write(c.toMap()))), true);
+                check(back.effects.equals(c.effects) && back.light.equals(c.light) && back.dark.equals(c.dark) && "Serif".equals(back.font) && back.size == 120,
+                    "the changes to Classic are kept and read back whole");
+                ClassicLook.Palette p = ClassicLook.palette("glass", false, "default", c);
+                check(p.effects.get("gloss") == .9f && p.get("title1").equals(new Color(0x112233)), "the changes lie over the palette");
+                check(ClassicLook.palette("glass", true, "default", c).get("selection").equals(new Color(0x336699)), "a colour kept for dark mode applies only there");
+                try {
+                    Path file = Files.createTempFile("classic-theme", ".json");
+                    Files.writeString(file, ClassicCustom.themeFile("My Look", "glass", "#c2185b", c));
+                    ClassicCustom.Imported in = ClassicCustom.read(file);
+                    check("glass".equals(in.base()) && "#c2185b".equals(in.accent()) && in.custom().effects.equals(c.effects), "a theme file made here is read back");
+                    Files.writeString(file, "{\"themes\":[{\"base\":\"gel\",\"effects\":{\"gloss\":7}}]}");
+                    boolean refused = false;
+                    try { ClassicCustom.read(file); } catch (IOException e) { refused = true; }
+                    check(refused, "a theme file with a value out of range is refused whole");
+                    Files.delete(file);
+                } catch (IOException e) {
+                    check(false, "theme files: " + e);
+                }
+            }
             Theme.use(Theme.Look.MODERN_DARK);
             Theme.install();
             check(!(new JProgressBar().getUI() instanceof ClassicLook.Progress), "a Modern look after Classic has no Classic progress bar");
